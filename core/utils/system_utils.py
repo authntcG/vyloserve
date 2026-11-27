@@ -6,6 +6,7 @@ import subprocess
 import time
 import psutil
 from typing import List, Optional, Dict, Any, Tuple
+from core.utils.file_utils import is_path_within
 
 def get_project_root():
     """ 
@@ -280,7 +281,7 @@ def is_in_user_path(target_path: str) -> bool:
                 p = os.path.join(user_bin, item)
                 if os.path.islink(p):
                     target = os.path.realpath(p)
-                    if target.startswith(real_target):
+                    if is_path_within(target, real_target):
                         return True
         except Exception:
             pass
@@ -411,7 +412,7 @@ def _find_via_where_cmd(command: str, clean_vylo: str) -> Optional[str]:
                 p_clean = os.path.normpath(p.strip())
                 if p_clean and (not clean_vylo or clean_vylo not in p_clean.lower()):
                     real_p = os.path.realpath(p_clean)
-                    if clean_vylo and os.path.normpath(real_p).lower().startswith(clean_vylo):
+                    if clean_vylo and is_path_within(real_p, clean_vylo):
                         continue
                     return p_clean
     except OSError:
@@ -488,7 +489,7 @@ def _find_via_posix_path(command: str, clean_vylo: str) -> Optional[str]:
         cand_path = os.path.join(p_dir, command)
         if os.path.isfile(cand_path) and os.access(cand_path, os.X_OK):
             real_target = os.path.realpath(cand_path)
-            if clean_vylo and os.path.normpath(real_target).lower().startswith(clean_vylo):
+            if clean_vylo and is_path_within(real_target, clean_vylo):
                 continue
             return cand_path
     return None

@@ -18,7 +18,7 @@ from core.utils.system_utils import (
     kill_process_tree,
     set_path_in_env,
 )
-from core.utils.file_utils import read_json, write_json, read_log_tail, read_new_lines, safe_rmtree, fix_file_permissions
+from core.utils.file_utils import read_json, write_json, read_log_tail, read_new_lines, safe_rmtree, fix_file_permissions, extract_archive, is_path_within
 
 
 MSG_UNEXPECTED_ERROR = "backend.error.unexpected"
@@ -262,7 +262,7 @@ class ProjectManager:
             if target and base_loc:
                 real_base = os.path.realpath(base_loc)
                 real_target = os.path.realpath(target)
-                if real_target.startswith(real_base) and real_target != real_base:
+                if is_path_within(real_target, real_base) and real_target != real_base:
                     time.sleep(0.2)
                     self._rollback_dir(real_target)
             elif target:
@@ -850,17 +850,17 @@ class ProjectManager:
             self._post_install_ci4(target_dir)
 
     def _install_wordpress(self, target_dir: str) -> dict:
-        import zipfile
         self._log("backend.project.installing_wp", "info")
         os.makedirs(target_dir, exist_ok=True)
         zip_path = os.path.join(target_dir, "latest.zip")
         try:
-            urllib.request.urlretrieve("https://wordpress.org/latest.zip", zip_path)
-            with zipfile.ZipFile(zip_path, 'r') as zip_ref: zip_ref.extractall(target_dir)
+            req = urllib.request.Request("https://wordpress.org/latest.zip", headers={"User-Agent": USER_AGENT})
+            with urllib.request.urlopen(req, timeout=30) as resp, open(zip_path, "wb") as out_f:
+                shutil.copyfileobj(resp, out_f)
+            extract_archive(zip_path, target_dir)
 
             wp_extracted_dir = os.path.join(target_dir, "wordpress")
             if os.path.exists(wp_extracted_dir):
-                import shutil
                 for item in os.listdir(wp_extracted_dir): shutil.move(os.path.join(wp_extracted_dir, item), os.path.join(target_dir, item))
                 os.rmdir(wp_extracted_dir)
 
@@ -1435,7 +1435,6 @@ func main() {{
             self._progress(20, MSG_SCAFFOLDING_PROJECT, {"framework": framework})
             os.makedirs(target_dir, exist_ok=True)
             if framework == "spring-boot":
-                import zipfile
                 zip_path = os.path.join(target_dir, "starter.zip")
                 if specific_version:
                     url = f"https://start.spring.io/starter.zip?type=maven-project&language=java&bootVersion={specific_version}&dependencies=web"
@@ -1444,8 +1443,7 @@ func main() {{
                 req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
                 with urllib.request.urlopen(req, timeout=15) as resp, open(zip_path, "wb") as out_f:
                     out_f.write(resp.read())
-                with zipfile.ZipFile(zip_path, "r") as zf:
-                    zf.extractall(target_dir)
+                extract_archive(zip_path, target_dir)
                 if os.path.exists(zip_path):
                     os.remove(zip_path)
                 props_dir = os.path.join(target_dir, "src", "main", "resources")
@@ -2577,7 +2575,7 @@ public class Main {{
             return {"status": "error", "message": MSG_PROJECT_DIRECTORY_NOT_FOUND}
 
         env_path = os.path.join(root_dir, ".env")
-        if not os.path.realpath(env_path).startswith(os.path.realpath(root_dir)):
+        if not is_path_within(env_path, root_dir):
             return {"status": "error", "message": MSG_PATH_TRAVERSAL}
 
         snapshot_created = False
@@ -2638,7 +2636,7 @@ public class Main {{
 
         vault_dir = os.path.join(self.base_dir, "env_vault", str(proj.get("id", proj.get("name"))))
         snap_path = os.path.realpath(os.path.join(vault_dir, snapshot_id))
-        if not snap_path.startswith(os.path.realpath(vault_dir)) or not os.path.exists(snap_path):
+        if not is_path_within(snap_path, vault_dir) or not os.path.exists(snap_path):
             return {"status": "error", "message": "backend.project.snapshot_not_found"}
 
         root_dir = self._resolve_project_root(proj.get("path"))

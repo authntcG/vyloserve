@@ -3,6 +3,7 @@ import socket
 import psutil
 from typing import Dict, Any, List, Optional, Tuple
 from core.utils.system_utils import get_project_root
+from core.utils.file_utils import is_path_within
 
 SYSTEM_PROTECTED_PROCESSES = {
     "system",
@@ -72,8 +73,7 @@ class PortManager:
                 is_protected = True
 
             if exe_path:
-                real_exe = os.path.realpath(exe_path)
-                if real_exe.startswith(self.bin_dir) or real_exe.startswith(os.path.realpath(self.root_dir)):
+                if is_path_within(exe_path, self.bin_dir) or is_path_within(exe_path, self.root_dir):
                     is_vylo_managed = True
         except (psutil.NoSuchProcess, psutil.AccessDenied):
             pass

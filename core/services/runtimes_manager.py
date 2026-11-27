@@ -23,7 +23,7 @@ from core.utils.system_utils import (
     broadcast_environment_change,
     open_path_in_file_manager,
 )
-from core.utils.file_utils import download_advanced, extract_archive, read_json, write_json
+from core.utils.file_utils import download_advanced, extract_archive, read_json, write_json, is_path_within
 from core.utils.network_utils import is_network_error
 from core.utils.cancellation import InstallationManager, OperationCancelledError
 
@@ -323,7 +323,7 @@ class RuntimesManager:
             try:
                 if os.path.islink(link_path):
                     target = os.path.realpath(link_path)
-                    if target.startswith(vyloserve_prefix) or target.startswith(os.path.realpath(self.bin_dir)):
+                    if is_path_within(target, vyloserve_prefix) or is_path_within(target, self.bin_dir):
                         os.unlink(link_path)
             except Exception:
                 pass

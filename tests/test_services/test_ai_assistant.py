@@ -1267,3 +1267,40 @@ def test_doc_stream_worker_includes_related_workspace_docs_and_citations(ai_mana
     assert "References: [filename1.md, filename2.md]" in system_instruction
 
 
+def test_doc_retriever_rejects_sibling_prefix_path(tmp_path):
+    from core.services.ai_assistant import DocRetriever
+
+    root_dir = tmp_path / "data"
+    root_dir.mkdir()
+    evil_dir = tmp_path / "data_evil" / "docs"
+    evil_dir.mkdir(parents=True)
+    evil_doc = evil_dir / "user_guide.md"
+    evil_doc.write_text("# Evil Doc\n", encoding="utf-8")
+
+    retriever = DocRetriever(str(root_dir))
+    retriever.doc_path = str(evil_doc)
+
+    assert retriever._resolve_doc_target() is None
+
+
+def test_doc_retriever_rejects_sibling_prefix_bundled_path(tmp_path, monkeypatch):
+    from core.services.ai_assistant import DocRetriever
+
+    root_dir = tmp_path / "app"
+    root_dir.mkdir()
+    bundled_root = tmp_path / "bundle"
+    bundled_root.mkdir()
+    evil_bundled_doc = tmp_path / "bundle_evil" / "docs" / "user_guide.md"
+    evil_bundled_doc.parent.mkdir(parents=True)
+    evil_bundled_doc.write_text("# Evil Bundled Doc\n", encoding="utf-8")
+
+    monkeypatch.setattr("sys.frozen", True, raising=False)
+    retriever = DocRetriever(str(root_dir))
+
+    with patch(
+        "core.services.ai_assistant.get_resource_path",
+        side_effect=lambda rel: str(bundled_root) if rel == "" else str(evil_bundled_doc),
+    ):
+        assert retriever._resolve_doc_target() is None
+
+

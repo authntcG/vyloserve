@@ -11,7 +11,7 @@ import urllib.error
 from typing import Dict, Any, List, Optional, Tuple
 
 from core.utils.system_utils import get_project_root, get_resource_path
-from core.utils.file_utils import read_json, write_json, read_log_tail
+from core.utils.file_utils import read_json, write_json, read_log_tail, is_path_within
 
 MSG_UNEXPECTED_ERROR = "backend.error.unexpected"
 DEFAULT_SYSTEM_PROMPT = (
@@ -115,15 +115,14 @@ class DocRetriever:
         self._last_mtime: float = 0.0
 
     def _resolve_doc_target(self) -> Optional[str]:
-        safe_root = os.path.realpath(self.root_dir)
         target = os.path.realpath(self.doc_path)
-        if target.startswith(safe_root) and os.path.exists(target):
+        if is_path_within(target, self.root_dir) and os.path.exists(target):
             return target
 
         if getattr(sys, "frozen", False):
-            bundled_root = os.path.realpath(get_resource_path(""))
+            bundled_root = get_resource_path("")
             bundled_target = os.path.realpath(get_resource_path(os.path.join("docs", "user_guide.md")))
-            if bundled_target.startswith(bundled_root) and os.path.exists(bundled_target):
+            if is_path_within(bundled_target, bundled_root) and os.path.exists(bundled_target):
                 return bundled_target
         return None
 

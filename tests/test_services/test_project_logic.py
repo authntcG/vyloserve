@@ -264,25 +264,27 @@ def test_ensure_composer_exists_already(mock_exists, mock_makedirs, project_mana
     res = project_manager._ensure_composer_exists()
     assert res is not None
 
-@patch('os.makedirs')
-@patch('urllib.request.urlretrieve')
-@patch('zipfile.ZipFile')
-def test_install_wordpress(mock_zip, mock_dl, mock_makedirs, project_manager):
-    mock_zip_instance = MagicMock()
-    mock_zip_instance.namelist.return_value = ["wordpress/", "wordpress/index.php"]
-    mock_zip.return_value.__enter__.return_value = mock_zip_instance
-    
-    with patch('os.listdir', return_value=['index.php']):
-        with patch('shutil.move') as mock_move:
-            with patch('os.rmdir') as mock_rm:
-                with patch('os.remove') as mock_remove_zip:
-                    with patch('os.path.exists', side_effect=lambda path: "wordpress" in path or "latest.zip" in path):
-                        res = project_manager._install_wordpress("C:\\wp_dir")
-                        assert res['status'] == 'success'
-                        mock_dl.assert_called_once()
-                        mock_move.assert_called_once()
-                        mock_rm.assert_called_once()
-                        mock_remove_zip.assert_called_once()
+@patch('core.services.project.os.makedirs')
+@patch('core.services.project.urllib.request.urlopen')
+@patch('core.services.project.extract_archive')
+def test_install_wordpress(mock_extract, mock_urlopen, mock_makedirs, project_manager):
+    mock_resp = MagicMock()
+    mock_resp.read.side_effect = [b"PKfakezip", b""]
+    mock_urlopen.return_value.__enter__.return_value = mock_resp
+
+    with patch('builtins.open', mock_open()):
+        with patch('core.services.project.os.listdir', return_value=['index.php']):
+            with patch('core.services.project.shutil.move') as mock_move:
+                with patch('core.services.project.os.rmdir') as mock_rm:
+                    with patch('core.services.project.os.remove') as mock_remove_zip:
+                        with patch('core.services.project.os.path.exists', side_effect=lambda path: "wordpress" in path or "latest.zip" in path):
+                            res = project_manager._install_wordpress("C:\\wp_dir")
+                            assert res['status'] == 'success'
+                            mock_urlopen.assert_called_once()
+                            mock_extract.assert_called_once_with(os.path.join("C:\\wp_dir", "latest.zip"), "C:\\wp_dir")
+                            mock_move.assert_called_once()
+                            mock_rm.assert_called_once()
+                            mock_remove_zip.assert_called_once()
 
 @patch('os.makedirs')
 def test_install_raw_project(mock_makedirs, project_manager):
@@ -620,9 +622,9 @@ def test_determine_framework_package_unknown_framework_returns_empty(project_man
     assert pkg == ""
     assert is_legacy is False
 
-@patch('os.makedirs')
-@patch('urllib.request.urlretrieve', side_effect=OSError("network down"))
-def test_install_wordpress_download_failure_rolls_back(mock_urlretrieve, mock_makedirs, project_manager):
+@patch('core.services.project.os.makedirs')
+@patch('core.services.project.urllib.request.urlopen', side_effect=OSError("network down"))
+def test_install_wordpress_download_failure_rolls_back(mock_urlopen, mock_makedirs, project_manager):
     with patch.object(project_manager, '_rollback_dir') as mock_rollback:
         res = project_manager._install_wordpress("C:\\wp_dir")
     assert res['status'] == 'error'
@@ -1075,18 +1077,19 @@ def test_install_go_project_starter_code_and_env(project_manager):
 def test_install_java_project_spring_boot_dynamic_version_and_native(project_manager):
     # Spring boot without specific version -> no bootVersion in URL
     with patch.object(project_manager, "_resolve_runtime_bin", return_value="C:/Java/bin/java.exe"), \
-         patch("urllib.request.urlopen") as mock_urlopen, \
-         patch("zipfile.ZipFile"), \
+         patch("core.services.project.urllib.request.urlopen") as mock_urlopen, \
+         patch("core.services.project.extract_archive") as mock_extract, \
          patch.object(project_manager, "_write_start_dev_bat") as mock_bat, \
          patch("builtins.open", mock_open()), \
-         patch("os.path.exists", return_value=True), \
-         patch("os.remove"), \
-         patch("os.makedirs"):
+         patch("core.services.project.os.path.exists", return_value=True), \
+         patch("core.services.project.os.remove"), \
+         patch("core.services.project.os.makedirs"):
         mock_resp = MagicMock()
         mock_resp.read.return_value = b"PKfakezip"
         mock_urlopen.return_value.__enter__.return_value = mock_resp
         res = project_manager._install_java_project("spring-boot", "C:/www/my-boot", "", 8080)
         assert res["status"] == "success"
+        mock_extract.assert_called_once_with(os.path.join("C:/www/my-boot", "starter.zip"), "C:/www/my-boot")
         req_sent = mock_urlopen.call_args[0][0]
         assert "bootVersion=" not in req_sent.full_url
         assert "dependencies=web" in req_sent.full_url
@@ -1327,6 +1330,160 @@ def test_resolve_linux_php_socket_prioritizes_vyloserve_pool(project_manager):
             with patch('os.path.exists', side_effect=lambda p: 'vyloserve.sock' in p):
                 sock = project_manager._resolve_linux_php_socket("8.3")
                 assert sock == "/run/php/php8.3-fpm-vyloserve.sock"
+
+
+def test_install_wordpress_uses_extract_archive_and_rejects_zip_slip(project_manager, tmp_path):
+    import io
+    import zipfile
+
+    target_dir = str(tmp_path / "wp_app")
+
+    # 1. Verify _install_wordpress calls extract_archive (not raw ZipFile.extractall)
+    mock_resp = MagicMock()
+    mock_resp.read.side_effect = [b"PKfakezip", b""]
+    mock_urlopen_cm = MagicMock()
+    mock_urlopen_cm.__enter__.return_value = mock_resp
+
+    with patch("core.services.project.urllib.request.urlopen", return_value=mock_urlopen_cm) as mock_urlopen, \
+         patch("core.services.project.extract_archive") as mock_extract, \
+         patch("core.services.project.os.remove"):
+        res = project_manager._install_wordpress(target_dir)
+        assert res["status"] == "success"
+        mock_urlopen.assert_called_once()
+        assert mock_urlopen.call_args[1].get("timeout") == 30
+        mock_extract.assert_called_once_with(os.path.join(target_dir, "latest.zip"), target_dir)
+
+    # 2. Verify real extract_archive blocks Zip Slip payload and rolls back
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("../../wp_zip_slip_evil.txt", "pwned")
+    malicious_bytes = buf.getvalue()
+
+    target_dir_slip = str(tmp_path / "wp_slip")
+    mock_resp_slip = MagicMock()
+    mock_resp_slip.read.side_effect = [malicious_bytes, b""]
+    mock_urlopen_slip_cm = MagicMock()
+    mock_urlopen_slip_cm.__enter__.return_value = mock_resp_slip
+
+    with patch("core.services.project.urllib.request.urlopen", return_value=mock_urlopen_slip_cm), \
+         patch.object(project_manager, "_rollback_dir") as mock_rollback:
+        res_slip = project_manager._install_wordpress(target_dir_slip)
+        assert res_slip["status"] == "error"
+        assert res_slip["message"] == "backend.project.wp_install_failed"
+        assert not (tmp_path / "wp_zip_slip_evil.txt").exists()
+        mock_rollback.assert_called_once_with(target_dir_slip)
+
+
+def test_install_java_project_spring_boot_uses_extract_archive_and_rejects_zip_slip(project_manager, tmp_path):
+    import io
+    import zipfile
+
+    target_dir = str(tmp_path / "boot_app")
+
+    mock_resp = MagicMock()
+    mock_resp.read.return_value = b"PKfakezip"
+    mock_urlopen_cm = MagicMock()
+    mock_urlopen_cm.__enter__.return_value = mock_resp
+
+    with patch.object(project_manager, "_resolve_runtime_bin", return_value="C:/Java/bin/java.exe"), \
+         patch("core.services.project.urllib.request.urlopen", return_value=mock_urlopen_cm), \
+         patch("core.services.project.extract_archive") as mock_extract, \
+         patch.object(project_manager, "_write_start_dev_bat"), \
+         patch("core.services.project.os.remove"):
+        res = project_manager._install_java_project("spring-boot", target_dir, "", 8080)
+        assert res["status"] == "success"
+        mock_extract.assert_called_once_with(os.path.join(target_dir, "starter.zip"), target_dir)
+
+    # Zip Slip payload must fail and roll back
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("../../boot_zip_slip_evil.txt", "pwned")
+    malicious_bytes = buf.getvalue()
+
+    target_dir_slip = str(tmp_path / "boot_slip")
+    mock_resp_slip = MagicMock()
+    mock_resp_slip.read.return_value = malicious_bytes
+    mock_urlopen_slip_cm = MagicMock()
+    mock_urlopen_slip_cm.__enter__.return_value = mock_resp_slip
+
+    with patch.object(project_manager, "_resolve_runtime_bin", return_value="C:/Java/bin/java.exe"), \
+         patch("core.services.project.urllib.request.urlopen", return_value=mock_urlopen_slip_cm), \
+         patch.object(project_manager, "_rollback_dir") as mock_rollback:
+        res_slip = project_manager._install_java_project("spring-boot", target_dir_slip, "", 8080)
+        assert res_slip["status"] == "error"
+        assert not (tmp_path / "boot_zip_slip_evil.txt").exists()
+        mock_rollback.assert_called_once_with(target_dir_slip)
+
+
+def test_cancel_project_install_rejects_sibling_prefix_target(project_manager, tmp_path):
+    base_dir = tmp_path / "www"
+    evil_dir = tmp_path / "www_evil"
+    base_dir.mkdir()
+    evil_dir.mkdir()
+
+    project_manager._active_install_location = str(base_dir)
+    project_manager._active_target_dir = str(evil_dir)
+    project_manager._active_pid = None
+    project_manager._active_pty = None
+
+    with patch.object(project_manager, "_rollback_dir") as mock_rollback:
+        res = project_manager.cancel_project_install()
+        assert res["status"] == "success"
+        mock_rollback.assert_not_called()
+
+
+def test_save_project_env_rejects_sibling_prefix_path(project_manager, tmp_path):
+    root_dir = tmp_path / "www"
+    evil_dir = tmp_path / "www_evil"
+    root_dir.mkdir()
+    evil_dir.mkdir()
+
+    project_manager._read_projects = MagicMock(return_value=[
+        {"id": "p_sib", "name": "sib", "path": str(root_dir)}
+    ])
+
+    real_env_target = os.path.realpath(str(evil_dir / ".env"))
+    orig_realpath = os.path.realpath
+
+    def fake_realpath(path):
+        if os.path.normpath(str(path)).endswith(".env"):
+            return real_env_target
+        return orig_realpath(path)
+
+    with patch("core.services.project.os.path.realpath", side_effect=fake_realpath):
+        res = project_manager.save_project_env("p_sib", "SECRET=1", create_snapshot=False)
+        assert res["status"] == "error"
+        assert res["message"] == "backend.error.path_traversal"
+        assert not (evil_dir / ".env").exists()
+
+
+def test_restore_project_env_snapshot_rejects_sibling_prefix_path(project_manager, tmp_path):
+    root_dir = tmp_path / "www"
+    root_dir.mkdir()
+    project_manager.base_dir = str(tmp_path / "data")
+    vault_dir = tmp_path / "data" / "env_vault" / "p_sib"
+    evil_vault_dir = tmp_path / "data" / "env_vault" / "p_sib_evil"
+    vault_dir.mkdir(parents=True)
+    evil_vault_dir.mkdir(parents=True)
+    evil_snap = evil_vault_dir / "20260101_000000.env.bak"
+    evil_snap.write_text("EVIL=1\n", encoding="utf-8")
+
+    project_manager._read_projects = MagicMock(return_value=[
+        {"id": "p_sib", "name": "sib", "path": str(root_dir)}
+    ])
+
+    orig_realpath = os.path.realpath
+
+    def fake_realpath(path):
+        if "20260101_000000.env.bak" in str(path):
+            return orig_realpath(str(evil_snap))
+        return orig_realpath(path)
+
+    with patch("core.services.project.os.path.realpath", side_effect=fake_realpath):
+        res = project_manager.restore_project_env_snapshot("p_sib", "20260101_000000.env.bak")
+        assert res["status"] == "error"
+        assert res["message"] == "backend.project.snapshot_not_found"
+
 
 
 
