@@ -21,7 +21,8 @@ from core.utils.system_utils import (
 )
 from core.utils.file_utils import (
     read_json, write_json, download_advanced, extract_archive,
-    read_log_tail, read_new_lines, parse_ini_key_values, safe_rmtree
+    read_log_tail, read_new_lines, parse_ini_key_values, safe_rmtree,
+    safe_join_contained, validate_safe_identifier, validate_https_url,
 )
 from core.utils.network_utils import is_network_error
 from core.utils.cancellation import InstallationManager, OperationCancelledError
@@ -49,6 +50,7 @@ MSG_SCHEMA_ALREADY_EXISTS = "backend.database.schema_already_exists"
 MSG_INSTALL_CANCELLED = "backend.database.install_cancelled"
 MSG_UPDATE_CANCELLED = "backend.database.update_cancelled"
 ENGINE_DISPLAY_NAMES = {"postgres": "PostgreSQL", "mysql": "MySQL", "redis": "Redis"}
+VALID_ENGINES = ("mysql", "postgres", "redis")
 CONFIG_FILE_MAP = {"mysql": MY_INI, "redis": REDIS_CONF}
 
 class DatabaseManager:
@@ -729,11 +731,20 @@ class DatabaseManager:
     # SYNCHRONOUS INSTALLATION ENGINE (SUPER FAST)
     # ==========================================
     def install_database(self, engine: str, version: str, url: str, port: int, root_pass: str):
+        if not isinstance(engine, str) or engine not in VALID_ENGINES:
+            return {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "engine"}}
+        if not validate_safe_identifier(version):
+            return {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "version"}}
+        if not validate_https_url(url):
+            return {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "url"}}
+
         db_id = f"{engine}_{version.replace('.', '_')}"
-        install_dir = os.path.join(self.bin_dir, db_id) 
-        db_data_dir = os.path.join(self.data_dir, db_id) 
+        install_dir = safe_join_contained(self.bin_dir, db_id)
+        db_data_dir = safe_join_contained(self.data_dir, db_id)
         ext = self._resolve_archive_extension(url)
-        zip_path = os.path.join(self.bin_dir, f"{db_id}{ext}")
+        zip_path = safe_join_contained(self.bin_dir, f"{db_id}{ext}")
+        if not install_dir or not db_data_dir or not zip_path:
+            return {"status": "error", "message": "backend.error.path_traversal"}
 
         is_existing_data = os.path.exists(db_data_dir) and len(os.listdir(db_data_dir)) > 0
         token = InstallationManager.get_token("database")
@@ -1412,6 +1423,41 @@ class DatabaseManager:
             return {"status": "error", "message": MSG_SCHEMA_EXEC_FAILED, "args": {"err": err}}
         return None
 
+    def _resolve_schema_export_path(self, schema_name: str, target_path: str) -> Tuple[Optional[str], Optional[dict]]:
+        backups_dir = os.path.join(self.data_dir, "backups")
+        if not target_path or (isinstance(target_path, str) and not target_path.strip()):
+            os.makedirs(backups_dir, exist_ok=True)
+            resolved = safe_join_contained(backups_dir, f"{schema_name}_{int(time.time())}.sql")
+            if not resolved:
+                return None, {"status": "error", "message": "backend.error.path_traversal"}
+            return resolved, None
+        if not isinstance(target_path, str) or "\x00" in target_path:
+            return None, {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "target_path"}}
+        if ".." in target_path.replace("\\", "/").split("/"):
+            return None, {"status": "error", "message": "backend.error.path_traversal"}
+        if not os.path.isabs(target_path):
+            resolved = safe_join_contained(backups_dir, target_path)
+            if not resolved:
+                return None, {"status": "error", "message": "backend.error.path_traversal"}
+        else:
+            resolved = os.path.realpath(target_path)
+        if os.path.isdir(resolved):
+            return None, {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "target_path"}}
+        os.makedirs(os.path.dirname(resolved), exist_ok=True)
+        return resolved, None
+
+    @staticmethod
+    def _validate_schema_import_path(source_path: str) -> Optional[dict]:
+        if not isinstance(source_path, str) or "\x00" in source_path:
+            return {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "source_path"}}
+        if not source_path.strip():
+            return {"status": "error", "message": "backend.database.schema_sql_file_invalid"}
+        if ".." in source_path.replace("\\", "/").split("/"):
+            return {"status": "error", "message": "backend.error.path_traversal"}
+        if not os.path.exists(source_path) or os.path.isdir(source_path):
+            return {"status": "error", "message": "backend.database.schema_sql_file_invalid"}
+        return None
+
     def export_schema(self, db_id: str, schema_name: str, target_path: str = "", password: str = "") -> dict:
         try:
             db_obj, err_resp, pw = self._validate_schema_context(db_id, password, schema_name)
@@ -1419,12 +1465,9 @@ class DatabaseManager:
                 return err_resp
 
             schema_name = (schema_name or "").strip()
-            if not target_path:
-                backups_dir = os.path.join(self.data_dir, "backups")
-                os.makedirs(backups_dir, exist_ok=True)
-                target_path = os.path.join(backups_dir, f"{schema_name}_{int(time.time())}.sql")
-            else:
-                os.makedirs(os.path.dirname(os.path.abspath(target_path)), exist_ok=True)
+            target_path, path_err = self._resolve_schema_export_path(schema_name, target_path)
+            if path_err:
+                return path_err
 
             if db_obj.get('engine') == 'mysql':
                 err = self._run_mysql_export(db_obj, pw, schema_name, target_path)
@@ -1474,8 +1517,9 @@ class DatabaseManager:
                 return err_resp
 
             schema_name = (schema_name or "").strip()
-            if not source_path or not os.path.exists(source_path):
-                return {"status": "error", "message": "backend.database.schema_sql_file_invalid"}
+            path_err = self._validate_schema_import_path(source_path)
+            if path_err:
+                return path_err
 
             # Auto-ensure database exists before importing into it
             self.create_schema(db_id, schema_name, password)

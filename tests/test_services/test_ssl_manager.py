@@ -125,3 +125,17 @@ def test_delete_domain_cert(ssl_manager):
         with patch('os.remove', side_effect=Exception("Locked")):
             # Should not raise exception
             ssl_manager.delete_domain_cert("delete.local")
+
+
+def test_ssl_rejects_traversal_and_empty_domain(ssl_manager):
+    with patch('core.services.ssl_manager.os.remove') as mock_remove, \
+         patch.object(ssl_manager, 'setup_root_ca') as mock_setup, \
+         patch('core.services.ssl_manager.run_silent_command') as mock_run:
+        for bad_domain in ("", "../ca", "..\\ca", "evil/domain"):
+            assert ssl_manager.delete_domain_cert(bad_domain) is False
+            with pytest.raises(ValueError):
+                ssl_manager.generate_domain_cert(bad_domain)
+
+        mock_remove.assert_not_called()
+        mock_setup.assert_not_called()
+        mock_run.assert_not_called()

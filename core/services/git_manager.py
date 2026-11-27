@@ -22,7 +22,10 @@ from core.utils.system_utils import (
     is_in_user_path,
     modify_user_path,
 )
-from core.utils.file_utils import download_advanced, read_json, write_json
+from core.utils.file_utils import (
+    download_advanced, read_json, write_json,
+    safe_join_contained, validate_safe_identifier, validate_https_url,
+)
 from core.utils.network_utils import is_network_error, check_host_reachability
 from core.utils.cancellation import InstallationManager, OperationCancelledError
 import time
@@ -386,8 +389,15 @@ class GitManager:
         if download_url == "system" or filename == "system" or version_text == "system":
             return self._install_git_linux(version_text)
 
+        if not validate_https_url(download_url):
+            return {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "download_url"}}
+        if not validate_safe_identifier(filename):
+            return {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "filename"}}
+
         git_dir = os.path.join(self.bin_dir, 'git')
-        exe_path = os.path.join(self.bin_dir, filename)
+        exe_path = safe_join_contained(self.bin_dir, filename)
+        if not exe_path:
+            return {"status": "error", "message": "backend.error.path_traversal"}
         token = InstallationManager.get_token("git")
 
         try:

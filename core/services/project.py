@@ -18,7 +18,11 @@ from core.utils.system_utils import (
     kill_process_tree,
     set_path_in_env,
 )
-from core.utils.file_utils import read_json, write_json, read_log_tail, read_new_lines, safe_rmtree, fix_file_permissions, extract_archive, is_path_within
+from core.utils.file_utils import (
+    read_json, write_json, read_log_tail, read_new_lines, safe_rmtree,
+    fix_file_permissions, extract_archive, is_path_within,
+    safe_join_contained, validate_safe_identifier,
+)
 
 
 MSG_UNEXPECTED_ERROR = "backend.error.unexpected"
@@ -1483,11 +1487,30 @@ public class Main {{
             self._rollback_dir(target_dir)
             return {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
 
+    @staticmethod
+    def _resolve_project_install_dir(payload: dict) -> Tuple[Optional[str], Optional[dict]]:
+        install_location = payload.get('install_location')
+        raw_domain = payload.get('domain')
+        if not isinstance(install_location, str) or not install_location.strip():
+            return None, {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "install_location"}}
+        if not isinstance(raw_domain, str) or not validate_safe_identifier(raw_domain.strip()):
+            return None, {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "domain"}}
+        folder_name = raw_domain.strip().split('.')[0]
+        if not validate_safe_identifier(folder_name):
+            return None, {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "domain"}}
+        target_dir = safe_join_contained(install_location, folder_name)
+        if not target_dir:
+            return None, {"status": "error", "message": MSG_PATH_TRAVERSAL}
+        return target_dir, None
+
     def _install_new_framework(self, payload: dict):
+        target_dir, dir_err = self._resolve_project_install_dir(payload)
+        if dir_err:
+            return dir_err
+
         project_type = payload.get('project_type', 'php')
         if project_type in ('node', 'python', 'go', 'java'):
             framework = payload.get('framework')
-            target_dir = os.path.join(payload.get('install_location'), payload.get('domain').split('.')[0])
             specific_version = payload.get('specific_version', '').strip()
             proxy_port = self._validate_proxy_port(payload.get('proxy_port') or DEFAULT_PROXY_PORTS.get(framework, 3000)) or 3000
             if project_type == 'python':
@@ -1500,7 +1523,6 @@ public class Main {{
             }
             return dispatch[project_type](framework, target_dir, specific_version, proxy_port)
         framework = payload.get('framework')
-        target_dir = os.path.join(payload.get('install_location'), payload.get('domain').split('.')[0])
         php_version = payload.get('php_version')
         specific_version = payload.get('specific_version', '').strip()
         
@@ -1549,9 +1571,20 @@ public class Main {{
     def _execute_new_framework_install(self, payload: dict) -> dict:
         self._install_cancelled = False
         base_loc = payload.get('install_location') or ''
-        folder_name = (payload.get('domain') or '').split('.')[0]
+        raw_domain = payload.get('domain') or ''
+        if not isinstance(raw_domain, str) or not validate_safe_identifier(raw_domain.strip()):
+            return {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "domain"}}
+        folder_name = raw_domain.strip().split('.')[0]
+        if not validate_safe_identifier(folder_name):
+            return {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "domain"}}
         self._active_install_location = base_loc
-        self._active_target_dir = os.path.join(base_loc, folder_name) if base_loc else None
+        if base_loc:
+            target_dir = safe_join_contained(base_loc, folder_name)
+            if not target_dir:
+                return {"status": "error", "message": MSG_PATH_TRAVERSAL}
+            self._active_target_dir = target_dir
+        else:
+            self._active_target_dir = None
         try:
             res = self._install_new_framework(payload)
             if self._install_cancelled:
@@ -2425,8 +2458,12 @@ public class Main {{
                 pass
 
     def get_project_server_logs(self, project_id: str) -> dict:
+        if not validate_safe_identifier(project_id):
+            return {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "project_id"}}
         log_dir = os.path.join(self.base_dir, "logs", "projects")
-        log_path = os.path.join(log_dir, f"{project_id}.log")
+        log_path = safe_join_contained(log_dir, f"{project_id}.log")
+        if not log_path:
+            return {"status": "error", "message": MSG_PATH_TRAVERSAL}
         if not os.path.exists(log_path):
             return {"status": "success", "logs": ""}
         content = read_log_tail(log_path, max_lines=200)

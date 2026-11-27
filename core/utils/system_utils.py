@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 import shutil
@@ -657,10 +658,10 @@ def sync_theme_bootstrap_file(theme_name: Optional[str]) -> bool:
     sehingga tema terpilih langsung aktif pada First Contentful Paint (FCP) dan skeleton loading,
     mencegah Flash of Incorrect Theme (FOIT) saat aplikasi dibuka kembali.
     """
-    if not theme_name or not isinstance(theme_name, str):
+    if not isinstance(theme_name, str) or theme_name not in THEME_TITLEBAR_CONFIGS:
         theme_name = "vyloserve-dark"
     root = get_project_root()
-    content = f'window.__VYLO_INITIAL_THEME__ = "{theme_name}";\n'
+    content = f"window.__VYLO_INITIAL_THEME__ = {json.dumps(theme_name)};\n"
     targets = [
         os.path.join(root, 'frontend', 'public', 'vylo-theme.js'),
         os.path.join(root, 'frontend', 'dist', 'vylo-theme.js'),

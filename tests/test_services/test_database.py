@@ -33,8 +33,8 @@ def test_db_install_database(mock_exists, mock_remove, mock_extract, mock_downlo
     with patch.object(db_mgr, '_init_database') as mock_init:
         with patch.object(db_mgr, '_register_database') as mock_register:
             with patch.object(db_mgr, '_unwrap_single_subdir'):
-                with patch.object(db_mgr, '_resolve_mariadb_url', return_value="http://url"):
-                    res = db_mgr.install_database("mysql", "8.0", "url", 3306, "root")
+                with patch.object(db_mgr, '_resolve_mariadb_url', return_value="https://url"):
+                    res = db_mgr.install_database("mysql", "8.0", "https://url", 3306, "root")
                     assert res['status'] == 'success'
                     mock_download.assert_called_once()
                     mock_extract.assert_called_once()
@@ -54,8 +54,8 @@ def test_db_install_database_prog_cb_accepts_three_positional_args(mock_exists, 
     with patch.object(db_mgr, '_init_database'), \
          patch.object(db_mgr, '_register_database'), \
          patch.object(db_mgr, '_unwrap_single_subdir'), \
-         patch.object(db_mgr, '_resolve_mariadb_url', return_value="http://url"):
-        db_mgr.install_database("mysql", "8.0", "url", 3306, "root")
+         patch.object(db_mgr, '_resolve_mariadb_url', return_value="https://url"):
+        db_mgr.install_database("mysql", "8.0", "https://url", 3306, "root")
 
     prog_cb = mock_download.call_args.kwargs['progress_cb']
     prog_cb(42, "backend.common.extracting_files", {"index": 1, "total": 5})  # tidak boleh raise
@@ -795,7 +795,7 @@ def test_register_database_replaces_existing_entry_with_same_id(mock_read_json, 
 def test_install_database_already_installed(mock_exists, db_mgr):
     # 1st exists() -> db_data_dir (False, hindari os.listdir dipanggil nyata)
     # 2nd exists() -> install_dir (True -> trigger guard already_installed)
-    res = db_mgr.install_database("mysql", "8.0", "http://x", 3306, "pass")
+    res = db_mgr.install_database("mysql", "8.0", "https://x", 3306, "pass")
     assert res['status'] == 'error'
     assert res['message'] == 'backend.database.already_installed'
 
@@ -804,7 +804,7 @@ def test_install_database_rolls_back_on_download_failure(mock_download, db_mgr):
     with patch.object(db_mgr, '_resolve_mariadb_url', return_value="http://resolved"):
         with patch('core.services.database.os.path.exists', return_value=False):
             with patch.object(db_mgr, '_cleanup_install_failure') as mock_cleanup:
-                res = db_mgr.install_database("mysql", "8.0", "http://x", 3306, "pass")
+                res = db_mgr.install_database("mysql", "8.0", "https://x", 3306, "pass")
 
     assert res['status'] == 'error'
     assert res['message'] == 'backend.error.unexpected'
@@ -818,7 +818,7 @@ def test_install_database_cancelled_rolls_back(db_mgr):
          patch('core.services.database.os.path.exists', return_value=False), \
          patch('core.services.database.download_advanced', side_effect=OperationCancelledError("Cancelled")), \
          patch.object(db_mgr, '_cleanup_install_failure') as mock_cleanup:
-        res = db_mgr.install_database("mysql", "8.0", "http://x", 3306, "pass")
+        res = db_mgr.install_database("mysql", "8.0", "https://x", 3306, "pass")
 
     assert res['status'] == 'cancelled'
     assert res['message'] == 'backend.database.install_cancelled'
@@ -1168,12 +1168,12 @@ def test_update_database_cancelled_rolls_back(db_mgr):
 
 def test_install_database_cancelled(db_mgr):
     from core.utils.cancellation import OperationCancelledError
-    db_mgr._resolve_mariadb_url = MagicMock(return_value="http://resolved-mariadb.zip")
+    db_mgr._resolve_mariadb_url = MagicMock(return_value="https://resolved-mariadb.zip")
     with patch('core.services.database.os.path.exists', side_effect=lambda p: False), \
          patch('core.services.database.os.listdir', return_value=[]), \
          patch('core.services.database.shutil') as mock_shutil, \
          patch('core.services.database.download_advanced', side_effect=OperationCancelledError("Cancelled")):
-        res = db_mgr.install_database("mysql", "10.5", "http://fake-mariadb.tar.gz", 3306, "secret")
+        res = db_mgr.install_database("mysql", "10.5", "https://fake-mariadb.tar.gz", 3306, "secret")
 
     assert res['status'] == 'cancelled'
     assert res['message'] == 'backend.database.install_cancelled'
@@ -1531,4 +1531,33 @@ def test_run_mysql_cli_includes_ssl_zero(db_mgr):
         called_cmd = mock_run.call_args[0][0]
         assert "--ssl=0" in called_cmd
         assert "-psecret" in called_cmd
+
+
+def test_database_rejects_traversal_and_invalid_inputs(db_mgr):
+    with patch('core.services.database.download_advanced') as mock_dl:
+        res_eng = db_mgr.install_database("sqlite", "3.0", "https://example.com/db.zip", 3306, "pw")
+        assert res_eng["status"] == "error"
+        assert res_eng["message"] == "backend.error.invalid_input"
+
+        res_ver = db_mgr.install_database("postgres", "../bad", "https://example.com/db.zip", 5432, "pw")
+        assert res_ver["status"] == "error"
+        assert res_ver["message"] in ("backend.error.invalid_input", "backend.error.path_traversal")
+
+        res_url = db_mgr.install_database("postgres", "16.0", "http://example.com/db.zip", 5432, "pw")
+        assert res_url["status"] == "error"
+        assert res_url["message"] == "backend.error.invalid_input"
+        mock_dl.assert_not_called()
+
+    db_obj = {"id": "mysql_1", "engine": "mysql", "port": 3306, "installDir": "/bin/mysql"}
+    with patch('core.services.database.read_json', return_value=[db_obj]), \
+         patch('core.services.database.check_port_in_use', return_value=True), \
+         patch('core.services.database.subprocess.run') as mock_sub:
+        res_exp = db_mgr.export_schema("mysql_1", "my_app", target_path="../../evil.sql")
+        assert res_exp["status"] == "error"
+        assert res_exp["message"] in ("backend.error.invalid_input", "backend.error.path_traversal")
+
+        res_imp = db_mgr.import_schema("mysql_1", "my_app", source_path="../../evil.sql")
+        assert res_imp["status"] == "error"
+        assert res_imp["message"] in ("backend.error.invalid_input", "backend.error.path_traversal")
+        mock_sub.assert_not_called()
 

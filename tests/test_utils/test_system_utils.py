@@ -528,6 +528,19 @@ def test_sync_theme_bootstrap_file_fallback_on_invalid_theme(tmp_path):
         assert 'window.__VYLO_INITIAL_THEME__ = "vyloserve-dark";' in pub_file.read_text(encoding="utf-8")
 
 
+def test_sync_theme_bootstrap_file_blocks_xss_payload(tmp_path):
+    """sync_theme_bootstrap_file wajib menolak tema tak dikenal/XSS payload dan serialize via json.dumps."""
+    public_dir = tmp_path / "frontend" / "public"
+    public_dir.mkdir(parents=True)
+
+    with patch('core.utils.system_utils.get_project_root', return_value=str(tmp_path)):
+        success = sync_theme_bootstrap_file('dark"; alert(1); //')
+        assert success is True
+        written = (public_dir / "vylo-theme.js").read_text(encoding="utf-8")
+        assert 'alert(1)' not in written
+        assert written.strip() == 'window.__VYLO_INITIAL_THEME__ = "vyloserve-dark";'
+
+
 def test_open_path_in_file_manager_invalid_path():
     from core.utils.system_utils import open_path_in_file_manager
     assert open_path_in_file_manager("") is False

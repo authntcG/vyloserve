@@ -14,7 +14,10 @@ from core.utils.system_utils import (
     open_path_in_file_manager,
     kill_process_tree,
 )
-from core.utils.file_utils import read_json, download_advanced, extract_archive, safe_rmtree
+from core.utils.file_utils import (
+    read_json, download_advanced, extract_archive, safe_rmtree,
+    safe_join_contained, validate_safe_identifier,
+)
 from core.utils.network_utils import is_network_error
 from core.utils.cancellation import InstallationManager, OperationCancelledError
 PHP_INI = "php.ini"
@@ -410,12 +413,26 @@ class PhpManager:
 
         return repaired
 
+    def _resolve_version_dir(self, version: str, field_name: str = "version") -> tuple[Optional[str], Optional[dict]]:
+        if not validate_safe_identifier(version):
+            return None, {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": field_name}}
+        target = safe_join_contained(self.base_dir, version)
+        if not target:
+            return None, {"status": "error", "message": "backend.error.path_traversal"}
+        return target, None
+
     def install_version(self, version: str, filename: str, port: int, is_update: bool = False):
         if filename == "system" or version == "system":
             return self._install_php_linux()
 
-        target_dir = os.path.join(self.base_dir, version)
-        file_path = os.path.join(self.base_dir, filename)
+        target_dir, err = self._resolve_version_dir(version)
+        if err:
+            return err
+        if not validate_safe_identifier(filename):
+            return {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "filename"}}
+        file_path = safe_join_contained(self.base_dir, filename)
+        if not file_path:
+            return {"status": "error", "message": "backend.error.path_traversal"}
 
         token = InstallationManager.get_token("php")
 
@@ -461,7 +478,17 @@ class PhpManager:
                 InstallationManager.reset("php")
 
     def update_version(self, old_version: str, new_version: str, filename: str):
-        old_dir = os.path.join(self.base_dir, old_version)
+        old_dir, err = self._resolve_version_dir(old_version, "old_version")
+        if err:
+            return err
+        new_dir, err = self._resolve_version_dir(new_version, "new_version")
+        if err:
+            return err
+        if not validate_safe_identifier(filename):
+            return {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "filename"}}
+        if not safe_join_contained(self.base_dir, filename):
+            return {"status": "error", "message": "backend.error.path_traversal"}
+
         ini_path = os.path.join(old_dir, PHP_INI)
         port = self._get_port_from_ini(ini_path)
 
@@ -476,7 +503,6 @@ class PhpManager:
         if res['status'] != 'success':
             return res
 
-        new_dir = os.path.join(self.base_dir, new_version)
         new_ini_path = os.path.join(new_dir, PHP_INI)
         if ini_backup and os.path.exists(new_dir):
             with open(new_ini_path, 'w', encoding='utf-8') as f:
@@ -514,7 +540,9 @@ class PhpManager:
         return available_exts
 
     def get_config(self, version: str):
-        target_dir = os.path.join(self.base_dir, version)
+        target_dir, err = self._resolve_version_dir(version)
+        if err:
+            return err
         config = {"port": 9000, "memory_limit": "512M", "max_execution_time": "120", "upload_max_filesize": "64M", "post_max_size": "64M"}
         active_exts = set()
 
@@ -524,7 +552,10 @@ class PhpManager:
         return {"status": "success", "config": config, "extensions": sorted(available_exts, key=lambda x: x['name'])}
 
     def save_config(self, version: str, new_config: dict, active_extensions: list):
-        php_ini_path = os.path.join(self.base_dir, version, PHP_INI)
+        target_dir, err = self._resolve_version_dir(version)
+        if err:
+            return err
+        php_ini_path = os.path.join(target_dir, PHP_INI)
         if not os.path.exists(php_ini_path): return {"status": "error", "message": "backend.php.ini_not_found"}
 
         with open(php_ini_path, 'r') as f: lines = f.readlines()
@@ -540,7 +571,10 @@ class PhpManager:
         return {"status": "success", "message": "backend.php.saved"}
     
     def open_path(self, version: str, is_file: bool = False):
-        target = os.path.join(self.base_dir, version, PHP_INI) if is_file else os.path.join(self.base_dir, version)
+        target_dir, err = self._resolve_version_dir(version)
+        if err:
+            return err
+        target = os.path.join(target_dir, PHP_INI) if is_file else target_dir
         if not os.path.exists(target): return {"status": "error", "message": "backend.php.not_found"}
         try:
             if open_path_in_file_manager(target):
@@ -552,7 +586,9 @@ class PhpManager:
 
     # ---> FIX: Tambahkan Log Sukses <---
     def uninstall_version(self, version: str):
-        target = os.path.join(self.base_dir, version)
+        target, err = self._resolve_version_dir(version)
+        if err:
+            return err
         if os.path.exists(target):
             safe_rmtree(target, force=True)
             try:
@@ -737,10 +773,12 @@ class PhpManager:
         return {"status": "error", "message": "backend.php.cgi_failed", "args": {"port": 9000}}
 
     def start_php(self, version: str):
+        target_dir, err = self._resolve_version_dir(version)
+        if err:
+            return err
         if version in self.processes and self.processes[version].poll() is None:
             return {"status": "error", "message": "backend.php.already_running", "args": {"version": version}}
-            
-        target_dir = os.path.join(self.base_dir, version)
+
         if not os.path.exists(target_dir):
             system_php = self._check_system_php()
             if system_php.get("exists") and (version == system_php.get("version") or version == "system"):
@@ -785,7 +823,9 @@ class PhpManager:
         return {"status": "success", "message": MSG_PHP_STOPPED, "args": {"version": version}}
 
     def stop_php(self, version: str):
-        target_dir = os.path.join(self.base_dir, version)
+        target_dir, err = self._resolve_version_dir(version)
+        if err:
+            return err
         if not os.path.exists(target_dir):
             system_php = self._check_system_php()
             if system_php.get("exists") and (version == system_php.get("version") or version == "system"):

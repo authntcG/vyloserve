@@ -207,7 +207,7 @@ def test_apache_get_active_version(mock_read_json, apache_manager):
 def test_apache_install_version(mock_configure, mock_move, mock_exists, mock_remove, mock_extract, mock_download, apache_manager):
     mock_exists.side_effect = lambda path: True if path.endswith('.zip') else False
     
-    res = apache_manager.install_version("2.4.68", "http://example.com", 8080)
+    res = apache_manager.install_version("2.4.68", "https://example.com", 8080)
     
     assert res['status'] == 'success'
     mock_download.assert_called_once()
@@ -230,7 +230,7 @@ def test_apache_install_version_prog_cb_accepts_three_positional_args(mock_confi
     arguments but 3 were given". Lihat docs/known_bugs.md.
     """
     mock_exists.side_effect = lambda path: True if path.endswith('.zip') else False
-    apache_manager.install_version("2.4.68", "http://example.com", 8080)
+    apache_manager.install_version("2.4.68", "https://example.com", 8080)
 
     prog_cb = mock_download.call_args.kwargs['progress_cb']
     prog_cb(42, "backend.common.extracting_files", {"index": 1, "total": 5})  # tidak boleh raise
@@ -624,7 +624,7 @@ def test_install_version_rolls_back_on_download_failure(mock_rmtree, mock_remove
     with patch.object(apache_manager, 'get_status', return_value={"installed": False}), \
          patch('core.services.apache.os.path.exists', side_effect=lambda path: "apache-2.4.60.zip" in path):
         # We need os.path.exists(target_dir) to be False, and os.path.exists(zip_path) to be True in the except block
-        res = apache_manager.install_version("2.4.60", "http://example.com/apache.zip", 8080)
+        res = apache_manager.install_version("2.4.60", "https://example.com/apache.zip", 8080)
 
     assert res['status'] == 'error'
     assert res['message'] == 'backend.apache.install_failed'
@@ -639,7 +639,7 @@ def test_install_version_cancelled_cleans_up_and_returns_cancelled(apache_manage
          patch('core.services.apache.download_advanced', side_effect=OperationCancelledError("Cancelled")), \
          patch('core.services.apache.os.remove') as mock_remove, \
          patch('core.services.apache.safe_rmtree') as mock_rmtree:
-        res = apache_manager.install_version("2.4.60", "http://example.com/apache.zip", 8080)
+        res = apache_manager.install_version("2.4.60", "https://example.com/apache.zip", 8080)
 
     assert res['status'] == 'cancelled'
     assert res['message'] == 'backend.apache.install_cancelled'
@@ -993,4 +993,22 @@ def test_reload_server_windows(apache_manager, tmp_path):
         res = apache_manager.reload_server()
         assert res['status'] == 'success'
         mock_cmd.assert_called_once_with([str(httpd_exe), "-k", "restart"])
+
+
+def test_apache_rejects_traversal_version_and_insecure_url(apache_manager):
+    with patch('core.services.apache.download_advanced') as mock_dl:
+        for bad_ver in ("", "../evil", "..\\evil"):
+            res_act = apache_manager.set_active_version(bad_ver)
+            assert res_act["status"] == "error"
+            assert res_act["message"] in ("backend.error.invalid_input", "backend.error.path_traversal")
+
+            res_inst = apache_manager.install_version(bad_ver, "https://example.com/a.zip", 8080)
+            assert res_inst["status"] == "error"
+            assert res_inst["message"] in ("backend.error.invalid_input", "backend.error.path_traversal")
+
+        res_http = apache_manager.install_version("2.4.68", "http://example.com/a.zip", 8080)
+        assert res_http["status"] == "error"
+        assert res_http["message"] == "backend.error.invalid_input"
+        mock_dl.assert_not_called()
+
 

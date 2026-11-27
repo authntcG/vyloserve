@@ -1485,5 +1485,31 @@ def test_restore_project_env_snapshot_rejects_sibling_prefix_path(project_manage
         assert res["message"] == "backend.project.snapshot_not_found"
 
 
+def test_project_rejects_traversal_project_id_and_domain(project_manager, tmp_path):
+    with patch("core.services.project.read_log_tail") as mock_tail:
+        res_log = project_manager.get_project_server_logs("../secret")
+        assert res_log["status"] == "error"
+        assert res_log["message"] in ("backend.error.invalid_input", "backend.error.path_traversal")
+        mock_tail.assert_not_called()
+
+    for bad_domain in ("", "../evil.local", "app.local/../../evil", "..\\evil"):
+        res_inst = project_manager._install_new_framework({
+            "framework": "raw",
+            "install_location": str(tmp_path),
+            "domain": bad_domain,
+        })
+        assert res_inst["status"] == "error"
+        assert res_inst["message"] in ("backend.error.invalid_input", "backend.error.path_traversal")
+
+        res_exec = project_manager._execute_new_framework_install({
+            "framework": "raw",
+            "install_location": str(tmp_path),
+            "domain": bad_domain,
+        })
+        assert res_exec["status"] == "error"
+        assert res_exec["message"] in ("backend.error.invalid_input", "backend.error.path_traversal")
+
+
+
 
 

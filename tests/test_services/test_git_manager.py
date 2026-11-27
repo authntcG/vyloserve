@@ -71,7 +71,7 @@ def test_check_external_installation(mock_query, mock_open, mock_run, git_manage
 def test_install_git(mock_extract, mock_download, git_manager):
     """Test Git installation process without actually downloading."""
     with patch('os.path.exists', return_value=False):
-        res = git_manager.install_git("http://fake.url/git.exe", "git.exe", "2.45.1")
+        res = git_manager.install_git("https://fake.url/git.exe", "git.exe", "2.45.1")
         
         assert res['status'] == 'success'
         mock_download.assert_called_once()
@@ -84,7 +84,7 @@ def test_install_git_failure(mock_download, mock_rmtree, git_manager):
     """Test Git installation failure."""
     mock_download.side_effect = Exception("Network timeout")
     
-    res = git_manager.install_git("http://fake.url/git.exe", "git.exe", "2.45.1")
+    res = git_manager.install_git("https://fake.url/git.exe", "git.exe", "2.45.1")
     
     assert res['status'] == 'error'
     assert res['message'] == 'backend.git.install_error'
@@ -274,7 +274,7 @@ def test_get_available_git_versions_raises_when_no_valid_binary_found(mock_urlop
 @patch('os.path.exists', return_value=True)
 @patch('os.remove')
 def test_install_git_removes_partial_exe_on_failure(mock_remove, mock_exists, mock_download, git_manager):
-    res = git_manager.install_git("http://fake.url/git.exe", "git.exe", "2.45.1")
+    res = git_manager.install_git("https://fake.url/git.exe", "git.exe", "2.45.1")
     assert res['status'] == 'error'
     mock_remove.assert_called_once()
 
@@ -286,7 +286,7 @@ def test_install_git_download_progress_is_clamped_not_scaled(mock_extract, mock_
     mengalikan pct dengan span sehingga progress meluber jauh di atas 100 saat unduhan lalu
     "melompat mundur" saat fase ekstraksi mengirim nilai tetap (lihat docs/known_bugs.md)."""
     with patch('os.path.exists', return_value=False):
-        git_manager.install_git("http://fake.url/git.exe", "git.exe", "2.45.1")
+        git_manager.install_git("https://fake.url/git.exe", "git.exe", "2.45.1")
 
     progress_cb = mock_download.call_args.kwargs['progress_cb']
 
@@ -310,7 +310,7 @@ def test_install_git_download_prog_cb_accepts_three_positional_args(mock_extract
     arguments but 3 were given". Lihat docs/known_bugs.md.
     """
     with patch('os.path.exists', return_value=False):
-        git_manager.install_git("http://fake.url/git.exe", "git.exe", "2.45.1")
+        git_manager.install_git("https://fake.url/git.exe", "git.exe", "2.45.1")
 
     progress_cb = mock_download.call_args.kwargs['progress_cb']
     progress_cb(30, "Downloading", {"percent": 50})  # tidak boleh raise
@@ -395,7 +395,7 @@ def test_git_get_status_non_silent_emits_logs(git_manager, mock_api):
 def test_install_git_cancelled(git_manager):
     from core.utils.cancellation import OperationCancelledError
     with patch('core.services.git_manager.download_advanced', side_effect=OperationCancelledError("Cancelled")):
-        res = git_manager.install_git("http://fake-git.exe", "git.exe", "2.45.0")
+        res = git_manager.install_git("https://fake-git.exe", "git.exe", "2.45.0")
         assert res["status"] == "cancelled"
         assert res["message"] == "backend.git.install_cancelled"
 
@@ -974,6 +974,18 @@ def test_append_github_repo_list_and_try_fetch(git_manager):
         )
         assert succeeded is False
         assert is_auth is True
+
+
+def test_git_install_rejects_insecure_url_and_traversal_filename(git_manager):
+    with patch('core.services.git_manager.download_advanced') as mock_dl:
+        res_url = git_manager.install_git("http://github.com/git.exe", "git.exe", "2.45.1")
+        assert res_url["status"] == "error"
+        assert res_url["message"] == "backend.error.invalid_input"
+
+        res_file = git_manager.install_git("https://github.com/git.exe", "../evil.exe", "2.45.1")
+        assert res_file["status"] == "error"
+        assert res_file["message"] in ("backend.error.invalid_input", "backend.error.path_traversal")
+        mock_dl.assert_not_called()
 
 
 

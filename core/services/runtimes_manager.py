@@ -23,7 +23,15 @@ from core.utils.system_utils import (
     broadcast_environment_change,
     open_path_in_file_manager,
 )
-from core.utils.file_utils import download_advanced, extract_archive, read_json, write_json, is_path_within
+from core.utils.file_utils import (
+    download_advanced,
+    extract_archive,
+    read_json,
+    write_json,
+    is_path_within,
+    safe_join_contained,
+    validate_safe_identifier,
+)
 from core.utils.network_utils import is_network_error
 from core.utils.cancellation import InstallationManager, OperationCancelledError
 
@@ -39,6 +47,7 @@ MSG_PATH_ERROR_LOG = "backend.runtimes.path_error_log"
 MSG_REGISTRY_ERROR = "backend.runtimes.registry_error"
 EXT_TAR_GZ = ".tar.gz"
 LATEST_STABLE_SUFFIX = " (Latest Stable)"
+VALID_ENGINES = ("node", "python", "java", "go")
 
 
 LINUX_PYTHON_BUILDS = {
@@ -133,23 +142,37 @@ class RuntimesManager:
             elif engine == 'go': paths.extend([os.path.join(engine_dir, 'bin')])
         return paths
 
+    def _validate_engine_version(
+        self, engine: str, version: Optional[str] = None, require_version: bool = False
+    ) -> Optional[dict]:
+        if not isinstance(engine, str) or engine not in VALID_ENGINES:
+            return {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "engine"}}
+        if require_version or version is not None:
+            if not validate_safe_identifier(version):
+                return {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "version"}}
+        return None
+
     def _get_engine_parent_dir(self, engine: str) -> str:
         return os.path.join(self.bin_dir, 'runtimes', engine)
-        
+
     def _get_engine_dir(self, engine: str, version: str = None) -> str | None:
+        if not isinstance(engine, str) or engine not in VALID_ENGINES:
+            return None
         parent = self._get_engine_parent_dir(engine)
-        if version:
-            target = os.path.join(parent, version)
-            if os.path.isdir(target):
+        if version is not None:
+            if not validate_safe_identifier(version):
+                return None
+            target = safe_join_contained(parent, version)
+            if target and os.path.isdir(target):
                 return target
             return None
 
         # Check config for active version
         config = self._get_config()
         active_ver = config.get("active_versions", {}).get(engine)
-        if active_ver:
-            target = os.path.join(parent, active_ver)
-            if os.path.isdir(target):
+        if active_ver and validate_safe_identifier(active_ver):
+            target = safe_join_contained(parent, active_ver)
+            if target and os.path.isdir(target):
                 return target
 
         # Check which directory is in user path
@@ -170,6 +193,9 @@ class RuntimesManager:
         return old_dir if os.path.exists(old_dir) else None
 
     def open_runtime_directory(self, engine: str, version: str = None):
+        err = self._validate_engine_version(engine, version=version, require_version=False)
+        if err:
+            return err
         try:
             target = self._get_engine_dir(engine, version=version)
             if not target or not os.path.exists(target):
@@ -192,14 +218,16 @@ class RuntimesManager:
         Membersihkan target instalasi spesifik tanpa menghapus versi lain.
         Mengembalikan True jika engine sedang aktif di PATH.
         """
+        if not isinstance(engine, str) or engine not in VALID_ENGINES:
+            return False
         was_in_path = False
         paths_to_check = self._get_paths_to_toggle(engine, for_enable=True)
         if paths_to_check:
             was_in_path = any(self._is_in_user_path(p) for p in paths_to_check)
 
-        if version:
-            target_version_dir = os.path.join(self._get_engine_parent_dir(engine), version)
-            if os.path.exists(target_version_dir):
+        if version and validate_safe_identifier(version):
+            target_version_dir = safe_join_contained(self._get_engine_parent_dir(engine), version)
+            if target_version_dir and os.path.exists(target_version_dir):
                 import shutil
                 shutil.rmtree(target_version_dir, ignore_errors=True)
         return was_in_path
@@ -407,6 +435,8 @@ class RuntimesManager:
         return modified
 
     def toggle_user_path(self, engine: str, enable: bool):
+        if not isinstance(engine, str) or engine not in VALID_ENGINES:
+            return {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "engine"}}
         if sys.platform != 'win32':
             try:
                 success = self._toggle_linux_user_path(engine, enable)
@@ -514,6 +544,8 @@ class RuntimesManager:
         return []
 
     def get_installed_engine_versions(self, engine: str) -> list:
+        if not isinstance(engine, str) or engine not in VALID_ENGINES:
+            return []
         parent = self._get_engine_parent_dir(engine)
         if not os.path.exists(parent):
             return self._get_legacy_version_entry(engine)
@@ -557,6 +589,8 @@ class RuntimesManager:
         return results
 
     def get_engine_versions(self, engine: str) -> dict:
+        if not isinstance(engine, str) or engine not in VALID_ENGINES:
+            return {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "engine"}}
         installed = self.get_installed_engine_versions(engine)
         config = self._get_config()
         active_ver = config.get("active_versions", {}).get(engine, "")
@@ -601,7 +635,12 @@ class RuntimesManager:
         broadcast_environment_change()
 
     def set_active_version(self, engine: str, version: str) -> dict:
-        target_dir = os.path.join(self._get_engine_parent_dir(engine), version)
+        err = self._validate_engine_version(engine, version, require_version=True)
+        if err:
+            return err
+        target_dir = safe_join_contained(self._get_engine_parent_dir(engine), version)
+        if not target_dir:
+            return {"status": "error", "message": "backend.error.path_traversal"}
         if not os.path.exists(target_dir):
             return {"status": "error", "message": "backend.runtimes.version_not_found"}
 
@@ -626,6 +665,9 @@ class RuntimesManager:
         return {"status": "success", "message": "backend.runtimes.version_activated", "args": {"engine": engine.upper(), "version": version}}
 
     def deactivate_active_version(self, engine: str) -> dict:
+        err = self._validate_engine_version(engine)
+        if err:
+            return err
         config = self._get_config()
         config.setdefault("active_versions", {})[engine] = ""
         config.setdefault("path_enabled", {})[engine] = False
@@ -637,7 +679,12 @@ class RuntimesManager:
         return {"status": "success", "message": "backend.runtimes.version_deactivated", "args": {"engine": engine.upper()}}
 
     def uninstall_engine_version(self, engine: str, version: str) -> dict:
-        target_dir = os.path.join(self._get_engine_parent_dir(engine), version)
+        err = self._validate_engine_version(engine, version, require_version=True)
+        if err:
+            return err
+        target_dir = safe_join_contained(self._get_engine_parent_dir(engine), version)
+        if not target_dir:
+            return {"status": "error", "message": "backend.error.path_traversal"}
         if not os.path.exists(target_dir):
             return {"status": "error", "message": "backend.runtimes.version_not_found"}
 
@@ -787,11 +834,16 @@ class RuntimesManager:
         self._emit_log("backend.runtimes.node_ready", "success", {"version": version})
 
     def install_node(self, version: str, enable_corepack: bool, set_as_active: bool = True):
-        was_in_path = self._prepare_install('node', version)
-        node_dir = os.path.join(self._get_engine_parent_dir('node'), version)
+        err = self._validate_engine_version('node', version, require_version=True)
+        if err:
+            return err
         is_win = (sys.platform == 'win32')
         ext = ".zip" if is_win else EXT_TAR_GZ
-        zip_path = os.path.join(self.bin_dir, f"node_{version}{ext}")
+        node_dir = safe_join_contained(self._get_engine_parent_dir('node'), version)
+        zip_path = safe_join_contained(self.bin_dir, f"node_{version}{ext}")
+        if not node_dir or not zip_path:
+            return {"status": "error", "message": "backend.error.path_traversal"}
+        was_in_path = self._prepare_install('node', version)
         token = InstallationManager.get_token("runtimes")
 
         try:
@@ -1073,11 +1125,16 @@ class RuntimesManager:
             shutil.rmtree(extract_temp, ignore_errors=True)
 
     def install_python(self, version: str, install_pip: bool, set_as_active: bool = True):
-        was_in_path = self._prepare_install('python', version)
-        python_dir = os.path.join(self._get_engine_parent_dir('python'), version)
+        err = self._validate_engine_version('python', version, require_version=True)
+        if err:
+            return err
         is_win = (sys.platform == 'win32')
         ext = ".zip" if is_win else EXT_TAR_GZ
-        archive_path = os.path.join(self.bin_dir, f"python_{version}{ext}")
+        python_dir = safe_join_contained(self._get_engine_parent_dir('python'), version)
+        archive_path = safe_join_contained(self.bin_dir, f"python_{version}{ext}")
+        if not python_dir or not archive_path:
+            return {"status": "error", "message": "backend.error.path_traversal"}
+        was_in_path = self._prepare_install('python', version)
         token = InstallationManager.get_token("runtimes")
 
         try:
@@ -1243,11 +1300,16 @@ class RuntimesManager:
         return {"status": "success"}
 
     def install_java(self, version: str, set_as_active: bool = True):
-        was_in_path = self._prepare_install('java', version)
-        java_dir = os.path.join(self._get_engine_parent_dir('java'), version)
+        err = self._validate_engine_version('java', version, require_version=True)
+        if err:
+            return err
         is_win = (sys.platform == 'win32')
         ext = ".zip" if is_win else EXT_TAR_GZ
-        zip_path = os.path.join(self.bin_dir, f"java_{version}{ext}")
+        java_dir = safe_join_contained(self._get_engine_parent_dir('java'), version)
+        zip_path = safe_join_contained(self.bin_dir, f"java_{version}{ext}")
+        if not java_dir or not zip_path:
+            return {"status": "error", "message": "backend.error.path_traversal"}
+        was_in_path = self._prepare_install('java', version)
         token = InstallationManager.get_token("runtimes")
 
         try:
@@ -1372,6 +1434,9 @@ class RuntimesManager:
             return self._format_fetch_error("backend.runtimes.go_fetch_failed", e)
 
     def install_go(self, version: str, set_as_active: bool = True):
+        err = self._validate_engine_version('go', version, require_version=True)
+        if err:
+            return err
         is_win = (sys.platform == 'win32')
         ext = ".zip" if is_win else EXT_TAR_GZ
         zip_path = os.path.join(self.bin_dir, f"go{ext}")
@@ -1391,9 +1456,13 @@ class RuntimesManager:
                 with urllib.request.urlopen(req, timeout=10) as response:
                     data = json.loads(response.read().decode('utf-8'))
                     version = data[0]['version'].replace('go', '')
+                if not validate_safe_identifier(version):
+                    return {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "version"}}
 
+            go_dir = safe_join_contained(self._get_engine_parent_dir('go'), version)
+            if not go_dir:
+                return {"status": "error", "message": "backend.error.path_traversal"}
             was_in_path = self._prepare_install('go', version)
-            go_dir = os.path.join(self._get_engine_parent_dir('go'), version)
 
             zip_filename = f"go{version}.windows-amd64.zip" if is_win else f"go{version}.linux-amd64{EXT_TAR_GZ}"
             download_url = f"https://go.dev/dl/{zip_filename}"

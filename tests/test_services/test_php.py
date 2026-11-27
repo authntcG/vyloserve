@@ -830,5 +830,31 @@ def test_ensure_vyloserve_fpm_pool_windows(php_mgr):
         assert php_mgr._ensure_vyloserve_fpm_pool("8.3") is None
 
 
+def test_php_rejects_empty_and_traversal_version_inputs(php_mgr):
+    with patch('core.services.php.safe_rmtree') as mock_rmtree, \
+         patch('core.services.php.open_path_in_file_manager') as mock_open_fm, \
+         patch.object(php_mgr, '_download_php_archive') as mock_dl:
+        for bad_ver in ("", "../apache", "..\\apache", ".", "8.1/../../evil"):
+            res_uninst = php_mgr.uninstall_version(bad_ver)
+            assert res_uninst["status"] == "error"
+            assert res_uninst["message"] in ("backend.error.invalid_input", "backend.error.path_traversal")
 
+            res_open = php_mgr.open_path(bad_ver)
+            assert res_open["status"] == "error"
+            assert res_open["message"] in ("backend.error.invalid_input", "backend.error.path_traversal")
 
+            res_inst = php_mgr.install_version(bad_ver, "php-8.2.zip", 9000)
+            assert res_inst["status"] == "error"
+            assert res_inst["message"] in ("backend.error.invalid_input", "backend.error.path_traversal")
+
+            res_upd = php_mgr.update_version(bad_ver, "8.2", "php-8.2.zip")
+            assert res_upd["status"] == "error"
+            assert res_upd["message"] in ("backend.error.invalid_input", "backend.error.path_traversal")
+
+        res_bad_file = php_mgr.install_version("8.2", "../evil.zip", 9000)
+        assert res_bad_file["status"] == "error"
+        assert res_bad_file["message"] in ("backend.error.invalid_input", "backend.error.path_traversal")
+
+        mock_rmtree.assert_not_called()
+        mock_open_fm.assert_not_called()
+        mock_dl.assert_not_called()

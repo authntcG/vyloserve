@@ -4,6 +4,9 @@ import ctypes
 from typing import Tuple
 
 from core.utils.system_utils import get_project_root, run_silent_command
+from core.utils.file_utils import safe_join_contained, validate_safe_identifier
+
+DOMAIN_PATTERN = r"^[a-zA-Z0-9_-]+(?:\.[a-zA-Z0-9_-]+)*$"
 
 LINUX_OPENSSL_CNF = "/etc/ssl/openssl.cnf"
 LINUX_CA_CERT_DEST = "/usr/local/share/ca-certificates/VyloServeRootCA.crt"
@@ -131,13 +134,24 @@ class SslManager:
             self.api.emit_log(MSG_CA_SETUP_ERROR, "error", {"e": str(e)})
             return {"status": "error", "message": MSG_CA_SETUP_ERROR, "args": {"e": str(e)}}
 
-    def generate_domain_cert(self, domain: str) -> Tuple[str, str]:
-        self.setup_root_ca()
+    def _resolve_domain_cert_paths(self, domain: str):
+        if not validate_safe_identifier(domain, pattern=DOMAIN_PATTERN):
+            return None
+        paths = []
+        for ext in ('.key', '.csr', '.crt', '.ext'):
+            resolved = safe_join_contained(self.ssl_dir, f"{domain}{ext}")
+            if not resolved:
+                return None
+            paths.append(resolved)
+        return tuple(paths)
 
-        domain_key = os.path.join(self.ssl_dir, f"{domain}.key")
-        domain_csr = os.path.join(self.ssl_dir, f"{domain}.csr")
-        domain_crt = os.path.join(self.ssl_dir, f"{domain}.crt")
-        domain_ext = os.path.join(self.ssl_dir, f"{domain}.ext")
+    def generate_domain_cert(self, domain: str) -> Tuple[str, str]:
+        resolved_paths = self._resolve_domain_cert_paths(domain)
+        if not resolved_paths:
+            raise ValueError("Invalid domain for SSL certificate")
+        domain_key, domain_csr, domain_crt, domain_ext = resolved_paths
+
+        self.setup_root_ca()
 
         if os.path.exists(domain_crt) and os.path.exists(domain_key):
             return domain_crt, domain_key 
@@ -173,10 +187,13 @@ class SslManager:
             self.api.emit_log("backend.ssl.cert_failed", "error", {"domain": domain})
             raise e
 
-    def delete_domain_cert(self, domain: str):
+    def delete_domain_cert(self, domain: str) -> bool:
         """Menghapus file sertifikat SSL jika virtual host dihapus"""
-        for ext in ['.key', '.csr', '.crt', '.ext']:
-            file_path = os.path.join(self.ssl_dir, f"{domain}{ext}")
+        resolved_paths = self._resolve_domain_cert_paths(domain)
+        if not resolved_paths:
+            return False
+        for file_path in resolved_paths:
             if os.path.exists(file_path):
                 try: os.remove(file_path)
                 except Exception: pass
+        return True

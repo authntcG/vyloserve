@@ -21,7 +21,8 @@ from core.utils.system_utils import (
 )
 from core.utils.file_utils import (
     read_json, write_json, download_advanced, extract_archive,
-    read_log_tail, read_new_lines, safe_rmtree
+    read_log_tail, read_new_lines, safe_rmtree,
+    safe_join_contained, validate_safe_identifier, validate_https_url,
 )
 from core.utils.network_utils import is_network_error, build_offline_error_response
 from core.utils.cancellation import InstallationManager, OperationCancelledError
@@ -252,6 +253,10 @@ class ApacheManager:
             return {"status": "error", "message": "backend.apache.dir_read_failed", "args": {"e": str(e)}}
 
     def set_active_version(self, version: str):
+        if not validate_safe_identifier(version):
+            return {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "version"}}
+        if not safe_join_contained(self.base_dir, version):
+            return {"status": "error", "message": "backend.error.path_traversal"}
         try:
             self._set_active_version_silent(version)
             if hasattr(self.api, 'project'): self.api.project.sync_apache_vhosts()
@@ -608,15 +613,22 @@ class ApacheManager:
         if download_url == "system" or version == "system":
             return self._install_apache_linux()
 
+        if not validate_safe_identifier(version):
+            return {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "version"}}
+        if not validate_https_url(download_url):
+            return {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "download_url"}}
+
+        target_dir = safe_join_contained(self.base_dir, version)
+        zip_path = safe_join_contained(self.base_dir, f"apache-{version}.zip")
+        temp_extract_dir = safe_join_contained(self.base_dir, f"temp_{version}")
+        if not target_dir or not zip_path or not temp_extract_dir:
+            return {"status": "error", "message": "backend.error.path_traversal"}
+
         self._log("backend.apache.download_start", "info", {"version": version})
         
         # Simpan info versi lama untuk migrasi konfigurasi
         old_status = self.get_status()
         old_path = old_status.get("path") if old_status.get("installed") else None
-
-        target_dir = os.path.join(self.base_dir, version)
-        zip_path = os.path.join(self.base_dir, f"apache-{version}.zip")
-        temp_extract_dir = os.path.join(self.base_dir, f"temp_{version}")
         
         if os.path.exists(target_dir):
             return {"status": "error", "message": "backend.apache.already_installed"}

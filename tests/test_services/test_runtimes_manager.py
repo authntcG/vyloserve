@@ -1138,3 +1138,44 @@ def test_finalize_python_install_linux(runtimes_manager):
         runtimes_manager._finalize_python_install("/fake/python/dir", True, "3.14.10")
         assert mock_symlink.call_count >= 0
 
+
+def test_runtimes_rejects_empty_and_traversal_engine_or_version(runtimes_manager):
+    with patch('core.services.runtimes_manager.shutil.rmtree') as mock_rmtree, \
+         patch('core.services.runtimes_manager.download_advanced') as mock_dl:
+        res_empty_ver = runtimes_manager.uninstall_engine_version("node", "")
+        assert res_empty_ver["status"] == "error"
+        assert res_empty_ver["message"] == "backend.error.invalid_input"
+
+        res_trav_ver = runtimes_manager.uninstall_engine_version("node", "../python")
+        assert res_trav_ver["status"] == "error"
+        assert res_trav_ver["message"] in ("backend.error.invalid_input", "backend.error.path_traversal")
+
+        res_bad_eng = runtimes_manager.set_active_version("../bad", "1.0")
+        assert res_bad_eng["status"] == "error"
+        assert res_bad_eng["message"] == "backend.error.invalid_input"
+
+        res_bad_act_ver = runtimes_manager.set_active_version("node", "../bad")
+        assert res_bad_act_ver["status"] == "error"
+        assert res_bad_act_ver["message"] in ("backend.error.invalid_input", "backend.error.path_traversal")
+
+        res_deact = runtimes_manager.deactivate_active_version("../bad")
+        assert res_deact["status"] == "error"
+        assert res_deact["message"] == "backend.error.invalid_input"
+
+        assert runtimes_manager._get_engine_dir("node", "../bad") is None
+        assert runtimes_manager._get_engine_dir("../bad", "1.0") is None
+
+        for fn, args in [
+            (runtimes_manager.install_node, ("../bad", False)),
+            (runtimes_manager.install_python, ("../bad", False)),
+            (runtimes_manager.install_java, ("../bad",)),
+            (runtimes_manager.install_go, ("../bad",)),
+        ]:
+            res = fn(*args)
+            assert res["status"] == "error"
+            assert res["message"] in ("backend.error.invalid_input", "backend.error.path_traversal")
+
+        mock_rmtree.assert_not_called()
+        mock_dl.assert_not_called()
+
+
