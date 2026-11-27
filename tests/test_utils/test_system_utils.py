@@ -450,6 +450,53 @@ def test_find_external_executable_ttl_cache():
         assert mock_subp.call_count == 1  # Reused from cache!
 
 
+def test_find_external_executable_posix_mixed_case_vyloserve_bin_and_sibling_prefix():
+    import posixpath
+    from core.utils.system_utils import find_external_executable, clear_external_exe_cache
+
+    clear_external_exe_cache()
+    vylo_bin = "/home/User/VyloServe/bin"
+    symlinked_node = os.path.join("/usr/local/bin", "node")
+    sibling_node = os.path.join("/home/User/VyloServe/bin_evil", "node")
+
+    def posix_is_within(target_path, base_dir):
+        if not target_path or not base_dir:
+            return False
+        t_norm = posixpath.normpath(target_path.replace("\\", "/"))
+        b_norm = posixpath.normpath(base_dir.replace("\\", "/"))
+        return posixpath.commonpath([b_norm, t_norm]) == b_norm
+
+    def fake_realpath(p):
+        if p == symlinked_node:
+            return "/home/User/VyloServe/bin/node"
+        return p
+
+    # 1. Mixed-case symlink into vyloserve_bin must be filtered out using case-preserving base_dir
+    with patch('core.utils.system_utils.sys.platform', 'linux'), \
+         patch('core.utils.system_utils.os.pathsep', ':'), \
+         patch.dict(os.environ, {'PATH': '/usr/local/bin'}), \
+         patch('core.utils.system_utils.os.path.isdir', return_value=True), \
+         patch('core.utils.system_utils.os.path.isfile', side_effect=lambda p: p == symlinked_node), \
+         patch('core.utils.system_utils.os.access', return_value=True), \
+         patch('core.utils.system_utils.os.path.realpath', side_effect=fake_realpath), \
+         patch('core.utils.system_utils.is_path_within', side_effect=posix_is_within) as mock_within:
+        assert find_external_executable('node', vyloserve_bin=vylo_bin) is None
+        assert any(call.args[1] == os.path.normpath(vylo_bin) for call in mock_within.call_args_list)
+
+    # 2. Sibling prefix (/home/User/VyloServe/bin_evil) must NOT be falsely filtered out
+    clear_external_exe_cache()
+    with patch('core.utils.system_utils.sys.platform', 'linux'), \
+         patch('core.utils.system_utils.os.pathsep', ':'), \
+         patch.dict(os.environ, {'PATH': '/home/User/VyloServe/bin_evil'}), \
+         patch('core.utils.system_utils.os.path.isdir', return_value=True), \
+         patch('core.utils.system_utils.os.path.isfile', side_effect=lambda p: p == sibling_node), \
+         patch('core.utils.system_utils.os.access', return_value=True), \
+         patch('core.utils.system_utils.os.path.realpath', side_effect=fake_realpath), \
+         patch('core.utils.system_utils.is_path_within', side_effect=posix_is_within):
+        found = find_external_executable('node', vyloserve_bin=vylo_bin)
+        assert found == sibling_node
+
+
 def test_sync_theme_bootstrap_file_writes_to_targets(tmp_path):
     """sync_theme_bootstrap_file harus menulis window.__VYLO_INITIAL_THEME__ ke folder public dan dist."""
     public_dir = tmp_path / "frontend" / "public"

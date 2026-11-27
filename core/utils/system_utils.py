@@ -399,7 +399,7 @@ def find_external_executable(
     _EXTERNAL_EXE_CACHE[cache_key] = (now, result)
     return result
 
-def _find_via_where_cmd(command: str, clean_vylo: str) -> Optional[str]:
+def _find_via_where_cmd(command: str, vyloserve_bin: str) -> Optional[str]:
     try:
         res = subprocess.run(
             ['where', command],
@@ -410,9 +410,9 @@ def _find_via_where_cmd(command: str, clean_vylo: str) -> Optional[str]:
         if res.returncode == 0:
             for p in res.stdout.strip().split('\n'):
                 p_clean = os.path.normpath(p.strip())
-                if p_clean and (not clean_vylo or clean_vylo not in p_clean.lower()):
+                if p_clean and (not vyloserve_bin or not is_path_within(p_clean, vyloserve_bin)):
                     real_p = os.path.realpath(p_clean)
-                    if clean_vylo and is_path_within(real_p, clean_vylo):
+                    if vyloserve_bin and is_path_within(real_p, vyloserve_bin):
                         continue
                     return p_clean
     except OSError:
@@ -430,7 +430,7 @@ def _read_registry_path_entries(hkey, subkey: str) -> List[str]:
         pass
     return []
 
-def _find_via_registry_path(command: str, clean_vylo: str) -> Optional[str]:
+def _find_via_registry_path(command: str, vyloserve_bin: str) -> Optional[str]:
     import shutil
     import winreg
     raw_paths = _read_registry_path_entries(
@@ -447,7 +447,7 @@ def _find_via_registry_path(command: str, clean_vylo: str) -> Optional[str]:
         p_clean = p.strip(' "\'')
         if p_clean:
             p_expanded = os.path.expandvars(p_clean)
-            if not clean_vylo or clean_vylo not in os.path.normpath(p_expanded).lower():
+            if not vyloserve_bin or not is_path_within(p_expanded, vyloserve_bin):
                 clean_paths.append(p_expanded)
 
     return shutil.which(command, path=os.pathsep.join(clean_paths))
@@ -461,15 +461,15 @@ def _find_in_extra_paths(extra_paths: Optional[List[str]]) -> Optional[str]:
 
 def _find_via_windows(
     command: str,
-    clean_vylo: str,
+    vyloserve_bin: str,
     extra_paths: Optional[List[str]] = None
 ) -> Optional[str]:
-    found = _find_via_where_cmd(command, clean_vylo)
+    found = _find_via_where_cmd(command, vyloserve_bin)
     if found:
         return found
 
     try:
-        found_reg = _find_via_registry_path(command, clean_vylo)
+        found_reg = _find_via_registry_path(command, vyloserve_bin)
         if found_reg:
             return found_reg
     except Exception:
@@ -477,11 +477,11 @@ def _find_via_windows(
 
     return _find_in_extra_paths(extra_paths)
 
-def _find_via_posix_path(command: str, clean_vylo: str) -> Optional[str]:
+def _find_via_posix_path(command: str, vyloserve_bin: str) -> Optional[str]:
     env_path = os.environ.get('PATH', '')
     raw_paths = [
         p for p in env_path.split(os.pathsep)
-        if p and (not clean_vylo or clean_vylo not in p.lower())
+        if p and (not vyloserve_bin or not is_path_within(p, vyloserve_bin))
     ]
     for p_dir in raw_paths:
         if not os.path.isdir(p_dir):
@@ -489,7 +489,7 @@ def _find_via_posix_path(command: str, clean_vylo: str) -> Optional[str]:
         cand_path = os.path.join(p_dir, command)
         if os.path.isfile(cand_path) and os.access(cand_path, os.X_OK):
             real_target = os.path.realpath(cand_path)
-            if clean_vylo and is_path_within(real_target, clean_vylo):
+            if vyloserve_bin and is_path_within(real_target, vyloserve_bin):
                 continue
             return cand_path
     return None
@@ -499,10 +499,10 @@ def _lookup_external_executable(
     vyloserve_bin: str = "",
     extra_paths: Optional[List[str]] = None
 ) -> Optional[str]:
-    clean_vylo = os.path.normpath(vyloserve_bin).lower() if vyloserve_bin else ""
+    norm_vylo = os.path.normpath(vyloserve_bin) if vyloserve_bin else ""
     if sys.platform == 'win32':
-        return _find_via_windows(command, clean_vylo, extra_paths)
-    return _find_via_posix_path(command, clean_vylo)
+        return _find_via_windows(command, norm_vylo, extra_paths)
+    return _find_via_posix_path(command, norm_vylo)
 
 # ==========================================
 # DWM WIN32 TITLEBAR THEME CONSTANTS & PALETTES
