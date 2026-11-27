@@ -1,4 +1,5 @@
 import os
+import re
 import sys
 import json
 import time
@@ -9,6 +10,7 @@ import zipfile
 import tarfile
 import urllib.request
 import urllib.error
+import urllib.parse
 import concurrent.futures
 import threading
 from typing import Any, Callable, Dict, List, Optional, Tuple, Union
@@ -601,3 +603,102 @@ def fix_file_permissions(path: str, recursive: bool = True) -> bool:
             return False
 
     return _apply_chmod_permissions(path, recursive)
+
+
+def is_path_within(target_path: str, base_dir: str) -> bool:
+    """
+    Memvalidasi bahwa `target_path` berada di dalam `base_dir` setelah resolusi path.
+    Menolak input non-string, kosong/whitespace, null byte, dan path beda drive.
+    """
+    if (
+        not isinstance(target_path, str)
+        or not isinstance(base_dir, str)
+        or not target_path.strip()
+        or not base_dir.strip()
+        or "\x00" in target_path
+        or "\x00" in base_dir
+    ):
+        return False
+
+    try:
+        real_base = os.path.realpath(base_dir)
+        real_target = os.path.realpath(target_path)
+        common = os.path.commonpath([real_base, real_target])
+        return os.path.normcase(common) == os.path.normcase(real_base)
+    except (ValueError, TypeError, OSError):
+        return False
+
+
+def _is_safe_join_part(part: Any) -> bool:
+    if not isinstance(part, str) or not part.strip() or "\x00" in part:
+        return False
+    if os.path.isabs(part) or part.startswith(("/", "\\")):
+        return False
+    if os.path.splitdrive(part)[0]:
+        return False
+    segments = part.replace("\\", "/").split("/")
+    return ".." not in segments
+
+
+def safe_join_contained(base_dir: str, *parts: str) -> Optional[str]:
+    """
+    Menggabungkan `base_dir` dan `parts` secara aman serta menjamin hasilnya tetap
+    berada di dalam `base_dir`. Mengembalikan `None` bila ada indikasi traversal atau input tidak valid.
+    """
+    if not isinstance(base_dir, str) or not base_dir.strip() or "\x00" in base_dir or not parts:
+        return None
+    if not all(_is_safe_join_part(part) for part in parts):
+        return None
+
+    try:
+        candidate = os.path.realpath(os.path.join(base_dir, *parts))
+    except (ValueError, TypeError, OSError):
+        return None
+
+    if not is_path_within(candidate, base_dir):
+        return None
+    return candidate
+
+
+def validate_safe_identifier(value: str, pattern: str = r"^[a-zA-Z0-9._-]+$") -> bool:
+    """
+    Memvalidasi identifier (versi, nama engine, ID proyek) agar bebas karakter traversal
+    dan hanya memuat karakter yang diizinkan oleh `pattern`.
+    """
+    if not isinstance(value, str) or not value:
+        return False
+    if value == "." or ".." in value or "/" in value or "\\" in value:
+        return False
+    if "\n" in value or "\r" in value or "\x00" in value:
+        return False
+    try:
+        return re.fullmatch(pattern, value) is not None
+    except re.error:
+        return False
+
+
+def validate_https_url(url: str, allowed_hosts: Optional[set[str]] = None) -> bool:
+    """
+    Memvalidasi bahwa URL menggunakan skema HTTPS dan (opsional) host-nya termasuk
+    dalam `allowed_hosts` (pencocokan host case-insensitive).
+    """
+    if not isinstance(url, str) or not url.strip():
+        return False
+    if url != url.strip() or any(ord(ch) < 32 for ch in url):
+        return False
+
+    try:
+        parsed = urllib.parse.urlparse(url)
+    except ValueError:
+        return False
+
+    if parsed.scheme != "https" or not parsed.netloc or not parsed.hostname:
+        return False
+
+    if allowed_hosts is None:
+        return True
+    if not isinstance(allowed_hosts, (set, frozenset, list, tuple)):
+        return False
+
+    normalized_allowed = {host.lower() for host in allowed_hosts if isinstance(host, str)}
+    return parsed.hostname.lower() in normalized_allowed

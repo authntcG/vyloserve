@@ -3,7 +3,18 @@ import json
 import pytest
 import urllib.error
 from unittest.mock import patch, MagicMock, call
-from core.utils.file_utils import read_json, write_json, extract_archive, download_advanced, read_log_tail, read_new_lines
+from core.utils.file_utils import (
+    read_json,
+    write_json,
+    extract_archive,
+    download_advanced,
+    read_log_tail,
+    read_new_lines,
+    is_path_within,
+    safe_join_contained,
+    validate_safe_identifier,
+    validate_https_url,
+)
 
 def test_read_json_file_not_exist(tmp_path):
     """Memastikan read_json mengembalikan tipe default (list/dict) jika file tidak ada."""
@@ -553,3 +564,66 @@ def test_fix_file_permissions_linux_foreign_ownership_calls_pkexec(tmp_path):
                             assert mock_sub.call_args[0][0][:4] == ['/usr/bin/pkexec', 'chown', '-R', '1000:1000']
 
 
+# ==========================================
+# TESTS FOR PATH CONTAINMENT & INPUT VALIDATION HELPERS
+# ==========================================
+
+def test_is_path_within_rejects_sibling_prefix_and_cross_drive(tmp_path):
+    base = tmp_path / "data"
+    sibling = tmp_path / "data_evil" / "secret.json"
+    base.mkdir()
+    sibling.parent.mkdir()
+    assert is_path_within(str(base / "projects.json"), str(base)) is True
+    assert is_path_within(str(base), str(base)) is True
+    assert is_path_within(str(sibling), str(base)) is False
+    assert is_path_within("Z:\\other\\file.txt", str(base)) is False
+
+
+def test_is_path_within_rejects_empty_non_string_and_null_byte(tmp_path):
+    base = str(tmp_path)
+    assert is_path_within("", base) is False
+    assert is_path_within(base, "") is False
+    assert is_path_within("   ", base) is False
+    assert is_path_within(None, base) is False  # type: ignore[arg-type]
+    assert is_path_within(base, None) is False  # type: ignore[arg-type]
+    assert is_path_within(os.path.join(base, "bad\x00file"), base) is False
+
+
+def test_safe_join_contained_rejects_empty_and_traversal(tmp_path):
+    assert safe_join_contained(str(tmp_path), "") is None
+    assert safe_join_contained(str(tmp_path), "   ") is None
+    assert safe_join_contained(str(tmp_path)) is None
+    assert safe_join_contained("", "8.3.1") is None
+    assert safe_join_contained(str(tmp_path), "../outside") is None
+    assert safe_join_contained(str(tmp_path), "sub", "..", "..", "outside") is None
+    assert safe_join_contained(str(tmp_path), "..\\outside") is None
+    assert safe_join_contained(str(tmp_path), "/etc/passwd") is None
+    assert safe_join_contained(str(tmp_path), "C:\\Windows\\System32") is None
+    assert safe_join_contained(str(tmp_path), "bad\x00part") is None
+    assert safe_join_contained(str(tmp_path), "8.3.1") == os.path.realpath(str(tmp_path / "8.3.1"))
+    assert safe_join_contained(str(tmp_path), "sub", "file.txt") == os.path.realpath(str(tmp_path / "sub" / "file.txt"))
+
+
+def test_validate_safe_identifier_and_https_url():
+    assert validate_safe_identifier("8.3.1-nts") is True
+    assert validate_safe_identifier("php_8.2") is True
+    assert validate_safe_identifier("") is False
+    assert validate_safe_identifier(".") is False
+    assert validate_safe_identifier("..") is False
+    assert validate_safe_identifier("../apache") is False
+    assert validate_safe_identifier("a\\b") is False
+    assert validate_safe_identifier("a/b") is False
+    assert validate_safe_identifier("a..b") is False
+    assert validate_safe_identifier("valid\n") is False
+    assert validate_safe_identifier(123) is False  # type: ignore[arg-type]
+
+    assert validate_https_url("https://github.com/org/repo/releases/download/v1/app.exe", {"github.com"}) is True
+    assert validate_https_url("https://GitHub.com/org/repo", {"github.com"}) is True
+    assert validate_https_url("https://example.com/file.zip") is True
+    assert validate_https_url("https://evil.com/app.exe", {"github.com"}) is False
+    assert validate_https_url("https://github.com/app.exe", set()) is False
+    assert validate_https_url("http://github.com/app.exe", {"github.com"}) is False
+    assert validate_https_url("file:///etc/passwd", {"github.com"}) is False
+    assert validate_https_url("", {"github.com"}) is False
+    assert validate_https_url(" https://github.com/app.exe", {"github.com"}) is False
+    assert validate_https_url(None) is False  # type: ignore[arg-type]
