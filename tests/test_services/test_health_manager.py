@@ -347,3 +347,219 @@ def test_tools_health_check_healthy_git(health_mgr, fake_root):
     assert result["purged"] == []
     assert result["healthy_count"] == 1
     assert os.path.exists(git_dir)
+
+
+def test_is_config_file_empty_evaluates_correctly(tmp_path):
+    from core.services.health_manager import HealthManager
+    missing_file = os.path.join(str(tmp_path), "missing.json")
+    assert HealthManager._is_config_file_empty(missing_file) is True
+
+    empty_file = os.path.join(str(tmp_path), "empty.json")
+    with open(empty_file, "w") as f:
+        f.write("")
+    assert HealthManager._is_config_file_empty(empty_file) is True
+
+    empty_list_file = os.path.join(str(tmp_path), "empty_list.json")
+    with open(empty_list_file, "w") as f:
+        f.write("[]")
+    assert HealthManager._is_config_file_empty(empty_list_file) is True
+
+    empty_dict_file = os.path.join(str(tmp_path), "empty_dict.json")
+    with open(empty_dict_file, "w") as f:
+        f.write("   {}   ")
+    assert HealthManager._is_config_file_empty(empty_dict_file) is True
+
+    valid_file = os.path.join(str(tmp_path), "valid.json")
+    with open(valid_file, "w") as f:
+        f.write('[{"id": "p1"}]')
+    assert HealthManager._is_config_file_empty(valid_file) is False
+
+
+def test_find_valid_backup_zip_skips_empty_or_corrupted(tmp_path):
+    import zipfile
+    from core.services.health_manager import HealthManager
+
+    corrupted_zip = os.path.join(str(tmp_path), "corrupted.zip")
+    with open(corrupted_zip, "wb") as f:
+        f.write(b"not-a-zip-file")
+
+    empty_22b_zip = os.path.join(str(tmp_path), "empty_22b.zip")
+    with zipfile.ZipFile(empty_22b_zip, "w") as zf:
+        pass  # 22 bytes zip
+
+    valid_zip = os.path.join(str(tmp_path), "valid.zip")
+    with zipfile.ZipFile(valid_zip, "w") as zf:
+        zf.writestr("test.txt", "content")
+
+    candidates = [corrupted_zip, empty_22b_zip, valid_zip]
+    chosen = HealthManager._find_valid_backup_zip(candidates)
+    assert chosen == valid_zip
+
+
+def test_data_retention_recovery_multiple_config_files(health_mgr, fake_root, tmp_path):
+    import zipfile
+    backup_dir = os.path.join(str(tmp_path), "backups")
+    os.makedirs(backup_dir, exist_ok=True)
+    zip_path = os.path.join(backup_dir, "latest_pre_update.zip")
+
+    # Cadangan memuat beberapa file konfigurasi
+    with zipfile.ZipFile(zip_path, 'w') as zf:
+        zf.writestr('projects.json', '[{"id": "p1", "name": "Web 1"}]')
+        zf.writestr('settings.json', '{"theme": "nord", "language": "id"}')
+        zf.writestr('git_accounts.json', '{"accounts": [{"username": "alice"}]}')
+        zf.writestr('mail_sandbox.json', '[{"subject": "Welcome"}]')
+
+    # Data di disk dalam keadaan kosong (tertimpa installer 2-byte)
+    for cfg in ('projects.json', 'mail_sandbox.json'):
+        with open(os.path.join(fake_root, 'data', cfg), 'w') as f:
+            f.write('[]')
+    for cfg in ('settings.json', 'git_accounts.json'):
+        with open(os.path.join(fake_root, 'data', cfg), 'w') as f:
+            f.write('{}')
+
+    result = {"healthy_count": 0, "recovered": [], "purged": [], "deferred_offline": []}
+    with patch('core.services.health_manager.get_backup_dir', return_value=backup_dir):
+        health_mgr._check_and_heal_data_retention(result)
+
+    assert len(result["recovered"]) == 1
+    assert result["recovered"][0]["reason_key"] == "backend.health.recovered_pre_update_data"
+
+    from core.utils.file_utils import read_json
+    assert len(read_json(os.path.join(fake_root, 'data', 'projects.json'), default_type=list)) == 1
+    assert read_json(os.path.join(fake_root, 'data', 'settings.json'), default_type=dict)["theme"] == "nord"
+    assert len(read_json(os.path.join(fake_root, 'data', 'mail_sandbox.json'), default_type=list)) == 1
+
+
+def test_data_retention_recovery_from_installer_dir_backup(health_mgr, fake_root, tmp_path):
+    backup_dir = os.path.join(str(tmp_path), "backups")
+    os.makedirs(backup_dir, exist_ok=True)
+    inst_dir = os.path.join(backup_dir, "installer_pre_update_20261117_100000")
+    os.makedirs(inst_dir, exist_ok=True)
+
+    with open(os.path.join(inst_dir, "projects.json"), "w") as f:
+        f.write('[{"id": "from_installer_backup"}]')
+
+    with open(os.path.join(fake_root, 'data', 'projects.json'), 'w') as f:
+        f.write('[]')
+
+    result = {"healthy_count": 0, "recovered": [], "purged": [], "deferred_offline": []}
+    with patch('core.services.health_manager.get_backup_dir', return_value=backup_dir):
+        health_mgr._check_and_heal_data_retention(result)
+
+    assert len(result["recovered"]) == 1
+    from core.utils.file_utils import read_json
+    projects = read_json(os.path.join(fake_root, 'data', 'projects.json'), default_type=list)
+    assert len(projects) == 1
+    assert projects[0]["id"] == "from_installer_backup"
+
+
+def test_heal_projects_fallback_when_projects_file_empty(health_mgr, fake_root, tmp_path):
+    projects_file = os.path.join(fake_root, 'data', 'projects.json')
+    with open(projects_file, 'w') as f:
+        f.write('[]')
+
+    fake_home = tmp_path / "home"
+    vylo_home = fake_home / ".vyloserve"
+    vylo_home.mkdir(parents=True)
+    with open(vylo_home / "projects.json", 'w') as f:
+        f.write('[{"id": "rescued_project", "name": "Rescued"}]')
+
+    result = {"healthy_count": 0, "recovered": [], "purged": [], "deferred_offline": []}
+    with patch('core.services.health_manager.get_backup_dir', return_value=os.path.join(str(tmp_path), "nobackup")), \
+         patch('core.services.health_manager.os.path.expanduser', return_value=str(fake_home)):
+        health_mgr._check_and_heal_data_retention(result)
+
+    from core.utils.file_utils import read_json
+    projs = read_json(projects_file, default_type=list)
+    assert len(projs) == 1
+    assert projs[0]["id"] == "rescued_project"
+    assert len(result["recovered"]) == 1
+    assert result["recovered"][0]["reason_key"] == "backend.health.recovered_pre_update_data"
+
+
+def test_heal_projects_fallback_uses_user_home_only(health_mgr, fake_root, tmp_path):
+    projects_file = os.path.join(fake_root, 'data', 'projects.json')
+    with open(projects_file, 'w') as f:
+        f.write('[]')
+
+    fake_home = tmp_path / "home_only"
+    vylo_home = fake_home / ".vyloserve"
+    vylo_home.mkdir(parents=True)
+    home_projects = vylo_home / "projects.json"
+    with open(home_projects, 'w') as f:
+        f.write('[{"id": "home_project", "name": "From Home"}]')
+
+    probed_paths = []
+    orig_exists = os.path.exists
+
+    def track_exists(path):
+        probed_paths.append(str(path))
+        return orig_exists(path)
+
+    with patch('core.services.health_manager.os.path.expanduser', return_value=str(fake_home)), \
+         patch('core.services.health_manager.os.path.exists', side_effect=track_exists):
+        recovered = health_mgr._heal_projects_fallback(projects_file)
+
+    assert recovered is True
+    assert not any("d:\\projects" in p.lower() or "d:/projects" in p.lower() for p in probed_paths)
+    assert str(home_projects) in probed_paths
+
+    from core.utils.file_utils import read_json
+    projs = read_json(projects_file, default_type=list)
+    assert len(projs) == 1
+    assert projs[0]["id"] == "home_project"
+
+
+def test_heal_data_retention_blocks_sibling_prefix_zip_slip(health_mgr, fake_root, tmp_path):
+    import zipfile
+    backup_dir = os.path.join(str(tmp_path), "backups")
+    os.makedirs(backup_dir, exist_ok=True)
+    zip_path = os.path.join(backup_dir, "latest_pre_update.zip")
+
+    with zipfile.ZipFile(zip_path, 'w') as zf:
+        zf.writestr('../data_evil/payload.json', '{"evil": true}')
+        zf.writestr('settings.json', '{"theme": "dracula"}')
+
+    with open(os.path.join(fake_root, 'data', 'settings.json'), 'w') as f:
+        f.write('{}')
+
+    evil_target = os.path.join(fake_root, 'data_evil', 'payload.json')
+    result = {"healthy_count": 0, "recovered": [], "purged": [], "deferred_offline": []}
+    with patch('core.services.health_manager.get_backup_dir', return_value=backup_dir):
+        health_mgr._check_and_heal_data_retention(result)
+
+    assert not os.path.exists(evil_target)
+    from core.utils.file_utils import read_json
+    assert read_json(os.path.join(fake_root, 'data', 'settings.json'), default_type=dict)["theme"] == "dracula"
+
+
+def test_heal_runtime_version_purges_and_records_when_active_version_unrecoverable(health_mgr, fake_root):
+    engine_dir = os.path.join(fake_root, "bin", "node")
+    ver_dir = os.path.join(engine_dir, "20.11.0")
+    fallback_dir = os.path.join(engine_dir, "18.19.0")
+    os.makedirs(ver_dir, exist_ok=True)
+    os.makedirs(fallback_dir, exist_ok=True)
+
+    exe_path = os.path.join(ver_dir, "node.exe" if sys.platform == 'win32' else "bin/node")
+    active_versions = {"node": "20.11.0"}
+    result = {"healthy_count": 0, "recovered": [], "purged": [], "deferred_offline": []}
+    health_mgr.api.runtimes_manager.install_runtime.return_value = {"status": "error"}
+
+    changed = health_mgr._heal_runtime_version(
+        health_mgr.api.runtimes_manager,
+        "node",
+        "20.11.0",
+        ver_dir,
+        exe_path,
+        True,
+        result,
+        engine_dir,
+        active_versions,
+    )
+
+    assert changed is True
+    assert not os.path.exists(ver_dir)
+    assert active_versions["node"] == "18.19.0"
+    assert len(result["purged"]) == 1
+    assert result["purged"][0]["module"] == "Node 20.11.0"
+
