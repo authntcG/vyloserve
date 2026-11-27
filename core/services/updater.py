@@ -1,3 +1,6 @@
+import ctypes
+import shutil
+import urllib.error
 import urllib.request
 import json
 import os
@@ -8,7 +11,12 @@ import re
 import threading
 import traceback
 from typing import Optional
-from core.utils.file_utils import download_advanced
+from core.utils.file_utils import (
+    download_advanced,
+    is_path_within,
+    validate_https_url,
+    validate_safe_identifier,
+)
 from core.utils.system_utils import get_project_root
 from core.utils.network_utils import is_network_error
 from core.utils.cancellation import InstallationManager, OperationCancelledError
@@ -18,12 +26,35 @@ MSG_READY_TO_INSTALL = "backend.updater.ready_to_install"
 MSG_DOWNLOAD_FAILED = "backend.updater.download_failed"
 MSG_DOWNLOAD_CANCELLED = "backend.updater.download_cancelled"
 VERSION_PREFIX_RE = re.compile(r'^v\.?')
+ALLOWED_UPDATE_HOSTS = frozenset({
+    "github.com",
+    "objects.githubusercontent.com",
+    "release-assets.githubusercontent.com",
+})
+ALLOWED_INSTALLER_EXTENSIONS = (".exe", ".msi", ".AppImage", ".deb", ".tar.gz")
+
+
+class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
+    """Blocks HTTP 3xx redirects to non-HTTPS or untrusted hosts."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if not validate_https_url(newurl, ALLOWED_UPDATE_HOSTS):
+            raise urllib.error.HTTPError(
+                newurl,
+                code,
+                "Blocked redirect to untrusted URL",
+                headers,
+                fp,
+            )
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
 
 class UpdaterManager:
     def __init__(self, api):
         self.api = api
         self.base_dir = get_project_root()
         self.repo_url = "https://api.github.com/repos/authntcG/vyloserve/releases"
+        self.downloaded_file: Optional[str] = None
         
         self.state = {
             "result": None,
@@ -164,10 +195,41 @@ class UpdaterManager:
         self.state["result"] = res
         return res
 
+    @staticmethod
+    def _is_valid_asset_name(asset_name: str) -> bool:
+        if not isinstance(asset_name, str) or not asset_name or asset_name.startswith("."):
+            return False
+        if asset_name != os.path.basename(asset_name):
+            return False
+        if not validate_safe_identifier(asset_name):
+            return False
+        return asset_name.endswith(ALLOWED_INSTALLER_EXTENSIONS)
+
+    def _resolve_contained_installer_path(self, asset_name: str) -> Optional[str]:
+        if not self._is_valid_asset_name(asset_name):
+            return None
+        temp_dir = os.path.join(self.base_dir, 'temp')
+        dest_path = os.path.join(temp_dir, asset_name)
+        if not is_path_within(dest_path, temp_dir):
+            return None
+        return dest_path
+
     def start_download_update(self, asset_url: str, asset_name: str):
         if self.state["is_downloading"]:
             return {"status": "error", "message": "backend.updater.already_downloading"}
-            
+
+        if not validate_https_url(asset_url, ALLOWED_UPDATE_HOSTS):
+            return {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "asset_url"}}
+
+        if not self._is_valid_asset_name(asset_name):
+            return {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "asset_name"}}
+
+        temp_dir = os.path.join(self.base_dir, 'temp')
+        dest_path = os.path.join(temp_dir, asset_name)
+        if not is_path_within(dest_path, temp_dir):
+            return {"status": "error", "message": "backend.error.path_traversal"}
+
+        self.downloaded_file = None
         self.state["is_downloading"] = True
         self.state["is_ready"] = False
         self.state["asset_name"] = asset_name
@@ -210,17 +272,33 @@ class UpdaterManager:
 
     def _download_thread(self, asset_url: str, asset_name: str):
         temp_dir = os.path.join(self.base_dir, 'temp')
+        dest_path = self._resolve_contained_installer_path(asset_name)
+        invalid_detail = None
+        if not validate_https_url(asset_url, ALLOWED_UPDATE_HOSTS):
+            invalid_detail = "asset_url"
+        elif not dest_path:
+            invalid_detail = "asset_name"
+        if invalid_detail:
+            self.downloaded_file = None
+            self.state["is_downloading"] = False
+            self.state["progress_text"] = MSG_DOWNLOAD_FAILED
+            self.state["progress_percent"] = 0
+            self.api.emit_log("backend.error.invalid_input", "error", {"detail": invalid_detail})
+            self.api.emit_progress(100, MSG_DOWNLOAD_FAILED, {})
+            return
+
         os.makedirs(temp_dir, exist_ok=True)
-        dest_path = os.path.join(temp_dir, asset_name)
         token = InstallationManager.get_token("updater")
         
         try:
             if token.is_cancelled():
                 raise OperationCancelledError("Update download cancelled")
             req = urllib.request.Request(asset_url, headers={'User-Agent': 'VyloServe-Updater'})
-            with urllib.request.urlopen(req) as response:
+            opener = urllib.request.build_opener(_SafeRedirectHandler())
+            with opener.open(req, timeout=30) as response:
                 self._download_stream_to_file(response, dest_path, asset_name, token)
                             
+            self.downloaded_file = dest_path
             self.state["is_ready"] = True
             self.state["is_downloading"] = False
             self.state["progress_text"] = MSG_READY_TO_INSTALL
@@ -234,6 +312,7 @@ class UpdaterManager:
                 self.api._window.evaluate_js("window.dispatchEvent(new CustomEvent('vylo_update_ready'))")
 
         except OperationCancelledError:
+            self.downloaded_file = None
             self.state["is_downloading"] = False
             self.state["progress_text"] = MSG_DOWNLOAD_CANCELLED
             self.state["progress_percent"] = 0
@@ -242,6 +321,7 @@ class UpdaterManager:
             self.api.emit_progress(0, MSG_DOWNLOAD_CANCELLED, {})
 
         except Exception as e:
+            self.downloaded_file = None
             self.state["is_downloading"] = False
             self.state["progress_text"] = MSG_DOWNLOAD_FAILED
             self.state["progress_percent"] = 0
@@ -253,44 +333,97 @@ class UpdaterManager:
         finally:
             InstallationManager.reset("updater")
 
+    @staticmethod
+    def _launch_windows_installer(installer_path: str) -> None:
+        from ctypes import wintypes
+
+        class SHELLEXECUTEINFOW(ctypes.Structure):
+            _fields_ = [
+                ("cbSize", wintypes.DWORD),
+                ("fMask", wintypes.ULONG),
+                ("hwnd", wintypes.HWND),
+                ("lpVerb", wintypes.LPCWSTR),
+                ("lpFile", wintypes.LPCWSTR),
+                ("lpParameters", wintypes.LPCWSTR),
+                ("lpDirectory", wintypes.LPCWSTR),
+                ("nShow", ctypes.c_int),
+                ("hInstApp", wintypes.HINSTANCE),
+                ("lpIDList", wintypes.LPVOID),
+                ("lpClass", wintypes.LPCWSTR),
+                ("hkeyClass", wintypes.HKEY),
+                ("dwHotKey", wintypes.DWORD),
+                ("hIconOrMonitor", wintypes.HANDLE),
+                ("hProcess", wintypes.HANDLE),
+            ]
+
+        sei = SHELLEXECUTEINFOW()
+        sei.cbSize = ctypes.sizeof(SHELLEXECUTEINFOW)
+        sei.fMask = 0
+        sei.hwnd = None
+        sei.lpVerb = "runas"
+        sei.lpFile = installer_path
+        sei.lpParameters = "/SILENT /SUPPRESSMSGBOXES"
+        sei.lpDirectory = None
+        sei.nShow = 1  # SW_SHOWNORMAL
+
+        if not ctypes.windll.shell32.ShellExecuteExW(ctypes.byref(sei)):
+            raise OSError("ShellExecuteExW failed to launch elevated installer")
+
+    @staticmethod
+    def _launch_posix_installer(installer_path: str) -> None:
+        try:
+            os.chmod(installer_path, os.stat(installer_path).st_mode | 0o700)
+        except OSError:
+            pass
+
+        if getattr(sys, "frozen", False):
+            python_exe = shutil.which("python3") or shutil.which("python")
+        else:
+            python_exe = sys.executable
+
+        if python_exe:
+            cmd = [
+                python_exe,
+                "-c",
+                "import time,os,sys; time.sleep(2); os.execv(sys.argv[1], [sys.argv[1]])",
+                installer_path,
+            ]
+        else:
+            cmd = [installer_path]
+
+        subprocess.Popen(
+            cmd,
+            start_new_session=True,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+
     def install_update(self):
         if not self.state["is_ready"] or not self.state["asset_name"]:
             return {"status": "error", "message": "backend.updater.not_ready"}
-            
+
+        asset_name = self.state["asset_name"]
+        if not self._is_valid_asset_name(asset_name):
+            return {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "asset_name"}}
+
         temp_dir = os.path.join(self.base_dir, 'temp')
-        installer_path = os.path.join(temp_dir, self.state["asset_name"])
-        
+        installer_path = self.downloaded_file if self.downloaded_file else os.path.join(temp_dir, asset_name)
+
+        if not is_path_within(installer_path, temp_dir) or not self._is_valid_asset_name(os.path.basename(installer_path)):
+            return {"status": "error", "message": "backend.error.path_traversal"}
+
         if not os.path.exists(installer_path):
             return {"status": "error", "message": "backend.updater.not_ready"}
-            
+
         try:
             if sys.platform == 'win32':
-                # Buat script .vbs temporer untuk memberikan jeda waktu dan 
-                # mengeksekusi installer dengan izin UAC (ShellExecute "runas").
-                # Hal ini mencegah kegagalan eksekusi jika CreateProcess biasa ditolak oleh Windows.
-                vbs_path = os.path.join(temp_dir, 'launcher.vbs')
-                with open(vbs_path, 'w') as f:
-                    f.write('WScript.Sleep 2000\n')
-                    f.write('Set UAC = CreateObject("Shell.Application")\n')
-                    f.write(f'UAC.ShellExecute "{installer_path}", "/SILENT /SUPPRESSMSGBOXES", "", "runas", 1\n')
-
-                subprocess.Popen(['wscript.exe', vbs_path], creationflags=subprocess.CREATE_NEW_PROCESS_GROUP | subprocess.DETACHED_PROCESS)
+                self._launch_windows_installer(installer_path)
             else:
-                try:
-                    os.chmod(installer_path, os.stat(installer_path).st_mode | 0o700)
-                except OSError:
-                    pass
-                subprocess.Popen(
-                    ['/bin/sh', '-c', f'sleep 2 && "{installer_path}"'],
-                    start_new_session=True,
-                    stdout=subprocess.DEVNULL,
-                    stderr=subprocess.DEVNULL
-                )
+                self._launch_posix_installer(installer_path)
 
             # Matikan VyloServe setelah jeda kecil agar response ke frontend terkirim
-            import threading
             threading.Timer(0.5, self.api.close_app).start()
-            
+
             return {"status": "success", "message": "backend.updater.restarting"}
         except Exception as e:
             return {"status": "error", "message": "backend.error.unexpected", "args": {"e": str(e)}}

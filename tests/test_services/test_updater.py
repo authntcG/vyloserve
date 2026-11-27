@@ -1,7 +1,12 @@
+import ctypes
+import io
 import os
+import sys
+import urllib.error
+import urllib.request
 import pytest
 from unittest.mock import MagicMock, patch
-from core.services.updater import UpdaterManager
+from core.services.updater import UpdaterManager, _SafeRedirectHandler
 import json
 
 @pytest.fixture
@@ -256,13 +261,17 @@ def test_cleanup_temp_noop_when_temp_dir_missing(mock_root, mock_exists, api_moc
 
 def test_start_download_update_already_downloading_returns_error(updater):
     updater.state["is_downloading"] = True
-    res = updater.start_download_update("http://url/setup.exe", "setup.exe")
+    res = updater.start_download_update(
+        "https://github.com/authntcG/vyloserve/releases/download/v1.0.0/setup.exe",
+        "setup.exe",
+    )
     assert res["status"] == "error"
     assert res["message"] == "backend.updater.already_downloading"
 
 @patch('core.services.updater.threading.Thread')
 def test_start_download_update_spawns_background_thread(mock_thread, updater):
-    res = updater.start_download_update("http://url/setup.exe", "setup.exe")
+    url = "https://github.com/authntcG/vyloserve/releases/download/v1.0.0/setup.exe"
+    res = updater.start_download_update(url, "setup.exe")
 
     assert res["status"] == "success"
     assert updater.state["is_downloading"] is True
@@ -270,41 +279,50 @@ def test_start_download_update_spawns_background_thread(mock_thread, updater):
     mock_thread.assert_called_once()
     _, kwargs = mock_thread.call_args
     assert kwargs["target"] == updater._download_thread
-    assert kwargs["args"] == ("http://url/setup.exe", "setup.exe")
+    assert kwargs["args"] == (url, "setup.exe")
     assert kwargs["daemon"] is True
     mock_thread.return_value.start.assert_called_once()
     updater.api.emit_progress.assert_called_once_with(0, "backend.updater.downloading", {"file": "setup.exe"})
 
 @patch('builtins.open')
 @patch('core.services.updater.os.makedirs')
-@patch('core.services.updater.urllib.request.urlopen')
-def test_download_thread_success_marks_ready_and_notifies_ui(mock_urlopen, mock_makedirs, mock_open, updater):
+@patch('core.services.updater.urllib.request.build_opener')
+def test_download_thread_success_marks_ready_and_notifies_ui(mock_build_opener, mock_makedirs, mock_open, updater):
     mock_response = MagicMock()
     mock_response.getheader.return_value = "10"
     mock_response.read.side_effect = [b"0123456789", b""]
-    mock_urlopen.return_value.__enter__.return_value = mock_response
+    mock_opener = mock_build_opener.return_value
+    mock_opener.open.return_value.__enter__.return_value = mock_response
     updater.api._window = MagicMock()
 
-    updater._download_thread("http://url/setup.exe", "setup.exe")
+    url = "https://objects.githubusercontent.com/github-production-release-asset/setup.exe"
+    updater._download_thread(url, "setup.exe")
 
     assert updater.state["is_ready"] is True
     assert updater.state["is_downloading"] is False
     assert updater.state["progress_percent"] == 100
     assert updater.state["progress_text"] == "backend.updater.ready_to_install"
+    assert updater.downloaded_file == os.path.join(updater.base_dir, "temp", "setup.exe")
+    assert isinstance(mock_build_opener.call_args.args[0], _SafeRedirectHandler)
+    assert mock_opener.open.call_args.kwargs.get("timeout") == 30
     updater.api.emit_progress.assert_called_with(100, "backend.updater.ready_to_install", {})
     updater.api._window.evaluate_js.assert_called_once()
     assert "vylo_update_ready" in updater.api._window.evaluate_js.call_args[0][0]
 
 @patch('core.services.updater.os.makedirs')
-@patch('core.services.updater.urllib.request.urlopen')
-def test_download_thread_network_failure_resets_state_and_logs_error(mock_urlopen, mock_makedirs, updater):
-    mock_urlopen.side_effect = Exception("connection reset")
+@patch('core.services.updater.urllib.request.build_opener')
+def test_download_thread_network_failure_resets_state_and_logs_error(mock_build_opener, mock_makedirs, updater):
+    mock_build_opener.return_value.open.side_effect = Exception("connection reset")
 
-    updater._download_thread("http://url/setup.exe", "setup.exe")
+    updater._download_thread(
+        "https://github.com/authntcG/vyloserve/releases/download/v1.0.0/setup.exe",
+        "setup.exe",
+    )
 
     assert updater.state["is_downloading"] is False
     assert updater.state["progress_percent"] == 0
     assert updater.state["progress_text"] == "backend.updater.download_failed"
+    assert updater.downloaded_file is None
     updater.api.emit_log.assert_called_once_with(
         "backend.updater.download_error", "error", {"e": "connection reset"}
     )
@@ -313,17 +331,21 @@ def test_download_thread_network_failure_resets_state_and_logs_error(mock_urlope
 @patch('core.services.updater.os.makedirs')
 @patch('core.services.updater.os.path.exists', return_value=True)
 @patch('core.services.updater.os.remove')
-@patch('core.services.updater.urllib.request.urlopen')
-def test_download_thread_cancelled_cleans_up(mock_urlopen, mock_remove, mock_exists, mock_makedirs, updater):
+@patch('core.services.updater.urllib.request.build_opener')
+def test_download_thread_cancelled_cleans_up(mock_build_opener, mock_remove, mock_exists, mock_makedirs, updater):
     from core.utils.cancellation import InstallationManager
     token = InstallationManager.get_token("updater")
     token.cancel()
 
-    updater._download_thread("http://url/setup.exe", "setup.exe")
+    updater._download_thread(
+        "https://release-assets.githubusercontent.com/authntcG/setup.exe",
+        "setup.exe",
+    )
 
     assert updater.state["is_downloading"] is False
     assert updater.state["progress_percent"] == 0
     assert updater.state["progress_text"] == "backend.updater.download_cancelled"
+    assert updater.downloaded_file is None
     mock_remove.assert_called_once()
     updater.api.emit_log.assert_called_with("backend.updater.download_cancelled", "warn")
     updater.api.emit_progress.assert_called_with(0, "backend.updater.download_cancelled", {})
@@ -344,53 +366,379 @@ def test_install_update_missing_file_on_disk_returns_error(mock_exists, updater)
     assert res["status"] == "error"
     assert res["message"] == "backend.updater.not_ready"
 
-@patch('builtins.open')
+
+def _patch_shell_execute_ex(side_effect=None, return_value=1):
+    if hasattr(ctypes, "windll"):
+        if side_effect is not None:
+            return patch("core.services.updater.ctypes.windll.shell32.ShellExecuteExW", side_effect=side_effect)
+        return patch("core.services.updater.ctypes.windll.shell32.ShellExecuteExW", return_value=return_value)
+    mock_windll = MagicMock()
+    if side_effect is not None:
+        mock_windll.shell32.ShellExecuteExW.side_effect = side_effect
+    else:
+        mock_windll.shell32.ShellExecuteExW.return_value = return_value
+    return patch("core.services.updater.ctypes.windll", mock_windll, create=True)
+
+
+@patch('core.services.updater.threading.Timer')
 @patch('core.services.updater.subprocess.Popen')
 @patch('core.services.updater.os.path.exists')
-def test_install_update_success_launches_silent_installer(mock_exists, mock_popen, mock_open, updater):
+def test_install_update_success_launches_silent_installer(mock_exists, mock_popen, mock_timer, updater):
     updater.state["is_ready"] = True
     updater.state["asset_name"] = "setup.exe"
     mock_exists.return_value = True
+    captured_sei = {}
 
-    with patch('sys.platform', 'win32'):
+    def fake_shell(p_sei):
+        sei = p_sei._obj
+        captured_sei["lpVerb"] = sei.lpVerb
+        captured_sei["lpFile"] = sei.lpFile
+        captured_sei["lpParameters"] = sei.lpParameters
+        return 1
+
+    with patch('sys.platform', 'win32'), _patch_shell_execute_ex(side_effect=fake_shell) as mock_shell:
         res = updater.install_update()
 
+    expected_path = os.path.join(updater.base_dir, "temp", "setup.exe")
     assert res["status"] == "success"
     assert res["message"] == "backend.updater.restarting"
-    args, kwargs = mock_popen.call_args
-    expected_path = os.path.join(updater.base_dir, "temp", "launcher.vbs")
-    cmd_list = args[0]
-    assert cmd_list[0] == 'wscript.exe'
-    assert cmd_list[1] == expected_path
+    assert mock_shell.called
+    assert captured_sei["lpVerb"] == "runas"
+    assert captured_sei["lpFile"] == expected_path
+    assert captured_sei["lpParameters"] == "/SILENT /SUPPRESSMSGBOXES"
+    mock_popen.assert_not_called()
+    mock_timer.return_value.start.assert_called_once()
 
 
+@patch('core.services.updater.threading.Timer')
 @patch('core.services.updater.subprocess.Popen')
 @patch('core.services.updater.os.path.exists')
-def test_install_update_linux_success(mock_exists, mock_popen, updater):
+def test_install_update_linux_success(mock_exists, mock_popen, mock_timer, updater):
     updater.state["is_ready"] = True
     updater.state["asset_name"] = "VyloServe.AppImage"
     mock_exists.return_value = True
 
-    with patch('sys.platform', 'linux'):
+    with patch('sys.platform', 'linux'), patch('core.services.updater.sys.frozen', False, create=True):
         res = updater.install_update()
 
+    expected_path = os.path.join(updater.base_dir, "temp", "VyloServe.AppImage")
     assert res["status"] == "success"
     assert res["message"] == "backend.updater.restarting"
     args, kwargs = mock_popen.call_args
     cmd_list = args[0]
-    assert cmd_list[0] == '/bin/sh'
-    assert 'sleep 2' in cmd_list[2]
+    assert cmd_list[0] == sys.executable
+    assert cmd_list[1] == '-c'
+    assert 'os.execv(sys.argv[1], [sys.argv[1]])' in cmd_list[2]
+    assert cmd_list[3] == expected_path
+    assert kwargs.get("start_new_session") is True
+    mock_timer.return_value.start.assert_called_once()
+
+
+@patch('core.services.updater.threading.Timer')
+@patch('core.services.updater.subprocess.Popen')
+@patch('core.services.updater.os.path.exists')
+def test_install_update_linux_frozen_uses_system_python_or_direct_exec(mock_exists, mock_popen, mock_timer, updater):
+    updater.state["is_ready"] = True
+    updater.state["asset_name"] = "VyloServe.AppImage"
+    mock_exists.return_value = True
+    expected_path = os.path.join(updater.base_dir, "temp", "VyloServe.AppImage")
+
+    # Frozen POSIX with system python3 available: uses /usr/bin/python3, never sys.executable
+    with patch('sys.platform', 'linux'), \
+         patch('core.services.updater.sys.frozen', True, create=True), \
+         patch('core.services.updater.shutil.which', return_value='/usr/bin/python3'):
+        res_with_py = updater.install_update()
+
+    assert res_with_py["status"] == "success"
+    cmd_with_py = mock_popen.call_args.args[0]
+    assert cmd_with_py[0] == '/usr/bin/python3'
+    assert cmd_with_py[1] == '-c'
+    assert 'os.execv(sys.argv[1], [sys.argv[1]])' in cmd_with_py[2]
+    assert cmd_with_py[3] == expected_path
+
+    # Frozen POSIX with no python3/python on PATH: falls back to direct binary exec
+    mock_popen.reset_mock()
+    with patch('sys.platform', 'linux'), \
+         patch('core.services.updater.sys.frozen', True, create=True), \
+         patch('core.services.updater.shutil.which', return_value=None):
+        res_no_py = updater.install_update()
+
+    assert res_no_py["status"] == "success"
+    args, kwargs = mock_popen.call_args
+    assert args[0] == [expected_path]
     assert kwargs.get("start_new_session") is True
 
-@patch('builtins.open')
-@patch('core.services.updater.subprocess.Popen', side_effect=OSError("permission denied"))
+
 @patch('core.services.updater.os.path.exists')
-def test_install_update_launch_failure_returns_generic_error(mock_exists, mock_popen, mock_open, updater):
+def test_install_update_launch_failure_returns_generic_error(mock_exists, updater):
     updater.state["is_ready"] = True
     updater.state["asset_name"] = "setup.exe"
     mock_exists.return_value = True
 
-    res = updater.install_update()
+    with patch('sys.platform', 'win32'), \
+         _patch_shell_execute_ex(side_effect=OSError("permission denied")):
+        res = updater.install_update()
     assert res["status"] == "error"
     assert res["message"] == "backend.error.unexpected"
     assert res["args"] == {"e": "permission denied"}
+
+    with patch('sys.platform', 'win32'), \
+         _patch_shell_execute_ex(return_value=0):
+        res_false = updater.install_update()
+    assert res_false["status"] == "error"
+    assert res_false["message"] == "backend.error.unexpected"
+
+    with patch('sys.platform', 'linux'), \
+         patch('core.services.updater.subprocess.Popen', side_effect=OSError("permission denied")):
+        res_linux = updater.install_update()
+    assert res_linux["status"] == "error"
+    assert res_linux["message"] == "backend.error.unexpected"
+    assert res_linux["args"] == {"e": "permission denied"}
+
+
+@patch("core.services.updater.threading.Thread")
+@pytest.mark.parametrize(
+    "asset_url,asset_name,expected_detail",
+    [
+        ("http://evil.com/a.exe", "VyloServe_Setup.exe", "asset_url"),
+        ("https://evil.com/a.exe", "VyloServe_Setup.exe", "asset_url"),
+        ("https://github.com.evil.com/a.exe", "VyloServe_Setup.exe", "asset_url"),
+        ("https://github.com/authntcG/vyloserve/releases/download/v1.0.0/evil.exe", "../../evil.exe", "asset_name"),
+        ("https://github.com/authntcG/vyloserve/releases/download/v1.0.0/evil.exe", "sub/evil.exe", "asset_name"),
+        ("https://github.com/authntcG/vyloserve/releases/download/v1.0.0/evil.exe", "sub\\evil.exe", "asset_name"),
+        ("https://github.com/authntcG/vyloserve/releases/download/v1.0.0/evil.exe", 'foo"; calc.exe #.exe', "asset_name"),
+        ("https://github.com/authntcG/vyloserve/releases/download/v1.0.0/bad.txt", "bad.txt", "asset_name"),
+        ("https://github.com/authntcG/vyloserve/releases/download/v1.0.0/.exe", ".exe", "asset_name"),
+    ],
+)
+def test_start_download_update_rejects_untrusted_url_and_traversal_filename(
+    mock_thread, updater, asset_url, asset_name, expected_detail
+):
+    res = updater.start_download_update(asset_url, asset_name)
+
+    assert res["status"] == "error"
+    assert res["message"] == "backend.error.invalid_input"
+    assert res["args"] == {"detail": expected_detail}
+    assert updater.state["is_downloading"] is False
+    mock_thread.assert_not_called()
+
+
+def test_install_update_rejects_shell_metacharacters_and_uses_no_vbs_or_sh_c(updater, tmp_path):
+    temp_dir = os.path.join(updater.base_dir, "temp")
+    os.makedirs(temp_dir, exist_ok=True)
+    # Create a real dummy bad.txt on disk so extension validation (not file-missing) is genuinely tested
+    bad_txt_path = os.path.join(temp_dir, "bad.txt")
+    with open(bad_txt_path, "wb") as f:
+        f.write(b"not-an-installer")
+
+    # 1. Reject unsafe filenames (metacharacters, traversal, disallowed extension)
+    with patch("core.services.updater.subprocess.Popen") as mock_popen, \
+         _patch_shell_execute_ex() as mock_shell:
+        for bad_name in ['foo"; calc.exe #.exe', "../../evil.exe", "bad.txt"]:
+            updater.state["is_ready"] = True
+            updater.state["asset_name"] = bad_name
+            updater.downloaded_file = None
+            res = updater.install_update()
+            assert res["status"] == "error"
+            assert res["message"] == "backend.error.invalid_input"
+            assert res["args"] == {"detail": "asset_name"}
+        mock_popen.assert_not_called()
+        mock_shell.assert_not_called()
+
+        # Also reject tampered downloaded_file outside temp_dir or with disallowed extension inside temp_dir
+        outside_file = str(tmp_path / "outside.exe")
+        with open(outside_file, "wb") as f:
+            f.write(b"MZ")
+        updater.state["is_ready"] = True
+        updater.state["asset_name"] = "VyloServe_Setup.exe"
+        updater.downloaded_file = outside_file
+        res_outside = updater.install_update()
+        assert res_outside["status"] == "error"
+        assert res_outside["message"] == "backend.error.path_traversal"
+
+        updater.downloaded_file = bad_txt_path
+        res_bad_ext = updater.install_update()
+        assert res_bad_ext["status"] == "error"
+        assert res_bad_ext["message"] == "backend.error.path_traversal"
+        mock_popen.assert_not_called()
+        mock_shell.assert_not_called()
+
+    # 2. Windows path: uses ShellExecuteExW ("runas") and creates NO launcher.vbs / NO Popen
+    win_installer = os.path.join(temp_dir, "VyloServe_Setup_v1.0.0.exe")
+    with open(win_installer, "wb") as f:
+        f.write(b"MZ")
+    updater.state["is_ready"] = True
+    updater.state["asset_name"] = "VyloServe_Setup_v1.0.0.exe"
+    updater.downloaded_file = win_installer
+
+    captured_sei = {}
+
+    def fake_shell_execute_ex(p_sei):
+        sei = p_sei._obj
+        captured_sei["lpVerb"] = sei.lpVerb
+        captured_sei["lpFile"] = sei.lpFile
+        captured_sei["lpParameters"] = sei.lpParameters
+        captured_sei["nShow"] = sei.nShow
+        return 1
+
+    with patch("sys.platform", "win32"), \
+         patch("core.services.updater.threading.Timer") as mock_timer, \
+         patch("core.services.updater.subprocess.Popen") as mock_popen, \
+         _patch_shell_execute_ex(side_effect=fake_shell_execute_ex) as mock_shell:
+        res_win = updater.install_update()
+
+    assert res_win["status"] == "success"
+    assert res_win["message"] == "backend.updater.restarting"
+    assert mock_shell.called
+    assert captured_sei["lpVerb"] == "runas"
+    assert captured_sei["lpFile"] == win_installer
+    assert captured_sei["lpParameters"] == "/SILENT /SUPPRESSMSGBOXES"
+    mock_popen.assert_not_called()
+    assert not os.path.exists(os.path.join(temp_dir, "launcher.vbs"))
+    mock_timer.return_value.start.assert_called_once()
+
+    # 3. POSIX path: uses [sys.executable, "-c", ...os.execv(sys.argv[1]...), installer_path], NO /bin/sh -c
+    linux_installer = os.path.join(temp_dir, "VyloServe.AppImage")
+    with open(linux_installer, "wb") as f:
+        f.write(b"ELF")
+    updater.state["is_ready"] = True
+    updater.state["asset_name"] = "VyloServe.AppImage"
+    updater.downloaded_file = linux_installer
+
+    with patch("sys.platform", "linux"), \
+         patch("core.services.updater.sys.frozen", False, create=True), \
+         patch("core.services.updater.threading.Timer") as mock_timer, \
+         patch("core.services.updater.os.stat", return_value=MagicMock(st_mode=0o644)), \
+         patch("core.services.updater.os.chmod"), \
+         patch("core.services.updater.subprocess.Popen") as mock_popen:
+        res_linux = updater.install_update()
+
+    assert res_linux["status"] == "success"
+    assert res_linux["message"] == "backend.updater.restarting"
+    args, kwargs = mock_popen.call_args
+    cmd_list = args[0]
+    assert cmd_list[0] == sys.executable
+    assert cmd_list[1] == "-c"
+    assert "os.execv(sys.argv[1], [sys.argv[1]])" in cmd_list[2]
+    assert cmd_list[3] == linux_installer
+    assert "/bin/sh" not in cmd_list
+    assert kwargs.get("start_new_session") is True
+    mock_timer.return_value.start.assert_called_once()
+
+
+def test_safe_redirect_handler_and_download_thread_block_untrusted_redirects(updater):
+    handler = _SafeRedirectHandler()
+    req = urllib.request.Request("https://github.com/authntcG/vyloserve/releases/download/v1.0.0/setup.exe")
+
+    allowed = handler.redirect_request(
+        req,
+        io.BytesIO(b""),
+        302,
+        "Found",
+        {"Location": "https://objects.githubusercontent.com/pkg/setup.exe"},
+        "https://objects.githubusercontent.com/pkg/setup.exe",
+    )
+    assert allowed.full_url == "https://objects.githubusercontent.com/pkg/setup.exe"
+
+    for bad_redirect in [
+        "http://evil.com/malware.exe",
+        "https://evil.com/malware.exe",
+        "https://github.com.evil.com/malware.exe",
+    ]:
+        with pytest.raises(urllib.error.HTTPError) as exc_info:
+            handler.redirect_request(
+                req,
+                io.BytesIO(b""),
+                302,
+                "Found",
+                {"Location": bad_redirect},
+                bad_redirect,
+            )
+        assert exc_info.value.code == 302
+        assert "Blocked redirect to untrusted URL" in exc_info.value.msg
+
+    # Verify real opener wired by _download_thread blocks 302 redirect to untrusted host
+    class _FakeHTTPSHandler(urllib.request.HTTPSHandler):
+        def https_open(self, request):
+            return urllib.response.addinfourl(
+                io.BytesIO(b""),
+                {"Location": "https://evil.com/malware.exe"},
+                request.full_url,
+                code=302,
+            )
+
+    real_build_opener = urllib.request.build_opener
+
+    def build_fake_opener(*handlers):
+        return real_build_opener(*handlers, _FakeHTTPSHandler())
+
+    with patch("core.services.updater.urllib.request.build_opener", side_effect=build_fake_opener):
+        updater._download_thread(
+            "https://github.com/authntcG/vyloserve/releases/download/v1.0.0/setup.exe",
+            "setup.exe",
+        )
+
+    assert updater.state["is_ready"] is False
+    assert updater.state["is_downloading"] is False
+    assert updater.state["progress_text"] == "backend.updater.download_failed"
+    assert updater.downloaded_file is None
+    assert not os.path.exists(os.path.join(updater.base_dir, "temp", "setup.exe"))
+    updater.api.emit_log.assert_called_once()
+    assert updater.api.emit_log.call_args.args[0] == "backend.updater.download_error"
+
+
+@patch("core.services.updater.threading.Thread")
+@pytest.mark.parametrize(
+    "asset_url,asset_name",
+    [
+        ("https://github.com/authntcG/vyloserve/releases/download/v1.0.0/VyloServe_Setup.exe", "VyloServe_Setup.exe"),
+        ("https://objects.githubusercontent.com/pkg/VyloServe.msi", "VyloServe.msi"),
+        ("https://release-assets.githubusercontent.com/pkg/VyloServe.AppImage", "VyloServe.AppImage"),
+        ("https://github.com/authntcG/vyloserve/releases/download/v1.0.0/vyloserve.deb", "vyloserve.deb"),
+        ("https://github.com/authntcG/vyloserve/releases/download/v1.0.0/vyloserve.tar.gz", "vyloserve.tar.gz"),
+    ],
+)
+def test_start_download_update_accepts_trusted_hosts_and_extensions(mock_thread, updater, asset_url, asset_name):
+    res = updater.start_download_update(asset_url, asset_name)
+
+    assert res["status"] == "success"
+    assert updater.state["is_downloading"] is True
+    assert updater.state["asset_name"] == asset_name
+    mock_thread.assert_called_once()
+
+
+@patch("core.services.updater.threading.Thread")
+@patch("core.services.updater.is_path_within", return_value=False)
+def test_start_download_update_rejects_non_contained_path(mock_within, mock_thread, updater):
+    res = updater.start_download_update(
+        "https://github.com/authntcG/vyloserve/releases/download/v1.0.0/setup.exe",
+        "setup.exe",
+    )
+
+    assert res["status"] == "error"
+    assert res["message"] == "backend.error.path_traversal"
+    assert updater.state["is_downloading"] is False
+    mock_thread.assert_not_called()
+
+
+@patch("core.services.updater.urllib.request.build_opener")
+def test_download_thread_rejects_untrusted_url_without_fetching(mock_build_opener, updater):
+    updater._download_thread("http://evil.com/setup.exe", "setup.exe")
+
+    assert updater.state["is_downloading"] is False
+    assert updater.state["progress_text"] == "backend.updater.download_failed"
+    assert updater.downloaded_file is None
+    mock_build_opener.assert_not_called()
+    updater.api.emit_log.assert_called_once_with(
+        "backend.error.invalid_input", "error", {"detail": "asset_url"}
+    )
+
+    updater.api.emit_log.reset_mock()
+    updater._download_thread(
+        "https://github.com/authntcG/vyloserve/releases/download/v1.0.0/evil.exe",
+        "../../evil.exe",
+    )
+    mock_build_opener.assert_not_called()
+    updater.api.emit_log.assert_called_once_with(
+        "backend.error.invalid_input", "error", {"detail": "asset_name"}
+    )
