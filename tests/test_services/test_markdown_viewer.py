@@ -80,36 +80,46 @@ def test_get_markdown_tree_success(manager):
         assert result['data'][1]['type'] == 'file'
         assert result['data'][1]['name'] == 'file1.md'
 
-def test_read_markdown_file_not_found(manager):
+def test_read_markdown_file_not_found(manager, tmp_path):
+    manager.register_workspace_roots([str(tmp_path)])
+    target = str(tmp_path / "invalid.md")
     with patch('core.services.markdown_viewer.os.path.exists', return_value=False):
-        result = manager.read_markdown_file("/invalid.md")
+        result = manager.read_markdown_file(target)
         assert result['status'] == 'error'
         assert result['message'] == 'backend.md.file_not_found'
 
-def test_read_markdown_file_success(manager):
+def test_read_markdown_file_success(manager, tmp_path):
+    manager.register_workspace_roots([str(tmp_path)])
+    target = str(tmp_path / "valid.md")
     m_open = mock_open(read_data="# Hello World")
     with patch('core.services.markdown_viewer.os.path.exists', return_value=True), \
+         patch('core.services.markdown_viewer.os.path.getsize', return_value=13), \
          patch('builtins.open', m_open):
-        result = manager.read_markdown_file("/valid.md")
+        result = manager.read_markdown_file(target)
         assert result['status'] == 'success'
         assert result['data'] == "# Hello World"
-        m_open.assert_called_once_with("/valid.md", 'r', encoding='utf-8', errors='replace')
+        m_open.assert_called_once_with(target, 'r', encoding='utf-8', errors='replace')
 
-def test_get_local_media_not_found(manager):
+def test_get_local_media_not_found(manager, tmp_path):
+    manager.register_workspace_roots([str(tmp_path)])
+    target = str(tmp_path / "invalid.png")
     with patch('core.services.markdown_viewer.os.path.exists', return_value=False):
-        result = manager.get_local_media_base64("/invalid.png")
+        result = manager.get_local_media_base64(target)
         assert result['status'] == 'error'
         assert result['message'] == 'backend.md.media_not_found'
 
-def test_get_local_media_success(manager):
+def test_get_local_media_success(manager, tmp_path):
+    manager.register_workspace_roots([str(tmp_path)])
+    target = str(tmp_path / "image.png")
     m_open = mock_open(read_data=b"image_data")
     with patch('core.services.markdown_viewer.os.path.exists', return_value=True), \
+         patch('core.services.markdown_viewer.os.path.getsize', return_value=10), \
          patch('builtins.open', m_open), \
          patch('core.services.markdown_viewer.mimetypes.guess_type', return_value=("image/png", None)):
-        result = manager.get_local_media_base64("/image.png")
+        result = manager.get_local_media_base64(target)
         assert result['status'] == 'success'
         assert result['data'] == "data:image/png;base64,aW1hZ2VfZGF0YQ=="
-        m_open.assert_called_once_with("/image.png", 'rb')
+        m_open.assert_called_once_with(target, 'rb')
 
 def test_select_directory_exception(manager):
     with patch('builtins.__import__', side_effect=Exception("Test Error")):
@@ -143,24 +153,29 @@ def test_get_markdown_tree_empty(manager):
         assert result['status'] == 'success'
         assert result['data'] == []
 
-def test_read_markdown_file_exception(manager):
+def test_read_markdown_file_exception(manager, tmp_path):
+    manager.register_workspace_roots([str(tmp_path)])
     with patch('core.services.markdown_viewer.os.path.exists', side_effect=Exception("Test Error")):
-        result = manager.read_markdown_file("/file.md")
+        result = manager.read_markdown_file(str(tmp_path / "file.md"))
         assert result['status'] == 'error'
         assert result['message'] == 'backend.error.unexpected'
 
-def test_get_local_media_base64_exception(manager):
+def test_get_local_media_base64_exception(manager, tmp_path):
+    manager.register_workspace_roots([str(tmp_path)])
     with patch('core.services.markdown_viewer.os.path.exists', side_effect=Exception("Test Error")):
-        result = manager.get_local_media_base64("/file.png")
+        result = manager.get_local_media_base64(str(tmp_path / "file.png"))
         assert result['status'] == 'error'
         assert result['message'] == 'backend.error.unexpected'
 
-def test_get_local_media_base64_unknown_mime(manager):
+def test_get_local_media_base64_unknown_mime(manager, tmp_path):
+    manager.register_workspace_roots([str(tmp_path)])
+    target = str(tmp_path / "file.webp")
     m_open = mock_open(read_data=b"image_data")
     with patch('core.services.markdown_viewer.os.path.exists', return_value=True), \
+         patch('core.services.markdown_viewer.os.path.getsize', return_value=10), \
          patch('builtins.open', m_open), \
          patch('core.services.markdown_viewer.mimetypes.guess_type', return_value=(None, None)):
-        result = manager.get_local_media_base64("/file.unknown")
+        result = manager.get_local_media_base64(target)
         assert result['status'] == 'success'
         assert result['data'] == "data:application/octet-stream;base64,aW1hZ2VfZGF0YQ=="
 
@@ -252,5 +267,78 @@ def test_read_markdown_file_multi_root_security(manager, tmp_path):
     r_secret = manager.read_markdown_file(str(secret))
     assert r_secret['status'] == 'error'
     assert r_secret['message'] == 'backend.error.path_traversal'
+
+
+def test_read_markdown_file_fails_closed_when_roots_empty(manager, tmp_path):
+    doc = tmp_path / "doc.md"
+    doc.write_text("# Hello", encoding="utf-8")
+    img = tmp_path / "pic.png"
+    img.write_bytes(b"png")
+
+    assert manager._is_safe_path(str(doc)) is False
+
+    res_doc = manager.read_markdown_file(str(doc))
+    assert res_doc['status'] == 'error'
+    assert res_doc['message'] == 'backend.error.path_traversal'
+
+    res_img = manager.get_local_media_base64(str(img))
+    assert res_img['status'] == 'error'
+    assert res_img['message'] == 'backend.error.path_traversal'
+
+
+def test_read_markdown_file_rejects_non_markdown_and_oversized_file(manager, tmp_path):
+    manager.register_workspace_roots([str(tmp_path)])
+
+    bad_file = tmp_path / "script.py"
+    bad_file.write_text("print('hi')", encoding="utf-8")
+    res_bad = manager.read_markdown_file(str(bad_file))
+    assert res_bad['status'] == 'error'
+    assert res_bad['message'] == 'backend.error.invalid_input'
+
+    upper_md = tmp_path / "README.MD"
+    upper_md.write_text("# Upper", encoding="utf-8")
+    res_upper = manager.read_markdown_file(str(upper_md))
+    assert res_upper['status'] == 'success'
+    assert res_upper['data'] == '# Upper'
+
+    txt_file = tmp_path / "notes.txt"
+    txt_file.write_text("plain text", encoding="utf-8")
+    res_txt = manager.read_markdown_file(str(txt_file))
+    assert res_txt['status'] == 'success'
+    assert res_txt['data'] == 'plain text'
+
+    big_file = tmp_path / "huge.markdown"
+    big_file.write_text("# Big", encoding="utf-8")
+    with patch('core.services.markdown_viewer.os.path.getsize', return_value=20 * 1024 * 1024 + 1):
+        res_big = manager.read_markdown_file(str(big_file))
+        assert res_big['status'] == 'error'
+        assert res_big['message'] == 'backend.error.invalid_input'
+
+    with patch('core.services.markdown_viewer.os.path.getsize', return_value=20 * 1024 * 1024):
+        res_limit = manager.read_markdown_file(str(big_file))
+        assert res_limit['status'] == 'success'
+        assert res_limit['data'] == '# Big'
+
+
+def test_get_local_media_base64_rejects_non_image_extension(manager, tmp_path):
+    manager.register_workspace_roots([str(tmp_path)])
+
+    bad_media = tmp_path / "secret.txt"
+    bad_media.write_text("secret", encoding="utf-8")
+    res_bad = manager.get_local_media_base64(str(bad_media))
+    assert res_bad['status'] == 'error'
+    assert res_bad['message'] == 'backend.error.invalid_input'
+
+    valid_img = tmp_path / "photo.PNG"
+    valid_img.write_bytes(b"img")
+    res_ok = manager.get_local_media_base64(str(valid_img))
+    assert res_ok['status'] == 'success'
+    assert res_ok['data'].startswith("data:")
+
+    with patch('core.services.markdown_viewer.os.path.getsize', return_value=20 * 1024 * 1024 + 1):
+        res_big = manager.get_local_media_base64(str(valid_img))
+        assert res_big['status'] == 'error'
+        assert res_big['message'] == 'backend.error.invalid_input'
+
 
 

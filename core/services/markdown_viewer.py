@@ -1,8 +1,14 @@
 import os
 import base64
 import mimetypes
+from core.utils.file_utils import is_path_within
 
 MSG_ERROR_UNEXPECTED = "backend.error.unexpected"
+MSG_ERROR_INVALID_INPUT = "backend.error.invalid_input"
+MSG_ERROR_PATH_TRAVERSAL = "backend.error.path_traversal"
+MAX_FILE_SIZE_BYTES = 20 * 1024 * 1024
+ALLOWED_MARKDOWN_EXTENSIONS = frozenset({".md", ".markdown", ".txt"})
+ALLOWED_IMAGE_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico", ".bmp"})
 
 class MarkdownViewerManager:
     def __init__(self, api_ref):
@@ -28,7 +34,7 @@ class MarkdownViewerManager:
         """ Mendaftarkan daftar folder root aktif untuk multi-folder workspace """
         try:
             if not isinstance(roots, list):
-                return {"status": "error", "message": "backend.error.invalid_input"}
+                return {"status": "error", "message": MSG_ERROR_INVALID_INPUT}
             valid_roots = []
             for r in roots:
                 if isinstance(r, str) and os.path.isdir(r):
@@ -42,7 +48,7 @@ class MarkdownViewerManager:
             return {"status": "error", "message": MSG_ERROR_UNEXPECTED, "args": {"e": str(e)}}
 
     def _is_safe_path(self, target_path: str) -> bool:
-        """ Memvalidasi bahwa path target aman dan berada di dalam salah satu direktori root aktif jika diset """
+        """ Memvalidasi bahwa path target aman dan berada di dalam salah satu direktori root aktif (fail-closed) """
         if not target_path or not isinstance(target_path, str):
             return False
         if self.current_roots:
@@ -52,16 +58,8 @@ class MarkdownViewerManager:
         else:
             active_roots = []
         if not active_roots:
-            return True
-        try:
-            real_target = os.path.realpath(target_path)
-            for root in active_roots:
-                real_root = os.path.realpath(root)
-                if os.path.commonpath([real_root, real_target]) == real_root:
-                    return True
             return False
-        except Exception:
-            return False
+        return any(is_path_within(target_path, root) for root in active_roots)
 
     def _build_tree(self, path: str):
         """ Fungsi rekursif untuk membangun tree direktori yang mengandung file .md """
@@ -119,7 +117,7 @@ class MarkdownViewerManager:
         """ Mendapatkan struktur folder dan file markdown untuk beberapa direktori sekaligus """
         try:
             if not isinstance(root_paths, list):
-                return {"status": "error", "message": "backend.error.invalid_input"}
+                return {"status": "error", "message": MSG_ERROR_INVALID_INPUT}
 
             results = []
             valid_roots = []
@@ -143,18 +141,35 @@ class MarkdownViewerManager:
         except Exception as e:
             return {"status": "error", "message": MSG_ERROR_UNEXPECTED, "args": {"e": str(e)}}
 
+    def _validate_readable_file(self, file_path: str, allowed_extensions: frozenset, not_found_key: str):
+        """ Memvalidasi keamanan path, ekstensi yang diizinkan, keberadaan file, dan batas ukuran. """
+        if not self._is_safe_path(file_path):
+            return {"status": "error", "message": MSG_ERROR_PATH_TRAVERSAL}
+
+        _, ext = os.path.splitext(file_path)
+        if ext.lower() not in allowed_extensions:
+            return {"status": "error", "message": MSG_ERROR_INVALID_INPUT, "args": {"detail": "file_extension"}}
+
+        if not os.path.exists(file_path):
+            return {"status": "error", "message": not_found_key}
+
+        if os.path.getsize(file_path) > MAX_FILE_SIZE_BYTES:
+            return {"status": "error", "message": MSG_ERROR_INVALID_INPUT, "args": {"detail": "file_too_large"}}
+
+        return None
+
     def read_markdown_file(self, file_path: str) -> dict:
         """ Membaca konten teks dari file .md """
         try:
-            if not self._is_safe_path(file_path):
-                return {"status": "error", "message": "backend.error.path_traversal"}
+            validation_error = self._validate_readable_file(
+                file_path, ALLOWED_MARKDOWN_EXTENSIONS, "backend.md.file_not_found"
+            )
+            if validation_error:
+                return validation_error
 
-            if not os.path.exists(file_path):
-                return {"status": "error", "message": "backend.md.file_not_found"}
-            
             with open(file_path, 'r', encoding='utf-8', errors='replace') as f:
                 content = f.read()
-            
+
             return {"status": "success", "data": content}
         except Exception as e:
             return {"status": "error", "message": MSG_ERROR_UNEXPECTED, "args": {"e": str(e)}}
@@ -162,19 +177,19 @@ class MarkdownViewerManager:
     def get_local_media_base64(self, file_path: str) -> dict:
         """ Membaca file media (image) dan mengembalikannya sebagai base64 URI """
         try:
-            if not self._is_safe_path(file_path):
-                return {"status": "error", "message": "backend.error.path_traversal"}
+            validation_error = self._validate_readable_file(
+                file_path, ALLOWED_IMAGE_EXTENSIONS, "backend.md.media_not_found"
+            )
+            if validation_error:
+                return validation_error
 
-            if not os.path.exists(file_path):
-                return {"status": "error", "message": "backend.md.media_not_found"}
-                
             mime_type, _ = mimetypes.guess_type(file_path)
             if not mime_type:
                 mime_type = "application/octet-stream"
-                
+
             with open(file_path, 'rb') as f:
                 encoded = base64.b64encode(f.read()).decode('utf-8')
-                
+
             return {"status": "success", "data": f"data:{mime_type};base64,{encoded}"}
         except Exception as e:
             return {"status": "error", "message": MSG_ERROR_UNEXPECTED, "args": {"e": str(e)}}
