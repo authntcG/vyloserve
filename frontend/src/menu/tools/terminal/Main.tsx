@@ -102,6 +102,8 @@ export default function TerminalMain({ isActive = true }: TerminalMainProps) {
     const [allTabsHistory, setAllTabsHistory] = useState<Record<string, string>>({});
     const bufferAccessorsRef = useRef<Map<string, () => string>>(new Map());
     const isInitializedRef = useRef(false);
+    const sessionsRef = useRef<TerminalSession[]>(sessions);
+    sessionsRef.current = sessions;
 
     // 1. Fetch available shells and saved presets/config from backend
     useEffect(() => {
@@ -216,14 +218,11 @@ export default function TerminalMain({ isActive = true }: TerminalMainProps) {
                 }
             }
 
-            setSessions((prev) => {
-                const next = prev.filter((s) => s.id !== sessionId);
-                if (activeSessionId === sessionId) {
-                    const nextActive = next.at(-1)?.id ?? null;
-                    setActiveSessionId(nextActive);
-                }
-                return next;
-            });
+            const remaining = sessionsRef.current.filter((s) => s.id !== sessionId);
+            setSessions((prev) => prev.filter((s) => s.id !== sessionId));
+            if (activeSessionId === sessionId) {
+                setActiveSessionId(remaining.at(-1)?.id ?? null);
+            }
         },
         [activeSessionId]
     );
@@ -287,8 +286,8 @@ export default function TerminalMain({ isActive = true }: TerminalMainProps) {
     // 6. Deep linking listener: 'vylo_open_terminal_project' (e.g. from Apache cards)
     useEffect(() => {
         const handleOpenProject = (e: Event) => {
-            const customEvent = e as CustomEvent<{ cwd: string; title?: string }>;
-            if (customEvent.detail?.cwd) {
+            const customEvent = e as CustomEvent<{ cwd?: string; title?: string }>;
+            if (customEvent.detail?.cwd || customEvent.detail?.title) {
                 handleCreateSession(
                     undefined,
                     customEvent.detail.cwd,

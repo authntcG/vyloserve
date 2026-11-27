@@ -719,30 +719,30 @@ export default function MarkdownViewer() {
 
     const handleRemoveFolder = useCallback(
         (targetPath: string) => {
-            setWorkspaceFolders((prev) => {
-                const filtered = prev.filter((f) => f.rootPath !== targetPath);
-                if (filtered.length === 0) {
-                    setRootPath(null);
-                    setTreeData([]);
-                    setSelectedFile(null);
-                    setMdContent('');
-                    return [];
-                }
-                setRootPath(filtered[0].rootPath);
-                setTreeData(filtered[0].children as TreeNode[]);
-                const api = (window as any).pywebview?.api;
-                if (api?.md_register_roots) {
-                    api.md_register_roots(filtered.map((f) => f.rootPath));
-                }
-                return filtered;
-            });
+            const filtered = workspaceFolders.filter((f) => f.rootPath !== targetPath);
+            setWorkspaceFolders(filtered);
+
+            if (filtered.length === 0) {
+                setRootPath(null);
+                setTreeData([]);
+                setSelectedFile(null);
+                setMdContent('');
+                return;
+            }
+
+            setRootPath(filtered[0].rootPath);
+            setTreeData(filtered[0].children as TreeNode[]);
+            const api = (window as any).pywebview?.api;
+            if (api?.md_register_roots) {
+                api.md_register_roots(filtered.map((f) => f.rootPath));
+            }
 
             if (selectedFile?.startsWith(targetPath)) {
                 setSelectedFile(null);
                 setMdContent('');
             }
         },
-        [selectedFile]
+        [workspaceFolders, selectedFile]
     );
 
     const handleRefreshFolder = useCallback(async (targetPath: string) => {
@@ -845,16 +845,14 @@ export default function MarkdownViewer() {
     const handleToggleAiDrawer = useCallback(() => {
         if (!isCurrentFolderAiEnabled) {
             setIsPrivacyModalOpen(true);
-        } else {
-            setIsAiDrawerOpen((prev) => {
-                const next = !prev;
-                if (next) {
-                    setIsSidebarCollapsed(true);
-                }
-                return next;
-            });
+            return;
         }
-    }, [isCurrentFolderAiEnabled]);
+        const next = !isAiDrawerOpen;
+        setIsAiDrawerOpen(next);
+        if (next) {
+            setIsSidebarCollapsed(true);
+        }
+    }, [isCurrentFolderAiEnabled, isAiDrawerOpen]);
 
     const handleFileClick = useCallback(async (filePath: string) => {
         if (filePath === selectedFile) return;

@@ -86,6 +86,8 @@ export function PhpProvider({ children }: { readonly children: React.ReactNode }
     const [isLoading, setIsLoading] = useState(true);
     const [togglingInstanceId, setTogglingInstanceId] = useState<string | null>(null);
     const [isNewInstanceOpen, setIsNewInstanceOpen] = useState(false);
+    const isNewInstanceOpenRef = useRef(isNewInstanceOpen);
+    isNewInstanceOpenRef.current = isNewInstanceOpen;
     const [installVersion, setInstallVersion] = useState('');
     const [installFilename, setInstallFilename] = useState('');
     const [installPort, setInstallPort] = useState(9000);
@@ -118,7 +120,7 @@ export function PhpProvider({ children }: { readonly children: React.ReactNode }
             setInstances(data || []);
             if (data?.length > 0) {
                 setInstallPort(Math.max(...data.map((i: any) => i.port)) + 1);
-                if (data.some((i: any) => i.is_system) && isNewInstanceOpen) {
+                if (data.some((i: any) => i.is_system) && isNewInstanceOpenRef.current) {
                     showToast(tRef.current('php.system_installed_success'), 'success');
                     setIsNewInstanceOpen(false);
                 }

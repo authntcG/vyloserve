@@ -522,8 +522,18 @@ export function RuntimesProvider({ children }: { readonly children: ReactNode })
     };
 
     const handleOpenTerminal = (engine: RuntimeEngine, version?: string) => {
+        const engineData = runtimeData[engine];
+        const versions = engineData?.installed_versions || [];
+        const matchedVersion = version
+            ? versions.find((v) => v.version === version)
+            : versions.find((v) => v.is_active) || versions[0];
+        const cwd = matchedVersion?.path || undefined;
+
         window.dispatchEvent(new CustomEvent('vylo_open_terminal_project', {
-            detail: { title: `${engine.toUpperCase()} ${version || ''} Terminal`.trim() }
+            detail: {
+                ...(cwd ? { cwd } : {}),
+                title: [engine.toUpperCase(), version, 'Terminal'].filter(Boolean).join(' '),
+            }
         }));
     };
 

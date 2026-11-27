@@ -26,6 +26,7 @@ describe('Module Contexts error boundaries and initialization', () => {
         mockApi = {
             get_apache_status: vi.fn().mockResolvedValue({ status: 'success', running: false, installed: true, version: '2.4.58' }),
             get_apache_installed_versions: vi.fn().mockResolvedValue({ status: 'success', current: '2.4.58', versions: [] }),
+            get_available_apache: vi.fn().mockResolvedValue({ status: 'success', data: [] }),
             get_apache_ports_status: vi.fn().mockResolvedValue({ status: 'success', http: 80, https: 443 }),
             start_apache_server: vi.fn().mockResolvedValue({ status: 'success' }),
             stop_apache_server: vi.fn().mockResolvedValue({ status: 'success' }),
@@ -101,6 +102,36 @@ describe('Module Contexts error boundaries and initialization', () => {
             expect(mockApi.open_apache_config).toHaveBeenCalled();
             expect(mockApi.open_apache_directory).toHaveBeenCalled();
         });
+
+        it('auto-closes install modal when system Apache is detected after modal was opened', async () => {
+            mockApi.get_apache_status.mockResolvedValue({ status: 'success', running: false, installed: false, path: '' });
+
+            const { result } = renderHook(() => useApache(), {
+                wrapper: ({ children }) => wrapper({ children: <ApacheProvider>{children}</ApacheProvider> })
+            });
+
+            await act(async () => {
+                await result.current.fetchApacheStatus();
+            });
+
+            await act(async () => {
+                result.current.openInstallModal();
+            });
+            expect(result.current.isInstallServerOpen).toBe(true);
+
+            mockApi.get_apache_status.mockResolvedValueOnce({
+                status: 'success',
+                running: false,
+                installed: false,
+                path: '',
+                system_apache: { exists: true, version: '2.4.58', path: 'C:/Apache24', running: false },
+            });
+
+            await act(async () => {
+                await result.current.fetchApacheStatus();
+            });
+            expect(result.current.isInstallServerOpen).toBe(false);
+        });
     });
 
     describe('ProjectContext', () => {
@@ -175,6 +206,32 @@ describe('Module Contexts error boundaries and initialization', () => {
             expect(mockApi.open_php_ini).toHaveBeenCalledWith('8.2');
             expect(mockApi.open_php_dir).toHaveBeenCalledWith('8.2');
         });
+
+        it('auto-closes new instance modal when system PHP is detected after modal was opened', async () => {
+            mockApi.get_installed_php.mockResolvedValue([]);
+
+            const { result } = renderHook(() => usePhp(), {
+                wrapper: ({ children }) => wrapper({ children: <PhpProvider>{children}</PhpProvider> })
+            });
+
+            await act(async () => {
+                await result.current.fetchInstalledInstances();
+            });
+
+            act(() => {
+                result.current.openNewInstanceModal();
+            });
+            expect(result.current.isNewInstanceOpen).toBe(true);
+
+            mockApi.get_installed_php.mockResolvedValueOnce([
+                { id: 'php_sys', version: '8.3', installed: true, running: false, port: 9000, is_system: true },
+            ]);
+
+            await act(async () => {
+                await result.current.fetchInstalledInstances();
+            });
+            expect(result.current.isNewInstanceOpen).toBe(false);
+        });
     });
 
     describe('RuntimesContext', () => {
@@ -216,6 +273,44 @@ describe('Module Contexts error boundaries and initialization', () => {
 
             expect(result.current.progress).toBe(85);
             expect(result.current.progressText).toBe('Configuring Node...');
+        });
+
+        it('dispatches vylo_open_terminal_project with cwd when installed version path exists and omits cwd otherwise', async () => {
+            mockApi.get_node_status.mockResolvedValue({
+                installed: true,
+                version: '20.0.0',
+                active_version: '20.0.0',
+                installed_versions: [
+                    { version: '20.0.0', path: 'C:/vyloserve/bin/node/20.0.0', subtool: 'npm', is_active: true, in_path: true },
+                    { version: '18.19.0', path: 'C:/vyloserve/bin/node/18.19.0', subtool: 'npm', is_active: false, in_path: false },
+                ],
+                external: { exists: false, path: '', version: '' },
+            });
+
+            const events: CustomEvent[] = [];
+            const listener = (e: Event) => events.push(e as CustomEvent);
+            window.addEventListener('vylo_open_terminal_project', listener);
+
+            const { result } = renderHook(() => useRuntimes(), {
+                wrapper: ({ children }) => wrapper({ children: <RuntimesProvider>{children}</RuntimesProvider> })
+            });
+
+            await act(async () => {
+                await result.current.fetchStatuses();
+            });
+
+            act(() => {
+                result.current.handleOpenTerminal('node', '18.19.0');
+                result.current.handleOpenTerminal('node');
+                result.current.handleOpenTerminal('python');
+            });
+
+            window.removeEventListener('vylo_open_terminal_project', listener);
+
+            expect(events).toHaveLength(3);
+            expect(events[0].detail).toEqual({ cwd: 'C:/vyloserve/bin/node/18.19.0', title: 'NODE 18.19.0 Terminal' });
+            expect(events[1].detail).toEqual({ cwd: 'C:/vyloserve/bin/node/20.0.0', title: 'NODE Terminal' });
+            expect(events[2].detail).toEqual({ title: 'PYTHON Terminal' });
         });
     });
 

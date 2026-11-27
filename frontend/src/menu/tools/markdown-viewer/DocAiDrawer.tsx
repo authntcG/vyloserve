@@ -133,7 +133,7 @@ const handleQaChunk = (
             const copy = [...prev];
             const last = copy.at(-1);
             if (last?.role === 'assistant' && last.id === detail.message_id) {
-                last.content += chunkText;
+                copy[copy.length - 1] = { ...last, content: last.content + chunkText };
                 return copy;
             }
             return [...copy, { id: messageId, role: 'assistant', content: chunkText }];
@@ -146,7 +146,10 @@ const handleQaChunk = (
                 const copy = [...prev];
                 const last = copy.at(-1);
                 if (last?.role === 'assistant') {
-                    last.content += `\n\n*(Error: ${t(detail.error!) || detail.error})*`;
+                    copy[copy.length - 1] = {
+                        ...last,
+                        content: `${last.content}\n\n*(Error: ${t(detail.error!) || detail.error})*`,
+                    };
                 }
                 return copy;
             });

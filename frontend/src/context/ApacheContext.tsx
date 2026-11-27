@@ -89,6 +89,8 @@ export function ApacheProvider({ children }: { readonly children: React.ReactNod
     const [systemApache, setSystemApache] = useState<{ exists: boolean; version: string; path: string; running: boolean } | null>(null);
 
     const [isInstallServerOpen, setIsInstallServerOpen] = useState(false);
+    const isInstallServerOpenRef = useRef(isInstallServerOpen);
+    isInstallServerOpenRef.current = isInstallServerOpen;
     const [availableVersions, setAvailableVersions] = useState<ApacheVersionData[]>([]);
     const [isFetchingVersions, setIsFetchingVersions] = useState(false);
     const [installVersion, setInstallVersion] = useState('');
@@ -187,7 +189,7 @@ export function ApacheProvider({ children }: { readonly children: React.ReactNod
                 setApachePath(res.path || tRef.current('apache.not_installed'));
                 setIsApacheRunning(res.running || false);
                 setSystemApache(res.system_apache || null);
-                if (res.system_apache?.exists && isInstallServerOpen) {
+                if (res.system_apache?.exists && isInstallServerOpenRef.current) {
                     showToast(tRef.current('apache.system_installed_success'), 'success');
                     setIsInstallServerOpen(false);
                 }
@@ -199,7 +201,7 @@ export function ApacheProvider({ children }: { readonly children: React.ReactNod
         } finally {
             setIsFetchingApacheStatus(false);
         }
-    }, []);
+    }, [showToast]);
 
     const fetchApacheStatusRef = useRef(fetchApacheStatus);
     fetchApacheStatusRef.current = fetchApacheStatus;

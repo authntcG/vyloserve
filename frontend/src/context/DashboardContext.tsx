@@ -414,29 +414,23 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
     };
 
     const togglePhpSelection = (version: string) => {
-        setSelectedPhp(prev => {
-            const newSelection = prev.includes(version)
-                ? prev.filter(v => v !== version)
-                : [...prev, version];
+        const newSelection = selectedPhp.includes(version)
+            ? selectedPhp.filter(v => v !== version)
+            : [...selectedPhp, version];
+        setSelectedPhp(newSelection);
 
-            if (newSelection.length === 0) setIncludedServices(p => ({ ...p, php: false }));
-            else if (newSelection.length > 0 && !includedServices.php) setIncludedServices(p => ({ ...p, php: true }));
-
-            return newSelection;
-        });
+        if (newSelection.length === 0) setIncludedServices(p => ({ ...p, php: false }));
+        else if (newSelection.length > 0 && !includedServices.php) setIncludedServices(p => ({ ...p, php: true }));
     };
 
     const toggleDbSelection = (id: string) => {
-        setSelectedDb(prev => {
-            const newSelection = prev.includes(id)
-                ? prev.filter(v => v !== id)
-                : [...prev, id];
+        const newSelection = selectedDb.includes(id)
+            ? selectedDb.filter(v => v !== id)
+            : [...selectedDb, id];
+        setSelectedDb(newSelection);
 
-            if (newSelection.length === 0) setIncludedServices(p => ({ ...p, database: false }));
-            else if (newSelection.length > 0 && !includedServices.database) setIncludedServices(p => ({ ...p, database: true }));
-
-            return newSelection;
-        });
+        if (newSelection.length === 0) setIncludedServices(p => ({ ...p, database: false }));
+        else if (newSelection.length > 0 && !includedServices.database) setIncludedServices(p => ({ ...p, database: true }));
     };
 
     const handleTogglePhpIncluded = (checked: boolean) => {

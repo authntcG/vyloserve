@@ -215,6 +215,47 @@ describe('DocAiCopilot & Privacy Guard Suite', () => {
             expect((window as any).pywebview.api.ai_abort_doc_generation).toHaveBeenCalledTimes(1);
         });
 
+        it('appends Q&A streaming chunks immutably without duplicating text in React StrictMode', async () => {
+            const user = userEvent.setup();
+            renderWithToast(
+                <React.StrictMode>
+                    <DocAiDrawer
+                        isOpen={true}
+                        onClose={vi.fn()}
+                        docContent={'# Endpoints\nPOST /api/auth'}
+                        docPath="/path/api.md"
+                        folderPath="/path"
+                        isAiEnabled={true}
+                        onOpenPrivacyModal={vi.fn()}
+                    />
+                </React.StrictMode>
+            );
+
+            await user.click(screen.getByRole('button', { name: 'tools.docs_reader.tab_qa' }));
+            const input = screen.getByRole('textbox', { name: 'tools.docs_reader.qa_placeholder' });
+            await user.type(input, 'Stream immutability?');
+            await user.click(screen.getByRole('button', { name: 'tools.docs_reader.qa_send' }));
+
+            act(() => {
+                window.dispatchEvent(
+                    new CustomEvent('vylo_doc_ai_chunk', {
+                        detail: { chunk: 'Alpha', is_done: false, message_id: 'doc_123', error: '' },
+                    })
+                );
+            });
+
+            act(() => {
+                window.dispatchEvent(
+                    new CustomEvent('vylo_doc_ai_chunk', {
+                        detail: { chunk: ' Beta', is_done: true, message_id: 'doc_123', error: '' },
+                    })
+                );
+            });
+
+            expect(await screen.findByText('Alpha Beta')).toBeInTheDocument();
+            expect(screen.queryByText('Alpha Beta Beta')).not.toBeInTheDocument();
+        });
+
         it('persists and resumes chat history per folderPath', async () => {
             const user = userEvent.setup();
             localStorage.setItem(

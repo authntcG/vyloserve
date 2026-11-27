@@ -266,6 +266,52 @@ describe("Terminal Components & Main View", () => {
         });
     });
 
+    it("responds to vylo_open_terminal_project event with title only (no cwd) and creates terminal tab", async () => {
+        render(<TerminalMain isActive={true} />);
+
+        await waitFor(() => {
+            expect((window as any).pywebview.api.create_terminal_session).toHaveBeenCalledTimes(1);
+        });
+
+        window.dispatchEvent(
+            new CustomEvent("vylo_open_terminal_project", {
+                detail: { title: "NODE 20.0.0 Terminal" }
+            })
+        );
+
+        await waitFor(() => {
+            expect((window as any).pywebview.api.create_terminal_session).toHaveBeenCalledWith(
+                "powershell",
+                "",
+                "NODE 20.0.0 Terminal",
+                undefined,
+                expect.any(Object)
+            );
+        });
+    });
+
+    it("closes active terminal tab cleanly without impure updater side effects", async () => {
+        render(<TerminalMain isActive={true} />);
+
+        await waitFor(() => {
+            expect((window as any).pywebview.api.create_terminal_session).toHaveBeenCalledTimes(1);
+        });
+
+        fireEvent.click(screen.getByTitle("tools.terminal.new_tab"));
+        await waitFor(() => {
+            expect((window as any).pywebview.api.create_terminal_session).toHaveBeenCalledTimes(2);
+        });
+
+        const closeButtons = screen.getAllByTitle("tools.terminal.close_tab");
+        expect(closeButtons).toHaveLength(2);
+        fireEvent.click(closeButtons[1]);
+
+        await waitFor(() => {
+            expect((window as any).pywebview.api.close_terminal_session).toHaveBeenCalledTimes(1);
+            expect(screen.getAllByTitle("tools.terminal.close_tab")).toHaveLength(1);
+        });
+    });
+
     it("handles Tab key via customKeyEventHandler and transmits tab character to backend PTY", async () => {
         render(<TerminalMain isActive={true} />);
 

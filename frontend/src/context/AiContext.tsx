@@ -196,6 +196,8 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
         }
         return {};
     });
+    const actionStatesRef = useRef<Record<string, ActionExecutionState>>(actionStates);
+    actionStatesRef.current = actionStates;
 
     const refreshUsageStats = useCallback(async () => {
         const api = (window as any).pywebview?.api;
@@ -234,19 +236,18 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
     }, [confirm, refreshUsageStats, showToast, t]);
 
     const setActionState = useCallback((key: string, state: ActionExecutionState) => {
-        setActionStates((prev) => {
-            const updated = { ...prev, [key]: state };
-            try {
-                localStorage.setItem('vylo_ai_action_states', JSON.stringify(updated));
-            } catch {
-                // Best-effort persistence; ignore storage quota errors
-            }
-            const api = (window as any).pywebview?.api;
-            if (api?.ai_save_action_states) {
-                api.ai_save_action_states(updated).catch(() => {});
-            }
-            return updated;
-        });
+        const updated = { ...actionStatesRef.current, [key]: state };
+        actionStatesRef.current = updated;
+        setActionStates(updated);
+        try {
+            localStorage.setItem('vylo_ai_action_states', JSON.stringify(updated));
+        } catch {
+            // Best-effort persistence; ignore storage quota errors
+        }
+        const api = (window as any).pywebview?.api;
+        if (api?.ai_save_action_states) {
+            api.ai_save_action_states(updated).catch(() => {});
+        }
     }, []);
 
     const detectAccountTier = useCallback(async (
@@ -393,19 +394,18 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
         if (api.ai_get_action_states) {
             api.ai_get_action_states().then((res: any) => {
                 if (res?.status === 'success' && res.data && typeof res.data === 'object') {
-                    setActionStates((prev) => {
-                        const merged = { ...res.data, ...prev };
-                        try {
-                            if (Object.keys(merged).length > 0) {
-                                localStorage.setItem('vylo_ai_action_states', JSON.stringify(merged));
-                            } else {
-                                localStorage.removeItem('vylo_ai_action_states');
-                            }
-                        } catch {
-                            // Ignore localStorage quota or access errors
+                    const merged = { ...res.data, ...actionStatesRef.current };
+                    actionStatesRef.current = merged;
+                    setActionStates(merged);
+                    try {
+                        if (Object.keys(merged).length > 0) {
+                            localStorage.setItem('vylo_ai_action_states', JSON.stringify(merged));
+                        } else {
+                            localStorage.removeItem('vylo_ai_action_states');
                         }
-                        return merged;
-                    });
+                    } catch {
+                        // Ignore localStorage quota or access errors
+                    }
                 }
             }).catch(() => {});
         }
@@ -435,6 +435,7 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
             setMessages([]);
             setStreamingText('');
             streamingTextRef.current = '';
+            actionStatesRef.current = {};
             setActionStates({});
             try {
                 localStorage.removeItem('vylo_ai_action_states');
@@ -557,6 +558,7 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
                 setMessages([]);
                 setStreamingText('');
                 streamingTextRef.current = '';
+                actionStatesRef.current = {};
                 setActionStates({});
                 try {
                     localStorage.removeItem('vylo_ai_action_states');
