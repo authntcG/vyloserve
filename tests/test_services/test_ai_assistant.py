@@ -1304,3 +1304,178 @@ def test_doc_retriever_rejects_sibling_prefix_bundled_path(tmp_path, monkeypatch
         assert retriever._resolve_doc_target() is None
 
 
+# ==========================================
+# SECURITY HARDENING: PROVIDER, MODEL & URL VALIDATION
+# ==========================================
+
+@patch("core.services.ai_assistant.threading.Thread")
+def test_send_message_rejects_invalid_model_and_unknown_provider(mock_thread, ai_manager):
+    ai_manager._get_settings = MagicMock(return_value={
+        "ai_provider": "gemini",
+        "ai_model": "gemini-3.5-flash-lite",
+        "ai_api_key": "valid-key",
+    })
+
+    for bad_model in ["../evil?x=1", "model?key=leak", "a" * 200]:
+        res = ai_manager.send_message("Hello", model_override=bad_model)
+        assert res["status"] == "error"
+        assert res["message"] == "backend.error.invalid_input"
+        mock_thread.assert_not_called()
+
+    res_bad_prov = ai_manager.send_message("Hello", provider_override="unknown_provider")
+    assert res_bad_prov["status"] == "error"
+    assert res_bad_prov["message"] == "backend.error.invalid_input"
+    mock_thread.assert_not_called()
+
+    # Invalid values stored in settings must also fail closed
+    ai_manager._get_settings = MagicMock(return_value={
+        "ai_provider": "evil_provider",
+        "ai_model": "gemini-3.5-flash-lite",
+        "ai_api_key": "valid-key",
+    })
+    res_bad_settings_prov = ai_manager.send_message("Hello")
+    assert res_bad_settings_prov["status"] == "error"
+    assert res_bad_settings_prov["message"] == "backend.error.invalid_input"
+    mock_thread.assert_not_called()
+
+    ai_manager._get_settings = MagicMock(return_value={
+        "ai_provider": "gemini",
+        "ai_model": "../evil?x=1",
+        "ai_api_key": "valid-key",
+    })
+    res_bad_settings_model = ai_manager.send_message("Hello")
+    assert res_bad_settings_model["status"] == "error"
+    assert res_bad_settings_model["message"] == "backend.error.invalid_input"
+    mock_thread.assert_not_called()
+
+
+@patch("core.services.ai_assistant.urllib.request.urlopen")
+def test_test_connection_rejects_invalid_model_and_unknown_provider(mock_urlopen, ai_manager):
+    for bad_model in ["../evil?x=1", "model&alt=sse", ""]:
+        res = ai_manager.test_connection(
+            provider="gemini",
+            api_key="valid-key",
+            model=bad_model,
+        )
+        assert res["status"] == "error"
+        assert res["message"] == "backend.error.invalid_input"
+        mock_urlopen.assert_not_called()
+
+    for bad_provider in ["unknown", "custom", "   "]:
+        res = ai_manager.test_connection(
+            provider=bad_provider,
+            api_key="valid-key",
+            model="gemini-3.5-flash-lite",
+        )
+        assert res["status"] == "error"
+        assert res["message"] == "backend.error.invalid_input"
+        mock_urlopen.assert_not_called()
+
+
+@patch("core.services.ai_assistant.urllib.request.urlopen")
+def test_tier_and_models_reject_unknown_provider_invalid_model_guard(mock_urlopen, ai_manager):
+    res_tier = ai_manager.detect_account_tier(provider="unknown", api_key="valid-key")
+    assert res_tier["status"] == "error"
+    assert res_tier["message"] == "backend.error.invalid_input"
+    mock_urlopen.assert_not_called()
+
+    res_models = ai_manager.get_available_models(provider="unknown", api_key="valid-key")
+    assert res_models["status"] == "error"
+    assert res_models["message"] == "backend.error.invalid_input"
+    mock_urlopen.assert_not_called()
+
+
+@patch("core.services.ai_assistant.threading.Thread")
+@patch("core.services.ai_assistant.urllib.request.urlopen")
+def test_ollama_scheme_validation_rejects_file_and_ftp_urls(mock_urlopen, mock_thread, ai_manager):
+    from core.services.ai_assistant import _validate_http_url
+
+    assert _validate_http_url("http://localhost:11434/v1") is True
+    assert _validate_http_url("https://ollama.example.com:8443/v1") is True
+    for bad_url in ["file:///etc/passwd", "ftp://evil.com/tags", "javascript:alert(1)", "http://", "   ", ""]:
+        assert _validate_http_url(bad_url) is False
+
+    for bad_url in ["file:///etc/passwd", "ftp://evil.com/v1"]:
+        res_tier_helper = ai_manager._detect_ollama_tier(bad_url)
+        assert res_tier_helper["status"] == "error"
+        assert res_tier_helper["message"] == "backend.error.invalid_input"
+
+        res_tier = ai_manager.detect_account_tier("ollama", base_url=bad_url)
+        assert res_tier["status"] == "error"
+        assert res_tier["message"] == "backend.error.invalid_input"
+
+        with pytest.raises(ValueError):
+            ai_manager._fetch_ollama_models(bad_url)
+
+        for tier_arg in ("", "local"):
+            res_models = ai_manager.get_available_models("ollama", base_url=bad_url, tier=tier_arg)
+            assert res_models["status"] == "error"
+            assert res_models["message"] == "backend.error.invalid_input"
+
+        res_conn = ai_manager.test_connection("ollama", api_key="", model="llama3", base_url=bad_url)
+        assert res_conn["status"] == "error"
+        assert res_conn["message"] == "backend.error.invalid_input"
+
+        with pytest.raises(ValueError):
+            ai_manager._resolve_openai_endpoint("ollama", bad_url)
+
+        ai_manager._get_settings = MagicMock(return_value={
+            "ai_provider": "ollama",
+            "ai_model": "llama3",
+            "ai_api_key": "",
+            "ai_base_url": bad_url,
+        })
+        res_send = ai_manager.send_message("Hello Ollama")
+        assert res_send["status"] == "error"
+        assert res_send["message"] == "backend.error.invalid_input"
+
+        res_doc = ai_manager.doc_query(prompt="Hello", doc_content="# Doc", query_type="qa")
+        assert res_doc["status"] == "error"
+        assert res_doc["message"] == "backend.error.invalid_input"
+
+    mock_urlopen.assert_not_called()
+    mock_thread.assert_not_called()
+
+
+@patch("core.services.ai_assistant.threading.Thread")
+def test_doc_query_rejects_invalid_model_and_provider_from_settings(mock_thread, ai_manager):
+    ai_manager._get_settings = MagicMock(return_value={
+        "ai_provider": "evil_provider",
+        "ai_model": "gemini-3.5-flash-lite",
+        "ai_api_key": "valid-key",
+    })
+    res_prov = ai_manager.doc_query(prompt="Question", doc_content="# Doc", query_type="qa")
+    assert res_prov["status"] == "error"
+    assert res_prov["message"] == "backend.error.invalid_input"
+
+    ai_manager._get_settings = MagicMock(return_value={
+        "ai_provider": "gemini",
+        "ai_model": "../evil?x=1",
+        "ai_api_key": "valid-key",
+    })
+    res_model = ai_manager.doc_query(prompt="Question", doc_content="# Doc", query_type="qa")
+    assert res_model["status"] == "error"
+    assert res_model["message"] == "backend.error.invalid_input"
+
+    res_override = ai_manager.doc_query(
+        prompt="Question",
+        doc_content="# Doc",
+        query_type="qa",
+        model_override="../evil?x=1",
+    )
+    assert res_override["status"] == "error"
+    assert res_override["message"] == "backend.error.invalid_input"
+
+    res_prov_override = ai_manager.doc_query(
+        prompt="Question",
+        doc_content="# Doc",
+        query_type="qa",
+        provider_override="unknown_provider",
+    )
+    assert res_prov_override["status"] == "error"
+    assert res_prov_override["message"] == "backend.error.invalid_input"
+
+    mock_thread.assert_not_called()
+
+
+

@@ -8,12 +8,14 @@ import socket
 import threading
 import urllib.request
 import urllib.error
+import urllib.parse
 from typing import Dict, Any, List, Optional, Tuple
 
 from core.utils.system_utils import get_project_root, get_resource_path
 from core.utils.file_utils import read_json, write_json, read_log_tail, is_path_within
 
 MSG_UNEXPECTED_ERROR = "backend.error.unexpected"
+MSG_INVALID_INPUT = "backend.error.invalid_input"
 DEFAULT_SYSTEM_PROMPT = (
     "You are VyloServe AI Assistant, a friendly and expert developer copilot built into the "
     "VyloServe local server management application on Windows. You help users configure Apache, "
@@ -101,6 +103,33 @@ MSG_AI_TIMEOUT = "backend.ai.timeout"
 DOC_STREAM_TIMEOUT = 180
 DOC_MAX_CONTENT_CHARS = 32000
 DOC_MAX_SUMMARY_CHARS = 24000
+VALID_AI_PROVIDERS = frozenset({"gemini", "groq", "openrouter", "ollama"})
+SAFE_MODEL_ID_RE = re.compile(r"^[a-zA-Z0-9._:/-]+$")
+MAX_MODEL_ID_LEN = 128
+
+
+def _is_valid_model_id(model: str) -> bool:
+    """Memvalidasi ID model AI agar aman dari URL path/query injection (linear, bebas ReDoS)."""
+    if not isinstance(model, str):
+        return False
+    cleaned = model.strip()
+    if not cleaned or len(cleaned) > MAX_MODEL_ID_LEN or ".." in cleaned:
+        return False
+    return bool(SAFE_MODEL_ID_RE.match(cleaned))
+
+
+def _validate_http_url(url: str) -> bool:
+    """Memvalidasi URL agar hanya mengizinkan skema http/https dengan netloc valid."""
+    if not isinstance(url, str):
+        return False
+    cleaned = url.strip()
+    if not cleaned or any(ord(ch) < 32 for ch in cleaned):
+        return False
+    try:
+        parsed = urllib.parse.urlparse(cleaned)
+    except ValueError:
+        return False
+    return parsed.scheme in ("http", "https") and bool(parsed.netloc) and bool(parsed.hostname)
 
 
 class DocRetriever:
@@ -797,8 +826,30 @@ class AIAssistantManager:
             return {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
 
     # =========================================================================
-    # TEST CONNECTION
+    # INPUT VALIDATION & TEST CONNECTION
     # =========================================================================
+
+    @staticmethod
+    def _validate_provider_and_model(
+        provider: str,
+        model: Optional[str] = None
+    ) -> Optional[Dict[str, Any]]:
+        """Memvalidasi provider AI terhadap whitelist dan model ID terhadap pola aman."""
+        if not isinstance(provider, str) or provider.strip().lower() not in VALID_AI_PROVIDERS:
+            return {"status": "error", "message": MSG_INVALID_INPUT, "args": {"detail": "provider"}}
+        if model is not None and not _is_valid_model_id(model):
+            return {"status": "error", "message": MSG_INVALID_INPUT, "args": {"detail": "model"}}
+        return None
+
+    @classmethod
+    def _validate_provider_arg(cls, provider: Any) -> Tuple[Optional[Dict[str, Any]], str]:
+        if provider is not None and not isinstance(provider, str):
+            return {"status": "error", "message": MSG_INVALID_INPUT, "args": {"detail": "provider"}}, ""
+        norm_provider = "gemini" if provider is None or provider == "" else provider.strip().lower()
+        err = cls._validate_provider_and_model(norm_provider)
+        if err:
+            return err, ""
+        return None, norm_provider
 
     def _test_gemini_ping(self, api_key: str, model: str) -> bool:
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
@@ -845,7 +896,21 @@ class AIAssistantManager:
         """
         Menguji konektivitas API provider dengan panggilan ping ringan.
         """
-        provider = (provider or "gemini").lower()
+        err, norm_provider = self._validate_provider_arg(provider)
+        if err:
+            return err
+        err = self._validate_provider_and_model(norm_provider, model)
+        if err:
+            return err
+        provider = norm_provider
+        model = model.strip()
+
+        if base_url is not None and not isinstance(base_url, str):
+            return {"status": "error", "message": MSG_INVALID_INPUT, "args": {"detail": "base_url"}}
+        clean_base_url = (base_url or "").strip()
+        if provider == "ollama" and clean_base_url and not _validate_http_url(clean_base_url):
+            return {"status": "error", "message": MSG_INVALID_INPUT, "args": {"detail": "base_url"}}
+
         if provider != "ollama" and not api_key:
             return {"status": "error", "message": MSG_AI_KEY_MISSING}
 
@@ -853,7 +918,7 @@ class AIAssistantManager:
             if provider == "gemini":
                 success = self._test_gemini_ping(api_key, model)
             else:
-                success = self._test_openai_ping(provider, api_key, model, base_url)
+                success = self._test_openai_ping(provider, api_key, model, clean_base_url)
 
             if success:
                 return {"status": "success", "message": "backend.ai.connection_success"}
@@ -980,10 +1045,16 @@ class AIAssistantManager:
             return {"status": "error", "message": MSG_AI_FETCH_MODELS_FAILED, "tier": "error", "args": {"e": str(e)}}
 
     def _detect_ollama_tier(self, base_url: str = "") -> Dict[str, Any]:
-        base = (base_url or "http://localhost:11434").rstrip('/')
+        if base_url is not None and not isinstance(base_url, str):
+            return {"status": "error", "message": MSG_INVALID_INPUT, "args": {"detail": "base_url"}, "tier": "invalid"}
+        base = (base_url or "http://localhost:11434").strip().rstrip('/')
+        if not _validate_http_url(base):
+            return {"status": "error", "message": MSG_INVALID_INPUT, "args": {"detail": "base_url"}, "tier": "invalid"}
         if base.endswith('/v1'):
             base = base[:-3]
         url = f"{base}/api/tags"
+        if not _validate_http_url(url):
+            return {"status": "error", "message": MSG_INVALID_INPUT, "args": {"detail": "base_url"}, "tier": "invalid"}
         req = urllib.request.Request(url, headers={"User-Agent": AI_USER_AGENT})
         try:
             with urllib.request.urlopen(req, timeout=5):
@@ -1000,20 +1071,20 @@ class AIAssistantManager:
         """
         Mendeteksi tipe akun (Free Tier vs Pro / Pay-As-You-Go) berdasarkan API key dan provider.
         """
-        provider = (provider or "gemini").lower().strip()
+        err, provider = self._validate_provider_arg(provider)
+        if err:
+            return {**err, "tier": "invalid"}
+
         if provider != "ollama" and not api_key:
             return {"status": "error", "message": MSG_AI_KEY_MISSING, "tier": "invalid"}
 
         if provider == "gemini":
             return self._detect_gemini_tier(api_key)
-        elif provider == "openrouter":
+        if provider == "openrouter":
             return self._detect_openrouter_tier(api_key)
-        elif provider == "groq":
+        if provider == "groq":
             return self._detect_groq_tier(api_key)
-        elif provider == "ollama":
-            return self._detect_ollama_tier(base_url)
-        else:
-            return {"status": "success", "tier": "free", "is_pro": False, "label": AI_TIER_FREE}
+        return self._detect_ollama_tier(base_url)
 
     def _fetch_gemini_models(self, api_key: str, tier: str = "free") -> List[Dict[str, str]]:
         url = f"https://generativelanguage.googleapis.com/v1beta/models?key={api_key}"
@@ -1089,10 +1160,16 @@ class AIAssistantManager:
         return free_models
 
     def _fetch_ollama_models(self, base_url: str = "") -> List[Dict[str, str]]:
-        base = (base_url or "http://localhost:11434").rstrip('/')
+        if base_url is not None and not isinstance(base_url, str):
+            raise ValueError("Invalid Ollama base URL")
+        base = (base_url or "http://localhost:11434").strip().rstrip('/')
+        if not _validate_http_url(base):
+            raise ValueError("Invalid Ollama base URL")
         if base.endswith('/v1'):
             base = base[:-3]
         url = f"{base}/api/tags"
+        if not _validate_http_url(url):
+            raise ValueError("Invalid Ollama base URL")
         req = urllib.request.Request(url, headers={"User-Agent": AI_USER_AGENT})
         with urllib.request.urlopen(req, timeout=5) as resp:
             data = json.loads(resp.read().decode('utf-8'))
@@ -1151,7 +1228,7 @@ class AIAssistantManager:
             return self._fetch_openrouter_models(api_key, detected_tier)
         if provider == "ollama":
             return self._fetch_ollama_models(base_url)
-        return self._fetch_groq_models(api_key)
+        raise ValueError(f"Unsupported AI provider: {provider}")
 
     def get_available_models(
         self,
@@ -1164,7 +1241,13 @@ class AIAssistantManager:
         Mengambil daftar model yang aktif secara langsung dari API masing-masing provider,
         disaring sesuai status tier akun pengguna (Free vs Pro).
         """
-        provider = (provider or "gemini").lower().strip()
+        err, provider = self._validate_provider_arg(provider)
+        if err:
+            return {**err, "tier": "invalid"}
+
+        if provider == "ollama" and base_url and (not isinstance(base_url, str) or not _validate_http_url(base_url)):
+            return {"status": "error", "message": MSG_INVALID_INPUT, "args": {"detail": "base_url"}}
+
         if provider in ("gemini", "groq") and not api_key:
             return {"status": "error", "message": MSG_AI_KEY_MISSING, "tier": "invalid"}
 
@@ -1198,17 +1281,22 @@ class AIAssistantManager:
     # =========================================================================
 
     def _resolve_openai_endpoint(self, provider: str, base_url: str = "") -> str:
-        provider = provider.lower()
+        provider = (provider or "").strip().lower()
         if provider == "groq":
             return "https://api.groq.com/openai/v1/chat/completions"
         if provider == "openrouter":
             return "https://openrouter.ai/api/v1/chat/completions"
 
         # ollama or custom
-        base = (base_url or DEFAULT_OLLAMA_ENDPOINT).rstrip('/')
-        if not base.endswith('/chat/completions'):
-            return f"{base}/chat/completions"
-        return base
+        if base_url is not None and not isinstance(base_url, str):
+            raise ValueError("Invalid base URL")
+        base = (base_url or DEFAULT_OLLAMA_ENDPOINT).strip().rstrip('/')
+        if not _validate_http_url(base):
+            raise ValueError("Invalid base URL")
+        endpoint = base if base.endswith('/chat/completions') else f"{base}/chat/completions"
+        if not _validate_http_url(endpoint):
+            raise ValueError("Invalid base URL")
+        return endpoint
 
     def abort_generation(self) -> Dict[str, Any]:
         """ Membatalkan proses streaming aktif """
@@ -1273,6 +1361,43 @@ class AIAssistantManager:
         enriched_context = f"{context}\n\n{kb_snippet}".strip() if kb_snippet else context
         return enriched_context, sources
 
+    def _resolve_and_validate_chat_config(
+        self,
+        model_override: str,
+        provider_override: str,
+        default_temperature: float
+    ) -> Tuple[Optional[Dict[str, Any]], Tuple[str, str, str, str, float]]:
+        if provider_override is not None and not isinstance(provider_override, str):
+            return {"status": "error", "message": MSG_INVALID_INPUT, "args": {"detail": "provider_override"}}, ("", "", "", "", 0.0)
+        if model_override is not None and not isinstance(model_override, str):
+            return {"status": "error", "message": MSG_INVALID_INPUT, "args": {"detail": "model_override"}}, ("", "", "", "", 0.0)
+
+        clean_provider_override = (provider_override or "").strip().lower()
+        clean_model_override = (model_override or "").strip()
+
+        settings = self._get_settings()
+        raw_provider = settings.get("ai_provider", "gemini")
+        provider = clean_provider_override or (str(raw_provider).strip().lower() if raw_provider else "gemini")
+        model = clean_model_override or str(settings.get("ai_model") or MODEL_GEMINI_FLASH_LITE).strip()
+
+        err = self._validate_provider_and_model(provider, model)
+        if err:
+            return err, ("", "", "", "", 0.0)
+
+        if provider == "gemini" and model in ("gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro", "gemini-2.5-flash"):
+            model = MODEL_GEMINI_FLASH_LITE
+
+        api_key = str(settings.get("ai_api_key") or "").strip()
+        raw_base_url = settings.get("ai_base_url")
+        base_url = (DEFAULT_OLLAMA_ENDPOINT if raw_base_url is None or str(raw_base_url) == "" else str(raw_base_url)).strip()
+        if provider == "ollama" and not _validate_http_url(base_url):
+            return {"status": "error", "message": MSG_INVALID_INPUT, "args": {"detail": "base_url"}}, ("", "", "", "", 0.0)
+        if provider != "ollama" and not api_key:
+            return {"status": "error", "message": MSG_AI_KEY_MISSING}, ("", "", "", "", 0.0)
+
+        temperature = float(settings.get("ai_temperature", default_temperature))
+        return None, (provider, model, api_key, base_url, temperature)
+
     def send_message(
         self,
         prompt: str,
@@ -1284,20 +1409,14 @@ class AIAssistantManager:
         Memulai pengiriman pesan ke AI. Menjalankan thread streaming di latar belakang
         dan langsung mengembalikan message_id ke frontend.
         """
-        if not prompt or not prompt.strip():
+        if not isinstance(prompt, str) or not prompt.strip():
             return {"status": "error", "message": "backend.ai.empty_prompt"}
 
-        settings = self._get_settings()
-        provider = (provider_override or settings.get("ai_provider", "gemini")).lower()
-        model = model_override or settings.get("ai_model", MODEL_GEMINI_FLASH_LITE)
-        if provider == "gemini" and model in ("gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro", "gemini-2.5-flash"):
-            model = MODEL_GEMINI_FLASH_LITE
-        api_key = settings.get("ai_api_key", "").strip()
-        base_url = settings.get("ai_base_url", DEFAULT_OLLAMA_ENDPOINT).strip()
-        temperature = float(settings.get("ai_temperature", 0.5))
-
-        if provider != "ollama" and not api_key:
-            return {"status": "error", "message": MSG_AI_KEY_MISSING}
+        err, (provider, model, api_key, base_url, temperature) = self._resolve_and_validate_chat_config(
+            model_override, provider_override, default_temperature=0.5
+        )
+        if err:
+            return err
 
         message_id = f"msg_{int(time.time() * 1000)}_{uuid.uuid4().hex[:6]}"
         self._abort_event.clear()
@@ -1682,17 +1801,11 @@ class AIAssistantManager:
         if query_type == "qa" and (not prompt or not prompt.strip()):
             return {"status": "error", "message": "backend.ai.empty_prompt"}
 
-        settings = self._get_settings()
-        provider = (provider_override or settings.get("ai_provider", "gemini")).lower()
-        model = model_override or settings.get("ai_model", MODEL_GEMINI_FLASH_LITE)
-        if provider == "gemini" and model in ("gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro", "gemini-2.5-flash"):
-            model = MODEL_GEMINI_FLASH_LITE
-        api_key = settings.get("ai_api_key", "").strip()
-        base_url = settings.get("ai_base_url", DEFAULT_OLLAMA_ENDPOINT).strip()
-        temperature = float(settings.get("ai_temperature", 0.3))
-
-        if provider != "ollama" and not api_key:
-            return {"status": "error", "message": MSG_AI_KEY_MISSING}
+        err, (provider, model, api_key, base_url, temperature) = self._resolve_and_validate_chat_config(
+            model_override, provider_override, default_temperature=0.3
+        )
+        if err:
+            return err
 
         prefix = "doc_sum" if query_type == "summary" else "doc_qa"
         message_id = f"{prefix}_{uuid.uuid4().hex[:10]}"
