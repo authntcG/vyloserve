@@ -12,7 +12,14 @@ vi.mock('../src/components/Sidebar', () => ({
         </div>
     ),
 }));
-vi.mock('../src/components/LogsPanel', () => ({ default: () => <div>logs-panel</div> }));
+let logsPanelRenderCount = 0;
+
+vi.mock('../src/components/LogsPanel', () => ({
+    default: () => {
+        logsPanelRenderCount += 1;
+        return <div>logs-panel</div>;
+    },
+}));
 vi.mock('../src/menu/apache/Main', () => ({ default: () => <div>apache-main</div> }));
 vi.mock('../src/menu/php/Main', () => ({ default: () => <div>php-main</div> }));
 vi.mock('../src/menu/database/Main', () => ({ default: () => <div>database-main</div> }));
@@ -31,6 +38,7 @@ function resetPywebview() {
 }
 
 beforeEach(() => {
+    logsPanelRenderCount = 0;
     resetPywebview();
 });
 
@@ -246,5 +254,41 @@ describe('App', () => {
             expect(screen.getByText(/Startup Health Check & Cleansing Report/i)).toBeInTheDocument();
             expect(screen.getByText(/Damaged & Cleaned Modules/i)).toBeInTheDocument();
         });
+    });
+
+    it('does not re-render AppContent or LogsPanel when AI streaming chunks arrive', async () => {
+        window.pywebview = {
+            api: {
+                test_connection: vi.fn(),
+                get_app_settings: vi.fn().mockResolvedValue({ status: 'success', data: {} }),
+                ai_get_chat_history: vi.fn().mockResolvedValue({ status: 'success', data: [] }),
+            },
+        };
+
+        render(<App />);
+
+        await waitFor(() => {
+            expect(screen.getByText('dashboard-main')).toBeInTheDocument();
+            expect(window.pywebview.api.get_app_settings).toHaveBeenCalled();
+        });
+
+        // Allow initial provider effects to settle before counting renders during streaming
+        await act(async () => {
+            await Promise.resolve();
+        });
+
+        const rendersBeforeStream = logsPanelRenderCount;
+
+        act(() => {
+            window.dispatchEvent(new CustomEvent('vylo_ai_chunk', { detail: { chunk: 'tok1 ', is_done: false } }));
+        });
+        act(() => {
+            window.dispatchEvent(new CustomEvent('vylo_ai_chunk', { detail: { chunk: 'tok2 ', is_done: false } }));
+        });
+        act(() => {
+            window.dispatchEvent(new CustomEvent('vylo_ai_chunk', { detail: { chunk: 'tok3', is_done: false } }));
+        });
+
+        expect(logsPanelRenderCount).toBe(rendersBeforeStream);
     });
 });

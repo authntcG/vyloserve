@@ -2,29 +2,25 @@ import React, { createContext, useContext, useState, useEffect, useCallback, use
 import { useTranslation } from 'react-i18next';
 import { useToast } from './ToastContext';
 import { useAlert } from './AlertContext';
+import {
+    AiStreamProvider,
+    useOptionalAiStream,
+    useAiStream,
+    type AiSource,
+    type AiMessage,
+    type AttachedContextState,
+    type ActionExecutionState,
+    type AiStreamContextValue,
+} from './AiStreamContext';
 
-export interface AiSource {
-    type: 'doc' | 'system' | 'log';
-    label: string;
-    id?: string;
-}
-
-export interface AiMessage {
-    id: string;
-    role: 'user' | 'assistant';
-    content: string;
-    model?: string;
-    provider?: string;
-    timestamp: number;
-    context?: string;
-    error?: string;
-    sources?: AiSource[];
-    usage?: {
-        prompt_tokens: number;
-        completion_tokens: number;
-        total_tokens: number;
-    };
-}
+export type {
+    AiSource,
+    AiMessage,
+    AttachedContextState,
+    ActionExecutionState,
+    AiStreamContextValue,
+};
+export { useAiStream, useOptionalAiStream };
 
 export interface AiTokenUsageData {
     prompt_tokens: number;
@@ -42,16 +38,6 @@ export interface AiUsageStats {
     };
     rate_limits?: Record<string, any>;
     active_provider?: string;
-}
-
-export interface AttachedContextState {
-    includeScreen: boolean;
-    includeLogs: boolean;
-}
-
-export interface ActionExecutionState {
-    status: 'proposed' | 'executing' | 'success' | 'failed' | 'cancelled';
-    message?: string;
 }
 
 export interface ModelOption {
@@ -85,10 +71,7 @@ export const PROVIDER_MODELS: Record<string, ModelOption[]> = {
     ],
 };
 
-interface AiContextValue {
-    messages: AiMessage[];
-    isGenerating: boolean;
-    streamingText: string;
+export interface AiConfigContextValue {
     isFloatingOpen: boolean;
     floatingPosition: { x: number; y: number };
     isAiSettingsOpen: boolean;
@@ -105,23 +88,18 @@ interface AiContextValue {
     isCheckingTier: boolean;
     detectAccountTier: (prov?: string, key?: string, url?: string) => Promise<any>;
     fetchAvailableModels: (prov?: string, key?: string, url?: string, silent?: boolean, tier?: string) => Promise<ModelOption[]>;
-    attachedContext: AttachedContextState;
-    sendMessage: (prompt: string, activeScreen?: string) => Promise<void>;
-    stopGenerating: () => void;
-    clearChat: () => Promise<void>;
     toggleFloatingOpen: () => void;
     setFloatingOpen: (open: boolean) => void;
     setFloatingPosition: (pos: { x: number; y: number }) => void;
     setActiveModel: (model: string) => Promise<void>;
-    setAttachedContext: React.Dispatch<React.SetStateAction<AttachedContextState>>;
-    actionStates: Record<string, ActionExecutionState>;
-    setActionState: (key: string, state: ActionExecutionState) => void;
     usageStats: AiUsageStats | null;
     refreshUsageStats: () => Promise<void>;
     resetUsageStats: () => Promise<void>;
 }
 
-const AiContext = createContext<AiContextValue | undefined>(undefined);
+export type AiContextValue = AiConfigContextValue & AiStreamContextValue;
+
+const AiConfigContext = createContext<AiConfigContextValue | undefined>(undefined);
 
 function getInitialFloatingPosition(): { x: number; y: number } {
     const hasWindow = typeof window !== 'undefined';
@@ -153,11 +131,6 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
     const { showToast } = useToast();
     const { confirm } = useAlert();
 
-    const [messages, setMessages] = useState<AiMessage[]>([]);
-    const [isGenerating, setIsGenerating] = useState(false);
-    const [streamingText, setStreamingText] = useState('');
-    const streamingTextRef = useRef('');
-
     const [isFloatingOpen, setIsFloatingOpen] = useState(false);
     const [isAiSettingsOpen, setIsAiSettingsOpen] = useState(false);
     const openAiSettings = useCallback(() => setIsAiSettingsOpen(true), []);
@@ -178,26 +151,8 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
     const apiKeyRef = useRef('');
     const baseUrlRef = useRef('http://localhost:11434/v1');
     const modelsCacheRef = useRef<Record<string, ModelOption[]>>({});
-    const activeMsgIdRef = useRef<string | null>(null);
     const activeProviderRef = useRef('gemini');
     const activeModelRef = useRef('gemini-3.5-flash-lite');
-
-    const [attachedContext, setAttachedContext] = useState<AttachedContextState>({
-        includeScreen: true,
-        includeLogs: false,
-    });
-
-    const [actionStates, setActionStates] = useState<Record<string, ActionExecutionState>>(() => {
-        try {
-            const saved = localStorage.getItem('vylo_ai_action_states');
-            if (saved) return JSON.parse(saved);
-        } catch {
-            // Ignore localStorage errors and fallback to empty state
-        }
-        return {};
-    });
-    const actionStatesRef = useRef<Record<string, ActionExecutionState>>(actionStates);
-    actionStatesRef.current = actionStates;
 
     const refreshUsageStats = useCallback(async () => {
         const api = (window as any).pywebview?.api;
@@ -235,21 +190,6 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
         }
     }, [confirm, refreshUsageStats, showToast, t]);
 
-    const setActionState = useCallback((key: string, state: ActionExecutionState) => {
-        const updated = { ...actionStatesRef.current, [key]: state };
-        actionStatesRef.current = updated;
-        setActionStates(updated);
-        try {
-            localStorage.setItem('vylo_ai_action_states', JSON.stringify(updated));
-        } catch {
-            // Best-effort persistence; ignore storage quota errors
-        }
-        const api = (window as any).pywebview?.api;
-        if (api?.ai_save_action_states) {
-            api.ai_save_action_states(updated).catch(() => {});
-        }
-    }, []);
-
     const detectAccountTier = useCallback(async (
         prov?: string,
         key?: string,
@@ -276,11 +216,10 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
                 const tier = res.tier || (res.is_pro ? 'pro' : 'free');
                 setAccountTier(tier);
                 return res;
-            } else {
-                const tier = res?.tier || 'invalid';
-                setAccountTier(tier);
-                return res;
             }
+            const tier = res?.tier || 'invalid';
+            setAccountTier(tier);
+            return res;
         } catch (err: any) {
             setAccountTier('invalid');
             return { status: 'error', tier: 'invalid', is_pro: false, message: String(err) };
@@ -379,38 +318,6 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
         }
     }, []);
 
-    const loadHistory = useCallback(() => {
-        const api = (window as any).pywebview?.api;
-        if (!api) return;
-
-        if (api.ai_get_chat_history) {
-            api.ai_get_chat_history().then((res: any) => {
-                if (res?.status === 'success' && Array.isArray(res.data)) {
-                    setMessages(res.data);
-                }
-            }).catch(() => {});
-        }
-
-        if (api.ai_get_action_states) {
-            api.ai_get_action_states().then((res: any) => {
-                if (res?.status === 'success' && res.data && typeof res.data === 'object') {
-                    const merged = { ...res.data, ...actionStatesRef.current };
-                    actionStatesRef.current = merged;
-                    setActionStates(merged);
-                    try {
-                        if (Object.keys(merged).length > 0) {
-                            localStorage.setItem('vylo_ai_action_states', JSON.stringify(merged));
-                        } else {
-                            localStorage.removeItem('vylo_ai_action_states');
-                        }
-                    } catch {
-                        // Ignore localStorage quota or access errors
-                    }
-                }
-            }).catch(() => {});
-        }
-    }, []);
-
     useEffect(() => {
         const cached = modelsCacheRef.current[activeProvider];
         if (cached && cached.length > 0) {
@@ -425,97 +332,25 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
     }, [activeProvider, hasApiKey, fetchAvailableModels, currentModel, refreshUsageStats]);
 
     useEffect(() => {
-        loadHistory();
         refreshUsageStats();
 
         const handleAiSettings = (e: Event) => {
             applySettingsData((e as CustomEvent).detail);
         };
-        const handleHistoryCleared = () => {
-            setMessages([]);
-            setStreamingText('');
-            streamingTextRef.current = '';
-            actionStatesRef.current = {};
-            setActionStates({});
-            try {
-                localStorage.removeItem('vylo_ai_action_states');
-            } catch (_) {}
-        };
-
-        window.addEventListener('vylo_ai_settings_changed', handleAiSettings);
-        window.addEventListener('vylo_ai_history_cleared', handleHistoryCleared);
-
-        const handleChunk = (e: Event) => {
-            const ce = e as CustomEvent;
-            const { chunk, is_done, error, message_id, sources, usage } = ce.detail || {};
-
-            if (chunk) {
-                streamingTextRef.current += chunk;
-                setStreamingText(streamingTextRef.current);
-            }
-
-            if (is_done) {
-                setIsGenerating(false);
-                const finalContent = streamingTextRef.current;
-                const targetId = message_id || activeMsgIdRef.current || `ai_${Date.now()}`;
-                const chunkSources: AiSource[] = Array.isArray(sources) ? sources : [];
-
-                if (finalContent || error) {
-                    setMessages((prev) => {
-                        const exists = prev.some((m) => m.id === targetId);
-                        if (exists) {
-                            return prev.map((m) =>
-                                m.id === targetId ? {
-                                    ...m,
-                                    content: finalContent,
-                                    error,
-                                    sources: chunkSources.length > 0 ? chunkSources : m.sources,
-                                    usage: usage || m.usage,
-                                } : m
-                            );
-                        }
-                        return [
-                            ...prev,
-                            {
-                                id: targetId,
-                                role: 'assistant',
-                                content: finalContent,
-                                timestamp: Date.now(),
-                                error,
-                                sources: chunkSources,
-                                usage,
-                            },
-                        ];
-                    });
-                }
-
-                setStreamingText('');
-                streamingTextRef.current = '';
-                activeMsgIdRef.current = null;
-                refreshUsageStats();
-
-                if (error && error !== 'backend.ai.aborted') {
-                    showToast(t(error) || error, 'error');
-                }
-            }
-        };
-
         const handleOpenAiSettings = () => {
             setIsAiSettingsOpen(true);
         };
 
-        window.addEventListener('vylo_ai_chunk', handleChunk);
+        window.addEventListener('vylo_ai_settings_changed', handleAiSettings);
         window.addEventListener('vylo_open_ai_settings', handleOpenAiSettings);
 
         return () => {
-            window.removeEventListener('vylo_ai_chunk', handleChunk);
-            window.removeEventListener('vylo_open_ai_settings', handleOpenAiSettings);
             window.removeEventListener('vylo_ai_settings_changed', handleAiSettings);
-            window.removeEventListener('vylo_ai_history_cleared', handleHistoryCleared);
+            window.removeEventListener('vylo_open_ai_settings', handleOpenAiSettings);
         };
-    }, [applySettingsData, loadHistory, refreshUsageStats, showToast, t]);
+    }, [applySettingsData, refreshUsageStats]);
 
-    const updateFloatingPosition = (pos: { x: number; y: number }) => {
+    const updateFloatingPosition = useCallback((pos: { x: number; y: number }) => {
         if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return;
         setFloatingPosition(pos);
         try {
@@ -523,136 +358,22 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
         } catch {
             // Ignore localStorage errors
         }
-    };
+    }, []);
 
-    const setActiveModel = async (newModel: string) => {
+    const setActiveModel = useCallback(async (newModel: string) => {
         setCurrentModel(newModel);
+        activeModelRef.current = newModel;
         const api = (window as any).pywebview?.api;
         if (api?.save_app_settings) {
             await api.save_app_settings({ ai_model: newModel });
         }
-    };
+    }, []);
 
-    const stopGenerating = () => {
-        const api = (window as any).pywebview?.api;
-        if (api?.ai_abort_generation) {
-            api.ai_abort_generation();
-        }
-        setIsGenerating(false);
-    };
+    const toggleFloatingOpen = useCallback(() => {
+        setIsFloatingOpen((prev) => !prev);
+    }, []);
 
-    const clearChat = async () => {
-        const ok = await confirm({
-            title: t('ai.clear_confirm_title', 'Clear Chat History?'),
-            message: t('ai.clear_confirm_msg', 'All messages in this session will be permanently deleted.'),
-            type: 'warning',
-            confirmText: t('common.delete', 'Delete'),
-            cancelText: t('common.cancel', 'Cancel'),
-        });
-        if (!ok) return;
-
-        const api = (window as any).pywebview?.api;
-        if (api?.ai_clear_chat_history) {
-            const res = await api.ai_clear_chat_history();
-            if (res?.status === 'success') {
-                setMessages([]);
-                setStreamingText('');
-                streamingTextRef.current = '';
-                actionStatesRef.current = {};
-                setActionStates({});
-                try {
-                    localStorage.removeItem('vylo_ai_action_states');
-                } catch {
-                    // Ignore localStorage removal errors
-                }
-                showToast(t('backend.ai.history_cleared', 'Chat history cleared successfully.'), 'success');
-            }
-        }
-    };
-
-    const sendMessage = async (prompt: string, activeScreen: string = 'dashboard') => {
-        const cleanPrompt = prompt.trim();
-        if (!cleanPrompt || isGenerating) return;
-
-        const api = (window as any).pywebview?.api;
-        if (!api?.ai_send_message) return;
-
-        // 1. Optimistic Immediate Dispatch (0ms latency):
-        // Langsung masukkan pesan pengguna ke state agar bubble pertanyaan muncul seketika!
-        const userMsgId = `usr_${Date.now()}`;
-        const userMsg: AiMessage = {
-            id: userMsgId,
-            role: 'user',
-            content: cleanPrompt,
-            timestamp: Date.now(),
-            context: '',
-        };
-
-        setMessages((prev) => [...prev, userMsg]);
-
-        // 2. Aktifkan status loading respons AI sehingga bubble loading skeleton muncul menyusul di bawah pertanyaan pengguna
-        setStreamingText('');
-        streamingTextRef.current = '';
-        setIsGenerating(true);
-
-        // 3. Ambil konteks server di background jika diaktifkan (non-blocking)
-        let contextText = '';
-        if (attachedContext.includeScreen && api.ai_get_server_context) {
-            try {
-                const ctxRes = await api.ai_get_server_context(activeScreen, attachedContext.includeLogs);
-                if (ctxRes?.status === 'success' && ctxRes.data) {
-                    contextText = ctxRes.data;
-                    setMessages((prev) =>
-                        prev.map((m) => (m.id === userMsgId ? { ...m, context: contextText } : m))
-                    );
-                }
-            } catch {
-                // Server context retrieval is optional; fallback to empty context on failure
-            }
-        }
-
-        try {
-            const res = await api.ai_send_message(cleanPrompt, contextText, currentModel, activeProvider);
-            if (res?.status === 'success') {
-                activeMsgIdRef.current = res.message_id;
-            } else {
-                setIsGenerating(false);
-                const errMsg = t(res?.message || 'backend.ai.connection_failed', res?.args || {}) as string;
-                showToast(errMsg, 'error');
-                setMessages((prev) => [
-                    ...prev,
-                    {
-                        id: `err_${Date.now()}`,
-                        role: 'assistant',
-                        content: '',
-                        timestamp: Date.now(),
-                        error: errMsg,
-                    },
-                ]);
-            }
-        } catch (err: any) {
-            setIsGenerating(false);
-            const errMsg = String(err);
-            showToast(errMsg, 'error');
-            setMessages((prev) => [
-                ...prev,
-                {
-                    id: `err_${Date.now()}`,
-                    role: 'assistant',
-                    content: '',
-                    timestamp: Date.now(),
-                    error: errMsg,
-                },
-            ]);
-        }
-    };
-
-    const toggleFloatingOpen = () => setIsFloatingOpen((prev) => !prev);
-
-    const value: AiContextValue = useMemo(() => ({
-        messages,
-        isGenerating,
-        streamingText,
+    const configValue: AiConfigContextValue = useMemo(() => ({
         isFloatingOpen,
         floatingPosition,
         isAiSettingsOpen,
@@ -669,24 +390,14 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
         isCheckingTier,
         detectAccountTier,
         fetchAvailableModels,
-        attachedContext,
-        sendMessage,
-        stopGenerating,
-        clearChat,
         toggleFloatingOpen,
         setFloatingOpen: setIsFloatingOpen,
         setFloatingPosition: updateFloatingPosition,
         setActiveModel,
-        setAttachedContext,
-        actionStates,
-        setActionState,
         usageStats,
         refreshUsageStats,
         resetUsageStats,
     }), [
-        messages,
-        isGenerating,
-        streamingText,
         isFloatingOpen,
         floatingPosition,
         isAiSettingsOpen,
@@ -703,27 +414,51 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
         isCheckingTier,
         detectAccountTier,
         fetchAvailableModels,
-        attachedContext,
-        sendMessage,
-        clearChat,
-        setActionState,
-        actionStates,
+        toggleFloatingOpen,
+        updateFloatingPosition,
+        setActiveModel,
         usageStats,
         refreshUsageStats,
         resetUsageStats,
     ]);
 
-    return <AiContext.Provider value={value}>{children}</AiContext.Provider>;
+    return (
+        <AiConfigContext.Provider value={configValue}>
+            <AiStreamProvider
+                activeProvider={activeProvider}
+                activeModel={currentModel}
+                refreshUsageStats={refreshUsageStats}
+            >
+                {children}
+            </AiStreamProvider>
+        </AiConfigContext.Provider>
+    );
 }
 
-export function useAiAssistant(): AiContextValue {
-    const ctx = useContext(AiContext);
+export function useAiConfig(): AiConfigContextValue {
+    const ctx = useContext(AiConfigContext);
     if (!ctx) {
-        throw new Error('useAiAssistant must be used within an AiProvider');
+        throw new Error('useAiConfig must be used within an AiProvider');
     }
     return ctx;
 }
 
+export function useOptionalAiConfig(): AiConfigContextValue | null {
+    return useContext(AiConfigContext) || null;
+}
+
+export function useAiAssistant(): AiContextValue {
+    const config = useContext(AiConfigContext);
+    const stream = useOptionalAiStream();
+    const combined = useMemo(() => (config && stream ? { ...config, ...stream } : null), [config, stream]);
+    if (!combined) {
+        throw new Error('useAiAssistant must be used within an AiProvider');
+    }
+    return combined;
+}
+
 export function useOptionalAiAssistant(): AiContextValue | null {
-    return useContext(AiContext) || null;
+    const config = useContext(AiConfigContext);
+    const stream = useOptionalAiStream();
+    return useMemo(() => (config && stream ? { ...config, ...stream } : null), [config, stream]);
 }

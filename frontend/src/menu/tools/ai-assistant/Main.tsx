@@ -1,6 +1,7 @@
 import { useRef, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAiAssistant } from '../../../context/AiContext';
+import { useAiConfig } from '../../../context/AiContext';
+import { useAiStream } from '../../../context/AiStreamContext';
 import { useNetworkStatus } from '../../../context/NetworkContext';
 import PageHeader from '../../../components/PageHeader';
 import OfflineBanner from '../../../components/OfflineBanner';
@@ -20,23 +21,26 @@ export default function AiAssistantMain({ isActive = true }: AiAssistantMainProp
     const { t } = useTranslation();
     const { isOnline } = useNetworkStatus();
     const {
-        messages,
-        isGenerating,
-        streamingText,
         activeProvider,
         activeModel,
         hasApiKey,
         availableModels,
         isLoadingModels,
         fetchAvailableModels,
+        setActiveModel,
+        openAiSettings,
+    } = useAiConfig();
+    const {
+        messages,
+        isGenerating,
+        streamingText,
+        streamingTimestamp,
         attachedContext,
         sendMessage,
         stopGenerating,
         clearChat,
-        setActiveModel,
         setAttachedContext,
-        openAiSettings,
-    } = useAiAssistant();
+    } = useAiStream();
 
     const chatScrollRef = useRef<HTMLDivElement>(null);
     const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -318,7 +322,7 @@ export default function AiAssistantMain({ isActive = true }: AiAssistantMainProp
                                         content: streamingText,
                                         model: activeModel,
                                         provider: activeProvider,
-                                        timestamp: Date.now(),
+                                        timestamp: streamingTimestamp,
                                     }}
                                     isStreaming={true}
                                 />

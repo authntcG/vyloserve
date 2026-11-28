@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAiAssistant } from '../../../../context/AiContext';
+import { useAiConfig } from '../../../../context/AiContext';
+import { useAiStream } from '../../../../context/AiStreamContext';
 import { useNetworkStatus } from '../../../../context/NetworkContext';
 import OfflineBanner from '../../../../components/OfflineBanner';
 import AiChatMessage, { extractVyloSuggestions } from './AiChatMessage';
@@ -117,32 +118,43 @@ export function clampFloatingPosition(
 }
 
 export default function AiFloatingWidget({ activeScreen, onOpenFullPage }: AiFloatingWidgetProps) {
+    const { enableAi, enableFloating } = useAiConfig();
+
+    if (!enableAi || !enableFloating || activeScreen === 'ai-assistant') {
+        return null;
+    }
+
+    return <AiFloatingWidgetContent activeScreen={activeScreen} onOpenFullPage={onOpenFullPage} />;
+}
+
+function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWidgetProps) {
     const { t } = useTranslation();
     const { isOnline } = useNetworkStatus();
     const {
-        messages,
-        isGenerating,
-        streamingText,
         isFloatingOpen,
         floatingPosition,
-        enableAi,
-        enableFloating,
         activeProvider,
         activeModel,
         hasApiKey,
         availableModels,
-        attachedContext,
         usageStats,
-        sendMessage,
-        stopGenerating,
-        clearChat,
         toggleFloatingOpen,
         setFloatingOpen,
         setFloatingPosition,
         setActiveModel,
-        setAttachedContext,
         openAiSettings,
-    } = useAiAssistant();
+    } = useAiConfig();
+    const {
+        messages,
+        isGenerating,
+        streamingText,
+        streamingTimestamp,
+        attachedContext,
+        sendMessage,
+        stopGenerating,
+        clearChat,
+        setAttachedContext,
+    } = useAiStream();
 
     const [localPos, setLocalPos] = useState(() => clampFloatingPosition(floatingPosition));
     const [isDragging, setIsDragging] = useState(false);
@@ -349,10 +361,6 @@ export default function AiFloatingWidget({ activeScreen, onOpenFullPage }: AiFlo
         dragStartRef.current.moved = false;
     };
 
-
-    if (!enableAi || !enableFloating || activeScreen === 'ai-assistant') {
-        return null;
-    }
 
     // Kalkulasi posisi jendela popup relatif terhadap FAB dengan 4-Direction Collision-Free Positioning
     const computePopupPosition = () => {
@@ -721,7 +729,7 @@ export default function AiFloatingWidget({ activeScreen, onOpenFullPage }: AiFlo
                                     id: 'streaming_temp',
                                     role: 'assistant',
                                     content: streamingText,
-                                    timestamp: Date.now(),
+                                    timestamp: streamingTimestamp,
                                     model: activeModel,
                                 }}
                                 isStreaming={true}

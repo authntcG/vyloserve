@@ -254,7 +254,7 @@ function AssistantChatMessage({ message, isStreaming, variant }: AssistantChatMe
     };
 
     return (
-        <div className="flex items-start gap-2.5 mb-4 group">
+        <div className="flex items-start gap-2.5 mb-4 group" data-message-timestamp={message.timestamp}>
             {/* Avatar */}
             <div
                 className={`shrink-0 rounded-lg bg-primary/10 dark:bg-primary/20 border border-primary/20 flex items-center justify-center text-primary mt-0.5 ${
@@ -398,7 +398,7 @@ export function AiChatMessage({ message, isStreaming = false, variant = 'full' }
     );
 }
 
-function areAiChatMessagePropsEqual(prev: AiChatMessageProps, next: AiChatMessageProps): boolean {
+export function areAiChatMessagePropsEqual(prev: AiChatMessageProps, next: AiChatMessageProps): boolean {
     if (prev.isStreaming !== next.isStreaming) return false;
     if (prev.variant !== next.variant) return false;
     const pm = prev.message;
@@ -410,7 +410,9 @@ function areAiChatMessagePropsEqual(prev: AiChatMessageProps, next: AiChatMessag
         pm.model === nm.model &&
         pm.provider === nm.provider &&
         pm.timestamp === nm.timestamp &&
-        pm.context === nm.context
+        pm.context === nm.context &&
+        pm.sources === nm.sources &&
+        pm.usage === nm.usage
     );
 }
 

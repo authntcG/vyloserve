@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import React from 'react';
 import AiAssistantMain from '../../../../src/menu/tools/ai-assistant/Main';
 import { AiProvider } from '../../../../src/context/AiContext';
@@ -128,5 +128,46 @@ describe('AiAssistantMain', () => {
         await waitFor(() => {
             expect(window.HTMLElement.prototype.scrollIntoView).toHaveBeenCalled();
         });
+    });
+
+    it('uses stabilized streamingTimestamp rather than calling Date.now() on every streaming chunk render', async () => {
+        let fakeClock = 10000;
+        const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => {
+            fakeClock += 100;
+            return fakeClock;
+        });
+
+        try {
+            renderMain([]);
+
+            const textarea = screen.getByRole('textbox') as HTMLTextAreaElement;
+            fireEvent.change(textarea, { target: { value: 'Stream timestamp test' } });
+            fireEvent.keyDown(textarea, { key: 'Enter', shiftKey: false });
+
+            await waitFor(() => {
+                expect(window.pywebview.api.ai_send_message).toHaveBeenCalledTimes(1);
+            });
+
+            act(() => {
+                window.dispatchEvent(new CustomEvent('vylo_ai_chunk', {
+                    detail: { chunk: 'Hello ', is_done: false, message_id: 'msg_test' },
+                }));
+            });
+            const firstBubble = screen.getByText('Hello').closest('[data-message-timestamp]');
+            const tsAfterChunk1 = firstBubble?.getAttribute('data-message-timestamp');
+            expect(Number(tsAfterChunk1)).toBeGreaterThan(0);
+
+            act(() => {
+                window.dispatchEvent(new CustomEvent('vylo_ai_chunk', {
+                    detail: { chunk: 'world!', is_done: false, message_id: 'msg_test' },
+                }));
+            });
+            const secondBubble = screen.getByText('Hello world!').closest('[data-message-timestamp]');
+            const tsAfterChunk2 = secondBubble?.getAttribute('data-message-timestamp');
+
+            expect(tsAfterChunk2).toBe(tsAfterChunk1);
+        } finally {
+            nowSpy.mockRestore();
+        }
     });
 });

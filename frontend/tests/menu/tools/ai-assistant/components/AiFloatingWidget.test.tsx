@@ -309,4 +309,46 @@ describe('AiFloatingWidget', () => {
         expect(footer).toHaveClass('bg-slate-100/70', 'dark:bg-slate-800/80');
         expect(footer?.className).not.toContain('slate-850');
     });
+
+    it('uses stabilized streamingTimestamp rather than calling Date.now() on every streaming chunk render', async () => {
+        let fakeClock = 20000;
+        const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => {
+            fakeClock += 100;
+            return fakeClock;
+        });
+
+        try {
+            renderWidget({ activeScreen: 'apache' });
+
+            fireEvent.click(screen.getByRole('button', { name: /vyloserve copilot/i }));
+            const textarea = screen.getByRole('textbox') as HTMLTextAreaElement;
+            fireEvent.change(textarea, { target: { value: 'Floating stream test' } });
+            fireEvent.keyDown(textarea, { key: 'Enter', shiftKey: false });
+
+            await waitFor(() => {
+                expect(window.pywebview.api.ai_send_message).toHaveBeenCalledTimes(1);
+            });
+
+            act(() => {
+                window.dispatchEvent(new CustomEvent('vylo_ai_chunk', {
+                    detail: { chunk: 'Float ', is_done: false, message_id: 'msg_float' },
+                }));
+            });
+            const firstBubble = screen.getByText('Float').closest('[data-message-timestamp]');
+            const tsAfterChunk1 = firstBubble?.getAttribute('data-message-timestamp');
+            expect(Number(tsAfterChunk1)).toBeGreaterThan(0);
+
+            act(() => {
+                window.dispatchEvent(new CustomEvent('vylo_ai_chunk', {
+                    detail: { chunk: 'stream!', is_done: false, message_id: 'msg_float' },
+                }));
+            });
+            const secondBubble = screen.getByText('Float stream!').closest('[data-message-timestamp]');
+            const tsAfterChunk2 = secondBubble?.getAttribute('data-message-timestamp');
+
+            expect(tsAfterChunk2).toBe(tsAfterChunk1);
+        } finally {
+            nowSpy.mockRestore();
+        }
+    });
 });

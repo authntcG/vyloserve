@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import React from 'react';
-import { AiProvider, useAiAssistant } from '../../src/context/AiContext';
+import { AiProvider, useAiAssistant, useAiConfig, useOptionalAiConfig, type AiMessage } from '../../src/context/AiContext';
+import { useAiStream, useOptionalAiStream } from '../../src/context/AiStreamContext';
+import AiChatMessage, { areAiChatMessagePropsEqual } from '../../src/menu/tools/ai-assistant/components/AiChatMessage';
 import { ToastProvider } from '../../src/context/ToastContext';
 import { AlertProvider } from '../../src/context/AlertContext';
 import { mockPywebviewApi, resetPywebviewApi, dispatchAppEvent } from '../test-utils';
@@ -125,6 +127,29 @@ describe('AiContext', () => {
         expect(() => render(<ConsumerComponent />)).toThrow(
             'useAiAssistant must be used within an AiProvider'
         );
+        consoleError.mockRestore();
+    });
+
+    it('throws error when useAiConfig or useAiStream is used outside AiProvider and optional hooks return null', () => {
+        const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {});
+        function ConfigBad() {
+            useAiConfig();
+            return null;
+        }
+        function StreamBad() {
+            useAiStream();
+            return null;
+        }
+        function OptionalGood() {
+            const cfg = useOptionalAiConfig();
+            const stream = useOptionalAiStream();
+            return <span data-testid="opt-null">{`${cfg === null}-${stream === null}`}</span>;
+        }
+
+        expect(() => render(<ConfigBad />)).toThrow('useAiConfig must be used within an AiProvider');
+        expect(() => render(<StreamBad />)).toThrow('useAiStream must be used within an AiProvider');
+        render(<OptionalGood />);
+        expect(screen.getByTestId('opt-null')).toHaveTextContent('true-true');
         consoleError.mockRestore();
     });
 
@@ -310,5 +335,157 @@ describe('AiContext', () => {
             expect(screen.getByTestId('action-state-m1')).toHaveTextContent('none');
             expect(localStorage.getItem('vylo_ai_action_states')).toBeNull();
         });
+    });
+
+    it('does not re-render useAiConfig consumers when streamingText updates on token chunks', async () => {
+        const onConfigCommit = vi.fn();
+        function ConfigOnlyConsumer() {
+            const { enableAi } = useAiConfig();
+            React.useEffect(() => {
+                onConfigCommit();
+            });
+            return <span data-testid="config-enable-ai">{String(enableAi)}</span>;
+        }
+
+        function StreamOnlyConsumer() {
+            const { streamingText, sendMessage } = useAiStream();
+            return (
+                <div>
+                    <span data-testid="stream-only-text">{streamingText}</span>
+                    <button type="button" onClick={() => sendMessage('Hello', 'dashboard')}>
+                        stream-send-btn
+                    </button>
+                </div>
+            );
+        }
+
+        renderWithProviders(
+            <>
+                <ConfigOnlyConsumer />
+                <StreamOnlyConsumer />
+            </>
+        );
+
+        await waitFor(() => {
+            expect(window.pywebview.api.ai_get_chat_history).toHaveBeenCalled();
+        });
+
+        const rendersBeforeStream = onConfigCommit.mock.calls.length;
+
+        fireEvent.click(screen.getByText('stream-send-btn'));
+        await waitFor(() => {
+            expect(window.pywebview.api.ai_send_message).toHaveBeenCalled();
+        });
+
+        act(() => {
+            dispatchAppEvent('vylo_ai_chunk', { chunk: 'Token 1 ', is_done: false, message_id: 'msg_test_1' });
+        });
+        act(() => {
+            dispatchAppEvent('vylo_ai_chunk', { chunk: 'Token 2 ', is_done: false, message_id: 'msg_test_1' });
+        });
+        act(() => {
+            dispatchAppEvent('vylo_ai_chunk', { chunk: 'Token 3', is_done: false, message_id: 'msg_test_1' });
+        });
+
+        expect(screen.getByTestId('stream-only-text')).toHaveTextContent('Token 1 Token 2 Token 3');
+        expect(onConfigCommit).toHaveBeenCalledTimes(rendersBeforeStream);
+    });
+
+    it('stabilizes streamingTimestamp once when stream starts instead of updating Date.now() per chunk', async () => {
+        let fakeClock = 10000;
+        const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => {
+            fakeClock += 100;
+            return fakeClock;
+        });
+
+        try {
+            function StreamTimestampConsumer() {
+                const { streamingText, streamingTimestamp, isGenerating, sendMessage } = useAiStream();
+                return (
+                    <div>
+                        <span data-testid="ts-value">{streamingTimestamp}</span>
+                        <span data-testid="ts-generating">{String(isGenerating)}</span>
+                        <span data-testid="ts-text">{streamingText}</span>
+                        <button type="button" onClick={() => sendMessage('Check timestamp', 'dashboard')}>
+                            ts-send-btn
+                        </button>
+                    </div>
+                );
+            }
+
+            renderWithProviders(<StreamTimestampConsumer />);
+
+            fireEvent.click(screen.getByText('ts-send-btn'));
+            await waitFor(() => {
+                expect(screen.getByTestId('ts-generating')).toHaveTextContent('true');
+            });
+
+            const initialStreamTs = screen.getByTestId('ts-value').textContent;
+            expect(Number(initialStreamTs)).toBeGreaterThan(0);
+
+            act(() => {
+                dispatchAppEvent('vylo_ai_chunk', { chunk: 'Part A ', is_done: false, message_id: 'msg_test_1' });
+            });
+            expect(screen.getByTestId('ts-value')).toHaveTextContent(initialStreamTs!);
+
+            act(() => {
+                dispatchAppEvent('vylo_ai_chunk', { chunk: 'Part B', is_done: false, message_id: 'msg_test_1' });
+            });
+            expect(screen.getByTestId('ts-value')).toHaveTextContent(initialStreamTs!);
+
+            act(() => {
+                dispatchAppEvent('vylo_ai_chunk', { chunk: '', is_done: true, message_id: 'msg_test_1' });
+            });
+            expect(screen.getByTestId('ts-value')).toHaveTextContent('0');
+        } finally {
+            nowSpy.mockRestore();
+        }
+    });
+
+    it('re-renders AiChatMessage when sources or usage changes in areAiChatMessagePropsEqual', () => {
+        const baseMessage: AiMessage = {
+            id: 'msg_memo_1',
+            role: 'assistant',
+            content: 'Apache is running.',
+            model: 'gemini-3.5-flash-lite',
+            provider: 'gemini',
+            timestamp: 123456,
+        };
+
+        // Unchanged message references should skip re-render
+        expect(areAiChatMessagePropsEqual({ message: baseMessage }, { message: { ...baseMessage } })).toBe(true);
+
+        // Changing sources must invalidate memoization
+        const withSources: AiMessage = {
+            ...baseMessage,
+            sources: [{ type: 'doc', label: 'Apache Guide' }],
+        };
+        expect(areAiChatMessagePropsEqual({ message: baseMessage }, { message: withSources })).toBe(false);
+
+        // Changing usage must invalidate memoization
+        const withUsage: AiMessage = {
+            ...baseMessage,
+            usage: { prompt_tokens: 10, completion_tokens: 20, total_tokens: 30 },
+        };
+        expect(areAiChatMessagePropsEqual({ message: baseMessage }, { message: withUsage })).toBe(false);
+
+        // DOM check: rerendering with new sources displays citation badge
+        const { rerender } = render(
+            <ToastProvider>
+                <AlertProvider>
+                    <AiChatMessage message={baseMessage} />
+                </AlertProvider>
+            </ToastProvider>
+        );
+        expect(screen.queryByText('Apache Guide')).not.toBeInTheDocument();
+
+        rerender(
+            <ToastProvider>
+                <AlertProvider>
+                    <AiChatMessage message={withSources} />
+                </AlertProvider>
+            </ToastProvider>
+        );
+        expect(screen.getByText('Apache Guide')).toBeInTheDocument();
     });
 });

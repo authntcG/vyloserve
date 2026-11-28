@@ -30,7 +30,7 @@ import AiAssistantMain from './menu/tools/ai-assistant/Main';
 import TerminalMain from './menu/tools/terminal/Main';
 import AiFloatingWidget from './menu/tools/ai-assistant/components/AiFloatingWidget';
 import AiSettingsModal from './menu/tools/ai-assistant/components/AiSettingsModal';
-import { AiProvider, useAiAssistant } from './context/AiContext';
+import { AiProvider, useAiConfig } from './context/AiContext';
 import { NetworkProvider } from './context/NetworkContext';
 import { applyTheme, getCachedTheme } from './utils/theme';
 import AppSkeletonLayout from './components/skeleton/AppSkeletonLayout';
@@ -300,7 +300,7 @@ function AppPagesView({ activeMenu }: { readonly activeMenu: string }) {
 function AppContent() {
   const { t } = useTranslation();
   const { confirm } = useAlert();
-  const { enableAi } = useAiAssistant();
+  const { enableAi } = useAiConfig();
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const [isDesktopCollapsed, setIsDesktopCollapsed] = useState(false);
   const [activeMenu, setActiveMenu] = useState('dashboard');

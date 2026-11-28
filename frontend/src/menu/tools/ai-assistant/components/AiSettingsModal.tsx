@@ -6,7 +6,7 @@ import Select from '../../../../components/Select';
 import Button from '../../../../components/Button';
 import { useAlert } from '../../../../context/AlertContext';
 import { useToast } from '../../../../context/ToastContext';
-import { useAiAssistant, PROVIDER_MODELS } from '../../../../context/AiContext';
+import { useAiConfig, PROVIDER_MODELS } from '../../../../context/AiContext';
 
 export { PROVIDER_MODELS };
 
@@ -99,7 +99,7 @@ export default function AiSettingsModal({ isOpen: controlledIsOpen, onClose: con
         accountTier,
         isCheckingTier,
         fetchAvailableModels,
-    } = useAiAssistant();
+    } = useAiConfig();
 
     const isModalOpen = controlledIsOpen ?? isAiSettingsOpen;
     const handleCloseModal = controlledOnClose ?? closeAiSettings;
