@@ -716,7 +716,7 @@ class ProjectManager:
 
     def _rollback_dir(self, target_dir: str):
         if os.path.exists(target_dir):
-            self._progress(100, "backend.project.rolling_back")
+            self._progress(0, "backend.project.rolling_back")
             self._log("backend.project.install_failed_rollback", "warn", {"target_dir": target_dir})
             safe_rmtree(target_dir, force=True)
 
@@ -931,7 +931,7 @@ class ProjectManager:
 
             self._run_framework_post_install(framework, target_dir, php_exe, php_ini_path, custom_env, cflags, is_ci3)
 
-            self._progress(100, MSG_INSTALL_COMPLETE_PERFECT)
+            self._progress(95, MSG_FRAMEWORK_INSTALL_SUCCESS, {"framework": framework.capitalize()})
             self._log(MSG_FRAMEWORK_INSTALL_SUCCESS, "success", {"framework": framework.capitalize()})
             return {"status": "success", "document_root": target_dir.replace('\\', '/') if is_ci3 else os.path.join(target_dir, "public").replace('\\', '/')}
             
@@ -1186,7 +1186,7 @@ class ProjectManager:
             if not ok:
                 self._rollback_dir(target_dir)
                 return {"status": "error", "message": MSG_FRAMEWORK_DOWNLOAD_FAILED, "args": {"error": err_out[:150]}}
-            self._progress(100, MSG_INSTALL_COMPLETE_PERFECT)
+            self._progress(95, MSG_FRAMEWORK_INSTALL_SUCCESS, {"framework": framework})
             self._log(MSG_FRAMEWORK_INSTALL_SUCCESS, "success", {"framework": framework})
             return {"status": "success", "document_root": target_dir.replace('\\', '/')}
         except Exception as e:
@@ -1296,7 +1296,7 @@ class ProjectManager:
                 return {"status": "error", "message": MSG_FRAMEWORK_DOWNLOAD_FAILED, "args": {"error": err_out[:150] if err_out else ""}}
 
             self._write_python_starter_files(framework, target_dir, proxy_port, use_venv=use_venv)
-            self._progress(100, MSG_INSTALL_COMPLETE_PERFECT)
+            self._progress(95, MSG_FRAMEWORK_INSTALL_SUCCESS, {"framework": framework})
             self._log(MSG_FRAMEWORK_INSTALL_SUCCESS, "success", {"framework": framework})
             return {"status": "success", "document_root": target_dir.replace('\\', '/')}
         except Exception as e:
@@ -1426,7 +1426,7 @@ func main() {{
                 return {"status": "error", "message": MSG_INSTALL_CANCELLED_REVERTED}
             self._write_go_starter_files(framework, target_dir, proxy_port)
             self._write_start_dev_bat(target_dir, f"echo Starting Go server at http://127.0.0.1:{proxy_port}...\ngo run main.go\npause")
-            self._progress(100, MSG_INSTALL_COMPLETE_PERFECT)
+            self._progress(95, MSG_FRAMEWORK_INSTALL_SUCCESS, {"framework": framework})
             self._log(MSG_FRAMEWORK_INSTALL_SUCCESS, "success", {"framework": framework})
             return {"status": "success", "document_root": target_dir.replace('\\', '/')}
         except Exception as e:
@@ -1482,7 +1482,7 @@ public class Main {{
 }}
 """)
                 self._write_start_dev_bat(target_dir, f"echo Starting Java HTTP server at http://127.0.0.1:{proxy_port}...\njava Main.java\npause")
-            self._progress(100, MSG_INSTALL_COMPLETE_PERFECT)
+            self._progress(95, MSG_FRAMEWORK_INSTALL_SUCCESS, {"framework": framework})
             self._log(MSG_FRAMEWORK_INSTALL_SUCCESS, "success", {"framework": framework})
             return {"status": "success", "document_root": target_dir.replace('\\', '/')}
         except Exception as e:
@@ -1760,11 +1760,15 @@ public class Main {{
                 if self.api.apache.check_is_running():
                     self.api.apache.restart_server() 
 
+            if not payload.get('is_existing'):
+                self._progress(100, MSG_INSTALL_COMPLETE_PERFECT)
             if warning_msg:
                 return {"status": "success", "message": warning_msg}
             return {"status": "success", "message": "backend.project.project_ready", "args": {"domain": domain_full}}
 
         except Exception as e:
+            if not payload.get('is_existing'):
+                self._progress(0, "backend.project.critical_error", {"e": str(e)})
             self._log("backend.project.critical_error", "error", {"e": str(e)})
             return {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
 

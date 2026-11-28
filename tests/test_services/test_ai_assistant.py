@@ -1699,6 +1699,56 @@ def test_ai_assistant_per_request_cancel_token_isolation(ai_manager):
     ai_manager.api.emit_doc_ai_chunk.assert_not_called()
 
 
+def test_append_apache_error_log_reads_flat_status_and_passes_max_lines(ai_manager, tmp_path):
+    """_append_apache_error_log harus membaca status Apache datar (tanpa key 'data') dan memanggil read_log_tail(max_lines=8)."""
+    apache_dir = tmp_path / "bin" / "apache" / "2.4.58"
+    logs_dir = apache_dir / "logs"
+    logs_dir.mkdir(parents=True)
+    error_log = logs_dir / "error_log"
+    error_log.write_text("\n".join(f"[error] line {i}" for i in range(1, 13)) + "\n", encoding="utf-8")
+
+    ai_manager.root_dir = str(tmp_path)
+    ai_manager.api.apache = MagicMock()
+    ai_manager.api.apache.get_status.return_value = {
+        "status": "success",
+        "installed": True,
+        "version": "2.4.58",
+        "path": str(apache_dir),
+    }
+
+    from core.services import ai_assistant as ai_mod
+    context_lines = []
+    with patch("core.services.ai_assistant.read_log_tail", wraps=ai_mod.read_log_tail) as spy_tail:
+        ai_manager._append_apache_error_log(context_lines)
+
+    spy_tail.assert_called_once_with(str(error_log), max_lines=8)
+    joined = "\n".join(context_lines)
+    assert "Recent Apache Error Log snippet" in joined
+    assert "line 12" in joined
+    assert "line 1\n" not in joined
+
+
+def test_append_apache_error_log_linux_system_apache(ai_manager):
+    ai_manager.api.apache = MagicMock()
+    ai_manager.api.apache.get_status.return_value = {
+        "status": "success",
+        "installed": True,
+        "version": "2.4.58",
+        "path": "/usr/sbin/apache2",
+        "system_apache": {"exists": True},
+    }
+
+    context_lines = []
+    with patch("core.services.ai_assistant.sys.platform", "linux"), \
+         patch("core.services.ai_assistant.os.path.exists", side_effect=lambda p: p == "/var/log/apache2/error.log"), \
+         patch("core.services.ai_assistant.read_log_tail", return_value="[error] sys apache") as mock_tail:
+        ai_manager._append_apache_error_log(context_lines)
+
+    mock_tail.assert_called_once_with("/var/log/apache2/error.log", max_lines=8)
+    assert "sys apache" in "\n".join(context_lines)
+
+
+
 
 
 

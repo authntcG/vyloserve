@@ -96,7 +96,7 @@ class RuntimesManager:
         if os.path.exists(zip_path): 
             try: os.remove(zip_path)
             except OSError: pass
-        self._emit_progress(-1, MSG_INSTALL_FAILED, {"e": str(e)})
+        self._emit_progress(0, MSG_INSTALL_FAILED, {"e": str(e)})
         self._emit_log("backend.runtimes.install_error_named", "error", {"name": name, "e": str(e)})
         return {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
 
@@ -830,7 +830,7 @@ class RuntimesManager:
                 corepack_cmd = os.path.join(node_dir, 'bin', 'corepack') if os.path.exists(os.path.join(node_dir, 'bin', 'corepack')) else os.path.join(node_dir, 'corepack')
             if os.path.exists(corepack_cmd):
                 run_silent_command([corepack_cmd, 'enable'], cwd=node_dir)
-        self._emit_progress(100, "backend.runtimes.node_install_complete")
+        self._emit_progress(95, "backend.runtimes.reorganizing_dir")
         self._emit_log("backend.runtimes.node_ready", "success", {"version": version})
 
     def install_node(self, version: str, enable_corepack: bool, set_as_active: bool = True):
@@ -876,6 +876,7 @@ class RuntimesManager:
                 self.set_active_version('node', version)
             elif was_in_path:
                 self.toggle_user_path('node', True)
+            self._emit_progress(100, "backend.runtimes.node_install_complete")
             return {"status": "success"}
 
         except OperationCancelledError:
@@ -1110,7 +1111,7 @@ class RuntimesManager:
         elif install_pip:
             self._setup_windows_pip(python_dir, version)
 
-        self._emit_progress(100, "backend.runtimes.py_install_complete")
+        self._emit_progress(95, "backend.runtimes.configuring_environment")
         self._emit_log("backend.runtimes.py_ready", "success", {"version": version})
 
     def _extract_linux_python_archive(self, archive_path: str, python_dir: str, version: str, extract_prog_cb, cancel_check):
@@ -1175,6 +1176,7 @@ class RuntimesManager:
                 self.set_active_version('python', version)
             elif was_in_path:
                 self.toggle_user_path('python', True)
+            self._emit_progress(100, "backend.runtimes.py_install_complete")
             return {"status": "success"}
 
         except OperationCancelledError:
@@ -1290,13 +1292,12 @@ class RuntimesManager:
         else:
             raise RuntimeError("Folder biner JDK tidak ditemukan setelah diekstrak.")
 
-        self._emit_progress(100, "backend.runtimes.java_install_complete")
-        self._emit_log("backend.runtimes.java_ready", "success", {"version": version})
-
         if set_as_active:
             self.set_active_version('java', version)
         elif was_in_path:
             self.toggle_user_path('java', True)
+        self._emit_progress(100, "backend.runtimes.java_install_complete")
+        self._emit_log("backend.runtimes.java_ready", "success", {"version": version})
         return {"status": "success"}
 
     def install_java(self, version: str, set_as_active: bool = True):
@@ -1351,7 +1352,7 @@ class RuntimesManager:
                 try: os.remove(zip_path)
                 except OSError: pass
 
-            self._emit_progress(-1, MSG_INSTALL_FAILED, {"e": str(e)})
+            self._emit_progress(0, MSG_INSTALL_FAILED, {"e": str(e)})
             self._emit_log("backend.runtimes.java_install_error", "error", {"e": str(e)})
 
             return {"status": "error", "message": "backend.runtimes.java_install_error", "args": {"e": str(e)}}
@@ -1491,13 +1492,13 @@ class RuntimesManager:
                 raise RuntimeError("Folder biner Go tidak ditemukan setelah diekstrak.")
 
             # 4. FASE FINALISASI
-            self._emit_progress(100, "backend.runtimes.go_install_complete")
-            self._emit_log("backend.runtimes.go_ready", "success", {"version": version})
-
+            self._emit_progress(95, "backend.runtimes.reorganizing_dir")
             if set_as_active:
                 self.set_active_version('go', version)
             elif was_in_path:
                 self.toggle_user_path('go', True)
+            self._emit_progress(100, "backend.runtimes.go_install_complete")
+            self._emit_log("backend.runtimes.go_ready", "success", {"version": version})
             return {"status": "success"}
 
         except OperationCancelledError:
@@ -1510,7 +1511,7 @@ class RuntimesManager:
                 try: os.remove(zip_path)
                 except OSError: pass
 
-            self._emit_progress(-1, MSG_INSTALL_FAILED, {"e": str(e)})
+            self._emit_progress(0, MSG_INSTALL_FAILED, {"e": str(e)})
             self._emit_log("backend.runtimes.go_install_error", "error", {"e": str(e)})
 
             return {"status": "error", "message": "backend.runtimes.go_install_error", "args": {"e": str(e)}}

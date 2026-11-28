@@ -85,6 +85,14 @@ class SslManager:
         self.api.emit_log(MSG_CA_UAC_DENIED, "error")
         return False
 
+    @staticmethod
+    def _run_openssl_command(cmd: list) -> None:
+        res = run_silent_command(cmd)
+        rc = getattr(res, 'returncode', None)
+        if isinstance(rc, int) and rc != 0:
+            err = (getattr(res, 'stderr', '') or getattr(res, 'stdout', '') or '').strip()
+            raise RuntimeError(err or f"OpenSSL command failed with exit code {rc}")
+
     def setup_root_ca(self) -> bool:
         if os.path.exists(self.ca_key) and os.path.exists(self.ca_crt):
             return True 
@@ -93,7 +101,7 @@ class SslManager:
         self.api.emit_log("backend.ssl.creating_root_ca", "info")
 
         try:
-            run_silent_command([openssl_exe, 'genrsa', '-out', self.ca_key, '2048'])
+            self._run_openssl_command([openssl_exe, 'genrsa', '-out', self.ca_key, '2048'])
             req_cmd = [
                 openssl_exe, 'req', '-x509', '-new', '-nodes', '-key', self.ca_key, 
                 '-sha256', '-days', '3650', '-out', self.ca_crt, 
@@ -101,7 +109,7 @@ class SslManager:
             ]
             if openssl_cnf and os.path.exists(openssl_cnf):
                 req_cmd.extend(['-config', openssl_cnf])
-            run_silent_command(req_cmd)
+            self._run_openssl_command(req_cmd)
 
             self.api.emit_log("backend.ssl.requesting_uac", "warn")
             return self._trust_ca_in_system_store()
@@ -151,7 +159,8 @@ class SslManager:
             raise ValueError("Invalid domain for SSL certificate")
         domain_key, domain_csr, domain_crt, domain_ext = resolved_paths
 
-        self.setup_root_ca()
+        if not self.setup_root_ca():
+            raise RuntimeError("Root CA setup failed")
 
         if os.path.exists(domain_crt) and os.path.exists(domain_key):
             return domain_crt, domain_key 
@@ -159,19 +168,19 @@ class SslManager:
         openssl_exe, openssl_cnf = self._get_openssl_paths()
 
         try:
-            run_silent_command([openssl_exe, 'genrsa', '-out', domain_key, '2048'])
+            self._run_openssl_command([openssl_exe, 'genrsa', '-out', domain_key, '2048'])
             req_cmd = [
                 openssl_exe, 'req', '-new', '-key', domain_key, '-out', domain_csr, 
                 '-subj', f'/CN={domain}/O=VyloServe Dev/C=ID'
             ]
             if openssl_cnf:
                 req_cmd.extend(['-config', openssl_cnf])
-            run_silent_command(req_cmd)
+            self._run_openssl_command(req_cmd)
 
             with open(domain_ext, 'w') as f:
                 f.write(f"authorityKeyIdentifier=keyid,issuer\nbasicConstraints=CA:FALSE\nkeyUsage = digitalSignature, nonRepudiation, keyEncipherment, dataEncipherment\nsubjectAltName = @alt_names\n[alt_names]\nDNS.1 = {domain}\nDNS.2 = *.{domain}\n")
 
-            run_silent_command([
+            self._run_openssl_command([
                 openssl_exe, 'x509', '-req', '-in', domain_csr, '-CA', self.ca_crt, 
                 '-CAkey', self.ca_key, '-CAcreateserial', '-out', domain_crt, 
                 '-days', '3650', '-sha256', '-extfile', domain_ext
@@ -184,7 +193,7 @@ class SslManager:
             return domain_crt, domain_key
             
         except Exception as e:
-            self.api.emit_log("backend.ssl.cert_failed", "error", {"domain": domain})
+            self.api.emit_log("backend.ssl.cert_failed", "error", {"domain": domain, "e": str(e)})
             raise e
 
     def delete_domain_cert(self, domain: str) -> bool:

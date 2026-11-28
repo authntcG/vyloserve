@@ -1,4 +1,5 @@
 import os
+import posixpath
 from typing import Dict, Optional
 import sys
 import urllib.request
@@ -530,7 +531,7 @@ class ApacheManager:
 
             if res.returncode != 0:
                 err_msg = res.stderr.strip() if res.stderr else "Installation failed"
-                self._progress(0, MSG_INSTALL_FAILED)
+                self._progress(0, MSG_INSTALL_FAILED, {"e": err_msg[:120]})
                 return {"status": "error", "message": MSG_INSTALL_FAILED, "args": {"e": err_msg[:120]}}
 
             self._ensure_linux_apache_integration()
@@ -658,7 +659,7 @@ class ApacheManager:
 
         except Exception as e:
             self._log("backend.apache.install_error", "error", {"e": str(e)})
-            self._progress(0, MSG_INSTALL_CANCELLED)
+            self._progress(0, MSG_INSTALL_FAILED, {"e": str(e)})
             self._cleanup_failed_apache_install(zip_path, target_dir, temp_extract_dir)
             return {"status": "error", "message": "backend.apache.install_failed", "args": {"e": str(e)}}
         finally:
@@ -703,7 +704,9 @@ class ApacheManager:
         apache_path = status.get("path") or ""
         if self._is_system_apache(status):
             for d in ['/var/log/apache2', '/var/log/httpd']:
-                if os.path.isdir(d): return d
+                if os.path.isdir(d):
+                    return d
+            return '/var/log/httpd' if 'httpd' in apache_path and 'apache2' not in apache_path else '/var/log/apache2'
         return os.path.join(apache_path, "logs")
 
     def _get_main_conf_file(self, status: dict) -> str:
@@ -926,34 +929,37 @@ class ApacheManager:
             return {"status": "error", "message": MSG_UNEXPECTED_ERROR}
         except Exception as e: return {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
 
+    def _resolve_log_path(self, status: dict, log_type: str) -> Optional[str]:
+        is_sys = self._is_system_apache(status)
+        logs_dir = self._get_logs_dir(status)
+        if is_sys:
+            candidates = {
+                'error': [ERROR_LOG_FILENAME, 'error_log'],
+                'access': ['access.log', 'access_log'],
+            }
+        else:
+            candidates = {
+                'error': ['error_log'],
+                'access': ['access_log'],
+            }
+        cand_list = candidates.get(log_type)
+        if not cand_list:
+            return None
+        join_fn = posixpath.join if is_sys else os.path.join
+        for fname in cand_list:
+            candidate = join_fn(logs_dir, fname)
+            if os.path.exists(candidate):
+                return candidate
+        return join_fn(logs_dir, cand_list[0])
+
     def get_log_content(self, log_type: str):
         """Membaca isi (tail) file log Apache secara langsung untuk ditampilkan di dalam aplikasi."""
         try:
             status = self.get_status()
             if not status.get("installed"): return {"status": "error", "message": ERR_NOT_INSTALLED}
 
-            logs_dir = self._get_logs_dir(status)
-            if self._is_system_apache(status):
-                candidates = {
-                    'error': [ERROR_LOG_FILENAME, 'error_log'],
-                    'access': ['access.log', 'access_log']
-                }
-            else:
-                candidates = {
-                    'error': ['error_log'],
-                    'access': ['access_log']
-                }
-            cand_list = candidates.get(log_type)
-            if not cand_list: return {"status": "error", "message": "backend.apache.invalid_type"}
-
-            log_path = None
-            for fname in cand_list:
-                p = os.path.join(logs_dir, fname)
-                if os.path.exists(p):
-                    log_path = p
-                    break
-            if not log_path:
-                log_path = os.path.join(logs_dir, cand_list[0])
+            log_path = self._resolve_log_path(status, log_type)
+            if not log_path: return {"status": "error", "message": "backend.apache.invalid_type"}
 
             content = read_log_tail(log_path)
             return {"status": "success", "data": content}
@@ -980,9 +986,11 @@ class ApacheManager:
             if not status.get('installed') or not status.get('running'):
                 return
 
-            filenames = {'error_log': 'error', 'access_log': 'info'}
-            for filename, level in filenames.items():
-                log_path = os.path.join(status['path'], 'logs', filename)
+            log_levels = {'error': 'error', 'access': 'info'}
+            for log_type, level in log_levels.items():
+                log_path = self._resolve_log_path(status, log_type)
+                if not log_path:
+                    continue
                 if log_path not in self._log_offsets:
                     self._log_offsets[log_path] = os.path.getsize(log_path) if os.path.exists(log_path) else 0
                     continue
@@ -990,7 +998,7 @@ class ApacheManager:
                 lines, new_offset = read_new_lines(log_path, self._log_offsets[log_path])
                 self._log_offsets[log_path] = new_offset
                 for line in lines:
-                    actual_level = self._parse_error_log_level(line, level) if filename == 'error_log' else level
+                    actual_level = self._parse_error_log_level(line, level) if log_type == 'error' else level
                             
                     # source_override='ApacheFileLog' (BUKAN auto-detect 'ApacheManager') supaya baris
                     # dari file log bisa difilter terpisah dari pesan sistem Apache di modal "System Logs".

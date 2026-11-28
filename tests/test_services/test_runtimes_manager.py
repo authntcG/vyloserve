@@ -1179,3 +1179,45 @@ def test_runtimes_rejects_empty_and_traversal_engine_or_version(runtimes_manager
         mock_dl.assert_not_called()
 
 
+def test_runtimes_progress_contract_no_negative_and_100_after_activation(runtimes_manager, mock_api):
+    # 1. Error paths must never emit -1
+    with patch("os.path.exists", return_value=False):
+        runtimes_manager._cleanup_failed_install("fake.zip", RuntimeError("boom"), "Node.js")
+    percents_cleanup = [c.args[0] for c in mock_api.emit_progress.call_args_list]
+    assert all(p >= 0 for p in percents_cleanup)
+
+    mock_api.emit_progress.reset_mock()
+    with patch.object(runtimes_manager, "_get_cbs", side_effect=OSError("err")):
+        runtimes_manager.install_java("21.0.0")
+        runtimes_manager.install_go("1.22.0")
+    percents_err = [c.args[0] for c in mock_api.emit_progress.call_args_list]
+    assert all(p >= 0 for p in percents_err)
+
+    # 2. Finalize helpers for node/python must not emit 100 before set_active_version runs
+    for engine, call_fn in [
+        ("node", lambda: runtimes_manager.install_node("20.14.0", False, set_as_active=True)),
+        ("python", lambda: runtimes_manager.install_python("3.12.1", False, set_as_active=True)),
+        ("java", lambda: runtimes_manager.install_java("21", set_as_active=True)),
+        ("go", lambda: runtimes_manager.install_go("1.22.0", set_as_active=True)),
+    ]:
+        timeline = []
+        mock_api.emit_progress.reset_mock()
+        mock_api.emit_progress.side_effect = lambda pct, *_a, **_kw: timeline.append(("progress", pct))
+        with patch("core.services.runtimes_manager.os.path.exists", side_effect=lambda p: False if engine in ("node", "python") and "runtimes" in p else True), \
+             patch("core.services.runtimes_manager.os.makedirs"), \
+             patch("core.services.runtimes_manager.os.listdir", return_value=["jdk-21"] if engine == "java" else []), \
+             patch("core.services.runtimes_manager.os.path.isdir", return_value=True), \
+             patch("core.services.runtimes_manager.os.remove"), \
+             patch("core.services.runtimes_manager.shutil.rmtree"), \
+             patch("core.services.runtimes_manager.download_advanced"), \
+             patch("core.services.runtimes_manager.extract_archive"), \
+             patch.object(runtimes_manager, "_robust_rename"), \
+             patch.object(runtimes_manager, "_prepare_install", return_value=False), \
+             patch.object(runtimes_manager, "set_active_version", side_effect=lambda *_: timeline.append(("activate", engine))):
+            res = call_fn()
+        assert res["status"] == "success"
+        assert ("progress", 100) in timeline
+        assert timeline.index(("progress", 100)) > timeline.index(("activate", engine))
+
+
+

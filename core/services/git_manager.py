@@ -381,7 +381,7 @@ class GitManager:
             return {"status": "success", "message": "backend.git.install_success"}
         except Exception as e:
             if hasattr(self, 'api'):
-                self._progress(-1, "backend.git.install_failed")
+                self._progress(0, "backend.git.install_failed", {"e": str(e)})
                 self._log(MSG_INSTALL_ERROR, "error", {"e": str(e)})
             return {"status": "error", "message": MSG_INSTALL_ERROR, "args": {"e": str(e)}}
 
@@ -434,7 +434,7 @@ class GitManager:
         except Exception as e:
             self._cleanup_git_paths(exe_path)
             if hasattr(self, 'api'):
-                self._progress(-1, "backend.git.install_failed")
+                self._progress(0, "backend.git.install_failed", {"e": str(e)})
                 self._log(MSG_INSTALL_ERROR, "error", {"e": str(e)})
             return {"status": "error", "message": MSG_INSTALL_ERROR, "args": {"e": str(e)}}
         finally:

@@ -834,6 +834,33 @@ def test_tail_new_logs_swallows_exceptions_silently(apache_manager):
     with patch.object(apache_manager, 'get_status', side_effect=RuntimeError("boom")):
         apache_manager.tail_new_logs()  # tidak boleh raise
 
+
+def test_tail_new_logs_resolves_linux_system_apache_var_log(apache_manager):
+    with patch('core.services.apache.sys.platform', 'linux'), \
+         patch.object(apache_manager, 'get_status', return_value={"installed": True, "running": True, "path": "/usr/sbin/apache2"}), \
+         patch('core.services.apache.os.path.isdir', side_effect=lambda d: d == '/var/log/apache2'), \
+         patch('core.services.apache.os.path.exists', return_value=True), \
+         patch('core.services.apache.os.path.getsize', return_value=321):
+        apache_manager.tail_new_logs()
+
+    assert "/var/log/apache2/error.log" in apache_manager._log_offsets
+    assert "/var/log/apache2/access.log" in apache_manager._log_offsets
+    assert apache_manager._log_offsets["/var/log/apache2/error.log"] == 321
+    assert not any("/usr/sbin/apache2" in k for k in apache_manager._log_offsets)
+
+
+def test_install_version_exception_emits_install_failed_progress(apache_manager):
+    with patch.object(apache_manager, "get_status", return_value={"installed": False}), \
+         patch("core.services.apache.os.path.exists", return_value=False), \
+         patch("core.services.apache.download_advanced", side_effect=OSError("disk error")), \
+         patch.object(apache_manager, "_cleanup_failed_apache_install"):
+        res = apache_manager.install_version("2.4.60", "https://example.com/apache.zip", 8080)
+
+    assert res["status"] == "error"
+    apache_manager.api.emit_progress.assert_any_call(0, "backend.apache.install_failed", {"e": "disk error"})
+
+
+
 # ==========================================
 # start_server / stop_server — cabang tambahan
 # ==========================================

@@ -858,3 +858,30 @@ def test_php_rejects_empty_and_traversal_version_inputs(php_mgr):
         mock_rmtree.assert_not_called()
         mock_open_fm.assert_not_called()
         mock_dl.assert_not_called()
+
+
+def test_update_version_resets_installation_token_on_cancellation(php_mgr):
+    """Regresi: update_version() memanggil install_version(is_update=True) yang melewati reset() di finally.
+    Jika update dibatalkan (OperationCancelledError), token 'php' tidak boleh tertinggal dalam status cancelled."""
+    from core.utils.cancellation import InstallationManager, OperationCancelledError
+
+    InstallationManager.reset("php")
+
+    def fake_download(*_args, **kwargs):
+        InstallationManager.cancel("php")
+        if kwargs.get("cancel_check") and kwargs["cancel_check"]():
+            raise OperationCancelledError("Cancelled")
+
+    with patch.object(php_mgr, "stop_php"), \
+         patch.object(php_mgr, "_get_port_from_ini", return_value=9005), \
+         patch("core.services.php.os.path.exists", return_value=False), \
+         patch("core.services.php.os.makedirs"), \
+         patch.object(php_mgr, "_download_php_archive", side_effect=fake_download), \
+         patch.object(php_mgr, "_cleanup_failed_install"):
+        res = php_mgr.update_version("8.1.10", "8.2.0", "php-8.2.0.zip")
+
+    assert res["status"] == "cancelled"
+    assert InstallationManager.is_cancelled("php") is False
+    assert InstallationManager.get_token("php").is_cancelled() is False
+    InstallationManager.reset("php")
+

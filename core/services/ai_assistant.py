@@ -815,18 +815,47 @@ class AIAssistantManager:
 
         return lines
 
+    def _resolve_apache_error_log_candidates(self, apache_status: dict) -> List[str]:
+        apache_path = apache_status.get("path") or ""
+        is_system = (
+            sys.platform != 'win32'
+            and (
+                bool(apache_status.get("system_apache", {}).get("exists"))
+                or str(apache_path).startswith(('/usr', '/etc', '/var'))
+            )
+        )
+        if is_system:
+            return [
+                "/var/log/apache2/error.log",
+                "/var/log/apache2/error_log",
+                "/var/log/httpd/error.log",
+                "/var/log/httpd/error_log",
+            ]
+        if apache_path:
+            logs_dir = os.path.join(apache_path, 'logs')
+            return [os.path.join(logs_dir, 'error_log'), os.path.join(logs_dir, 'error.log')]
+        active_ver = apache_status.get("active_version") or apache_status.get("version")
+        if active_ver:
+            logs_dir = os.path.join(self.root_dir, 'bin', 'apache', str(active_ver), 'logs')
+            return [os.path.join(logs_dir, 'error_log'), os.path.join(logs_dir, 'error.log')]
+        return []
+
     def _append_apache_error_log(self, context_lines: List[str]) -> None:
         if not hasattr(self.api, 'apache'):
             return
         try:
-            apache_status = self.api.apache.get_status().get("data", {}) if hasattr(self.api.apache, 'get_status') else {}
-            active_ver = apache_status.get("active_version") or apache_status.get("version")
-            if active_ver:
-                error_log_path = os.path.join(self.root_dir, 'bin', 'apache', active_ver, 'logs', 'error.log')
+            raw_status = self.api.apache.get_status() if hasattr(self.api.apache, 'get_status') else {}
+            if not isinstance(raw_status, dict):
+                return
+            apache_status = raw_status.get("data") if isinstance(raw_status.get("data"), dict) else raw_status
+            if apache_status.get("installed") is False:
+                return
+            for error_log_path in self._resolve_apache_error_log_candidates(apache_status):
                 if os.path.exists(error_log_path):
-                    tail = read_log_tail(error_log_path, lines=8)
-                    if tail.strip():
+                    tail = read_log_tail(error_log_path, max_lines=8)
+                    if tail and tail.strip():
                         context_lines.append(f"- Recent Apache Error Log snippet:\n```\n{tail.strip()}\n```")
+                    break
         except Exception:
             pass
 

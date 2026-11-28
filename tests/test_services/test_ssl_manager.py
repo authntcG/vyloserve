@@ -139,3 +139,26 @@ def test_ssl_rejects_traversal_and_empty_domain(ssl_manager):
         mock_remove.assert_not_called()
         mock_setup.assert_not_called()
         mock_run.assert_not_called()
+
+
+def test_setup_root_ca_returns_error_on_nonzero_returncode(ssl_manager):
+    with patch("core.services.ssl_manager.os.path.exists", return_value=False), \
+         patch("core.services.ssl_manager.run_silent_command", return_value=MagicMock(returncode=1, stderr="genrsa failed", stdout="")), \
+         patch.object(ssl_manager, "_trust_ca_in_system_store") as mock_trust:
+        assert ssl_manager.setup_root_ca() is False
+        mock_trust.assert_not_called()
+
+    with patch.object(ssl_manager, "setup_root_ca", return_value=False):
+        with patch("core.services.ssl_manager.os.path.exists", return_value=False):
+            res = ssl_manager.install_ca_cert()
+            assert res["status"] == "error"
+            assert res["message"] == "backend.ssl.ca_setup_error"
+
+
+def test_generate_domain_cert_raises_on_nonzero_returncode(ssl_manager):
+    with patch.object(ssl_manager, "setup_root_ca", return_value=True), \
+         patch("core.services.ssl_manager.os.path.exists", return_value=False), \
+         patch("core.services.ssl_manager.run_silent_command", return_value=MagicMock(returncode=1, stderr="openssl x509 error", stdout="")):
+        with pytest.raises(RuntimeError, match="openssl x509 error"):
+            ssl_manager.generate_domain_cert("broken.local")
+

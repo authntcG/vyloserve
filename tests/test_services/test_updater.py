@@ -282,7 +282,7 @@ def test_start_download_update_spawns_background_thread(mock_thread, updater):
     assert kwargs["args"] == (url, "setup.exe")
     assert kwargs["daemon"] is True
     mock_thread.return_value.start.assert_called_once()
-    updater.api.emit_progress.assert_called_once_with(0, "backend.updater.downloading", {"file": "setup.exe"})
+    updater.api.emit_progress.assert_called_once_with(1, "backend.updater.downloading", {"file": "setup.exe"})
 
 @patch('builtins.open')
 @patch('core.services.updater.os.makedirs')
@@ -742,3 +742,28 @@ def test_download_thread_rejects_untrusted_url_without_fetching(mock_build_opene
     updater.api.emit_log.assert_called_once_with(
         "backend.error.invalid_input", "error", {"detail": "asset_name"}
     )
+
+
+@patch("core.services.updater.threading.Thread")
+def test_updater_progress_contract_starts_at_1_and_clamps_streaming(mock_thread, updater):
+    res = updater.start_download_update(
+        "https://github.com/authntcG/vyloserve/releases/download/v1.0.0/setup.exe",
+        "setup.exe",
+    )
+    assert res["status"] == "success"
+    updater.api.emit_progress.assert_called_once_with(1, "backend.updater.downloading", {"file": "setup.exe"})
+
+    updater.api.emit_progress.reset_mock()
+    mock_response = MagicMock()
+    mock_response.getheader.return_value = "1000"
+    # First chunk 1 byte -> 0.1% (must clamp to 1, not 0); final chunk -> 100% (must clamp to 99 during stream)
+    mock_response.read.side_effect = [b"a", b"b" * 999, b""]
+    mock_token = MagicMock()
+    mock_token.is_cancelled.return_value = False
+
+    with patch("builtins.open", MagicMock()):
+        updater._download_stream_to_file(mock_response, "dest.exe", "setup.exe", mock_token)
+
+    streamed = [c.args[0] for c in updater.api.emit_progress.call_args_list]
+    assert streamed == [1, 99]
+

@@ -988,4 +988,24 @@ def test_git_install_rejects_insecure_url_and_traversal_filename(git_manager):
         mock_dl.assert_not_called()
 
 
+def test_git_install_failure_never_emits_negative_progress(git_manager, mock_api):
+    with patch("core.services.git_manager.download_advanced", side_effect=OSError("dl failed")), \
+         patch("core.services.git_manager.os.path.exists", return_value=False):
+        res = git_manager.install_git("https://github.com/git.exe", "git.exe", "2.45.1")
+    assert res["status"] == "error"
+    percents = [c.args[0] for c in mock_api.emit_progress.call_args_list]
+    assert all(p >= 0 for p in percents)
+    mock_api.emit_progress.assert_any_call(0, "backend.git.install_failed", {"e": "dl failed"})
+
+    mock_api.emit_progress.reset_mock()
+    with patch("core.services.git_manager.shutil.which", side_effect=lambda x: f"/usr/bin/{x}" if x in ("pkexec", "apt-get") else None), \
+         patch.object(git_manager, "_run_linux_git_pkg_install", return_value=MagicMock(returncode=1, stderr="apt error")):
+        res_linux = git_manager._install_git_linux("system")
+    assert res_linux["status"] == "error"
+    percents_linux = [c.args[0] for c in mock_api.emit_progress.call_args_list]
+    assert all(p >= 0 for p in percents_linux)
+    mock_api.emit_progress.assert_any_call(0, "backend.git.install_failed", {"e": "apt error"})
+
+
+
 

@@ -810,7 +810,7 @@ def test_install_database_rolls_back_on_download_failure(mock_download, db_mgr):
     assert res['message'] == 'backend.error.unexpected'
     assert res['args']['e'] == 'network down'
     mock_cleanup.assert_called_once()
-    db_mgr.api.emit_progress.assert_any_call(-1, "network down")
+    db_mgr.api.emit_progress.assert_any_call(0, "backend.database.install_failed_log", {"e": "network down"})
 
 def test_install_database_cancelled_rolls_back(db_mgr):
     from core.utils.cancellation import OperationCancelledError
@@ -1560,4 +1560,63 @@ def test_database_rejects_traversal_and_invalid_inputs(db_mgr):
         assert res_imp["status"] == "error"
         assert res_imp["message"] in ("backend.error.invalid_input", "backend.error.path_traversal")
         mock_sub.assert_not_called()
+
+
+def test_insert_mysql_keys_inserts_section_with_trailing_newline(db_mgr):
+    new_lines = []
+    db_mgr._insert_mysql_keys(new_lines, {"max_connections": "300"}, set())
+    assert new_lines[0] == "[mysqld]\n"
+    assert "".join(new_lines).startswith("[mysqld]\nmax_connections = 300\n")
+
+
+def test_database_progress_forwards_args(db_mgr):
+    db_mgr._progress(50, "backend.database.install_failed_log", {"e": "disk full"})
+    db_mgr.api.emit_progress.assert_called_once_with(
+        50, "backend.database.install_failed_log", {"e": "disk full"}
+    )
+
+
+def test_update_database_rolls_back_data_backup_on_generic_exception(db_mgr, tmp_path):
+    install_dir = tmp_path / "bin" / "mysql_10"
+    data_dir = tmp_path / "data" / "mysql_10"
+    install_dir.mkdir(parents=True)
+    data_dir.mkdir(parents=True)
+    (install_dir / "old.txt").write_text("old-binary", encoding="utf-8")
+    (data_dir / "ibdata1").write_text("original-data", encoding="utf-8")
+    db_mgr.bin_dir = str(tmp_path / "bin")
+
+    db_entry = {
+        "id": "mysql_10",
+        "engine": "mysql",
+        "version": "10.0",
+        "installDir": str(install_dir),
+        "dataDir": str(data_dir),
+    }
+
+    with patch("core.services.database.read_json", return_value=[db_entry]), \
+         patch.object(db_mgr, "stop_database"), \
+         patch("core.services.database.download_advanced", side_effect=RuntimeError("network error")):
+        res = db_mgr.update_database("mysql_10", "10.1", "https://example.com/update.zip", backup_data=True)
+
+    assert res["status"] == "error"
+    assert res["message"] == "backend.database.update_failed_rollback"
+    assert (install_dir / "old.txt").exists()
+    assert (data_dir / "ibdata1").read_text(encoding="utf-8") == "original-data"
+    assert not (tmp_path / "data" / "mysql_10_backup").exists()
+    assert not (tmp_path / "bin" / "mysql_10_backup").exists()
+
+
+def test_install_database_failure_progress_non_negative_i18n(db_mgr):
+    with patch.object(db_mgr, "_resolve_mariadb_url", return_value="https://example.com/db.zip"), \
+         patch("core.services.database.os.path.exists", return_value=False), \
+         patch("core.services.database.download_advanced", side_effect=OSError("network down")), \
+         patch.object(db_mgr, "_cleanup_install_failure"):
+        res = db_mgr.install_database("mysql", "8.0", "https://example.com/db.zip", 3306, "pass")
+
+    assert res["status"] == "error"
+    percents = [c.args[0] for c in db_mgr.api.emit_progress.call_args_list]
+    assert all(p >= 0 for p in percents)
+    db_mgr.api.emit_progress.assert_any_call(0, "backend.database.install_failed_log", {"e": "network down"})
+
+
 

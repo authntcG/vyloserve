@@ -492,32 +492,35 @@ class PhpManager:
         ini_path = os.path.join(old_dir, PHP_INI)
         port = self._get_port_from_ini(ini_path)
 
-        self.stop_php(old_version)
-
-        ini_backup = None
-        if os.path.exists(ini_path):
-            with open(ini_path, 'r', encoding='utf-8', errors='ignore') as f:
-                ini_backup = f.read()
-
-        res = self.install_version(new_version, filename, port, is_update=True)
-        if res['status'] != 'success':
-            return res
-
-        new_ini_path = os.path.join(new_dir, PHP_INI)
-        if ini_backup and os.path.exists(new_dir):
-            with open(new_ini_path, 'w', encoding='utf-8') as f:
-                f.write(ini_backup)
-            self._log("backend.php.config_migrated", "info")
-
-        safe_rmtree(old_dir, force=True)
-
         try:
-            if hasattr(self.api, 'project'): self.api.project.sync_apache_vhosts()
-            if hasattr(self.api, 'apache') and self.api.apache.check_is_running(): self.api.apache.restart_server()
-        except Exception: pass
+            self.stop_php(old_version)
 
-        self._progress(100, "backend.php.update_success", {"version": new_version})
-        return {"status": "success", "message": "backend.php.update_success", "args": {"old": old_version, "new": new_version}}
+            ini_backup = None
+            if os.path.exists(ini_path):
+                with open(ini_path, 'r', encoding='utf-8', errors='ignore') as f:
+                    ini_backup = f.read()
+
+            res = self.install_version(new_version, filename, port, is_update=True)
+            if res['status'] != 'success':
+                return res
+
+            new_ini_path = os.path.join(new_dir, PHP_INI)
+            if ini_backup and os.path.exists(new_dir):
+                with open(new_ini_path, 'w', encoding='utf-8') as f:
+                    f.write(ini_backup)
+                self._log("backend.php.config_migrated", "info")
+
+            safe_rmtree(old_dir, force=True)
+
+            try:
+                if hasattr(self.api, 'project'): self.api.project.sync_apache_vhosts()
+                if hasattr(self.api, 'apache') and self.api.apache.check_is_running(): self.api.apache.restart_server()
+            except Exception: pass
+
+            self._progress(100, "backend.php.update_success", {"version": new_version})
+            return {"status": "success", "message": "backend.php.update_success", "args": {"old": old_version, "new": new_version}}
+        finally:
+            InstallationManager.reset("php")
 
     def _parse_config_file(self, php_ini_path: str, config: dict, active_exts: set):
         if not os.path.exists(php_ini_path): return

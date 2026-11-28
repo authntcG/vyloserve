@@ -213,7 +213,7 @@ def test_rollback_dir_removes_directory_and_reports_progress(mock_exists, mock_r
 
     assert mock_rmtree.call_count == 1
     assert mock_rmtree.call_args[0][0] == "C:\\target_dir"
-    project_manager.api.emit_progress.assert_called_once_with(100, "backend.project.rolling_back", None)
+    project_manager.api.emit_progress.assert_called_once_with(0, "backend.project.rolling_back", None)
 
 @patch('os.path.exists', return_value=False)
 def test_rollback_dir_noop_when_directory_missing(mock_exists, project_manager):
@@ -1508,6 +1508,55 @@ def test_project_rejects_traversal_project_id_and_domain(project_manager, tmp_pa
         })
         assert res_exec["status"] == "error"
         assert res_exec["message"] in ("backend.error.invalid_input", "backend.error.path_traversal")
+
+
+def test_project_installers_do_not_emit_100_before_create_project_finishes(project_manager, tmp_path):
+    project_manager.api.emit_progress.reset_mock()
+    with patch.object(project_manager, "_ensure_composer_exists", return_value="C:\\composer.phar"), \
+         patch.object(project_manager, "_determine_framework_package", return_value=("laravel/laravel", False)), \
+         patch("core.services.project.subprocess.run"), \
+         patch.object(project_manager, "_run_composer_create_project", return_value=(True, "")), \
+         patch.object(project_manager, "_run_composer_update_with_retries", return_value=True), \
+         patch.object(project_manager, "_run_framework_post_install"):
+        project_manager._install_composer_framework("laravel", str(tmp_path / "comp"), "8.2", "", "php.exe")
+
+    with patch.object(project_manager, "_resolve_runtime_bin", return_value="C:\\node\\node.exe"), \
+         patch.object(project_manager, "_run_cli_or_pty", return_value=(True, "")):
+        project_manager._install_node_project("node-raw", str(tmp_path / "node"), "", 3000)
+
+    with patch.object(project_manager, "_resolve_runtime_bin", return_value="C:\\py\\python.exe"):
+        project_manager._install_python_project("python-raw", str(tmp_path / "py"), "", 8000, use_venv=False)
+
+    with patch.object(project_manager, "_resolve_runtime_bin", return_value="C:\\go\\go.exe"), \
+         patch.object(project_manager, "_run_cli_or_pty", return_value=(True, "")):
+        project_manager._install_go_project("go-raw", str(tmp_path / "go"), "", 8080)
+
+    with patch.object(project_manager, "_resolve_runtime_bin", return_value="C:\\java\\java.exe"):
+        project_manager._install_java_project("java-raw", str(tmp_path / "java"), "", 8080)
+
+    all_percents = [c.args[0] for c in project_manager.api.emit_progress.call_args_list]
+    assert 100 not in all_percents
+    assert all(1 <= p <= 99 for p in all_percents)
+
+    # create_project harus emit 100 hanya di akhir orkestrasi setelah sync_apache_vhosts & sync_windows_hosts
+    events = []
+    project_manager.api.emit_progress.reset_mock()
+    project_manager.api.emit_progress.side_effect = lambda pct, *_a, **_kw: events.append(("progress", pct))
+    with patch.object(project_manager, "_read_projects", return_value=[]), \
+         patch.object(project_manager, "_save_projects"), \
+         patch.object(project_manager, "_resolve_project_doc_root", return_value=(str(tmp_path / "raw"), None)), \
+         patch.object(project_manager, "_get_php_port_from_system", return_value=9000), \
+         patch.object(project_manager, "sync_apache_vhosts", side_effect=lambda: events.append(("vhosts", None))), \
+         patch.object(project_manager, "_sync_hosts_for_project", side_effect=lambda *_: events.append(("hosts", None)) or None):
+        res = project_manager.create_project({
+            "name": "App", "domain": "app", "domain_extension": ".local",
+            "framework": "raw", "php_version": "8.2", "install_location": str(tmp_path),
+        })
+
+    assert res["status"] == "success"
+    assert ("progress", 100) in events
+    assert events.index(("progress", 100)) > events.index(("hosts", None))
+
 
 
 

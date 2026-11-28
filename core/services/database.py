@@ -77,8 +77,9 @@ class DatabaseManager:
     def _log(self, msg: str, level: str = "info", args: dict = None):
         if hasattr(self, 'api') and self.api: self.api.emit_log(msg, level, args)
 
-    def _progress(self, pct: int, msg: str):
-        if hasattr(self, 'api') and self.api: self.api.emit_progress(pct, msg)
+    def _progress(self, percent: int, msg: str, args: dict = None):
+        if hasattr(self, 'api') and self.api:
+            self.api.emit_progress(percent, msg, args)
 
     # ---> FIX: Mengembalikan is_port_in_use dengan memanggil utility <---
     def is_port_in_use(self, port):
@@ -795,7 +796,7 @@ class DatabaseManager:
         except Exception as e:
             self._cleanup_install_failure(zip_path, install_dir, is_existing_data, db_data_dir)
                 
-            self._progress(-1, str(e))
+            self._progress(0, "backend.database.install_failed_log", {"e": str(e)})
             self._log("backend.database.install_failed_log", "error", {"e": str(e)})
             return {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
         finally:
@@ -896,7 +897,7 @@ class DatabaseManager:
             return {"status": "cancelled", "message": MSG_UPDATE_CANCELLED}
 
         except Exception as e:
-            self._rollback_directories(install_dir, install_dir_backup)
+            self._rollback_update_failure(install_dir, install_dir_backup, db_data_dir, db_data_dir_backup, backup_data, zip_path)
             self._log("backend.database.update_failed_rollback", "error", {"e": str(e)})
             self._progress(0, "backend.database.update_failed")
             return {"status": "error", "message": "backend.database.update_failed_rollback", "args": {"e": str(e)}}
@@ -1114,8 +1115,14 @@ class DatabaseManager:
         return line
 
     def _insert_mysql_keys(self, new_lines: list, keys: dict, found_keys: set):
-        if not any(MYSQLD_SECTION in l for l in new_lines): new_lines.insert(0, MYSQLD_SECTION)
-        idx = new_lines.index(next(l for l in new_lines if MYSQLD_SECTION in l)) + 1
+        section_idx = next((i for i, line in enumerate(new_lines) if MYSQLD_SECTION in line), None)
+        if section_idx is None:
+            new_lines.insert(0, f"{MYSQLD_SECTION}\n")
+            idx = 1
+        else:
+            if not new_lines[section_idx].endswith("\n"):
+                new_lines[section_idx] = f"{new_lines[section_idx]}\n"
+            idx = section_idx + 1
         for k, v in keys.items():
             if k not in found_keys and v is not None: new_lines.insert(idx, f"{k} = {v}\n")
 
@@ -1166,7 +1173,7 @@ class DatabaseManager:
         is_redis = db_obj['engine'] == 'redis'
         conf_name = CONFIG_FILE_MAP.get(db_obj['engine'], POSTGRESQL_CON)
         conf_file = os.path.join(db_obj['dataDir'], conf_name)
-        lines = [MYSQLD_SECTION] if is_mysql else []
+        lines = [f"{MYSQLD_SECTION}\n"] if is_mysql else []
         if os.path.exists(conf_file):
             with open(conf_file, 'r', encoding='utf-8') as f: lines = f.readlines()
 

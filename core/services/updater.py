@@ -233,11 +233,11 @@ class UpdaterManager:
         self.state["is_downloading"] = True
         self.state["is_ready"] = False
         self.state["asset_name"] = asset_name
-        self.state["progress_percent"] = 0
+        self.state["progress_percent"] = 1
         self.state["progress_text"] = MSG_DOWNLOADING
         self.state["progress_args"] = {"file": asset_name}
         
-        self.api.emit_progress(0, MSG_DOWNLOADING, {"file": asset_name})
+        self.api.emit_progress(1, MSG_DOWNLOADING, {"file": asset_name})
         
         # Jalankan di background daemon thread
         threading.Thread(target=self._download_thread, args=(asset_url, asset_name), daemon=True).start()
@@ -259,7 +259,7 @@ class UpdaterManager:
                 f.write(chunk)
                 downloaded += len(chunk)
                 if total_size > 0:
-                    percent = int((downloaded / total_size) * 100)
+                    percent = max(1, min(99, int((downloaded / total_size) * 100)))
                     self.state["progress_percent"] = percent
                     self.api.emit_progress(percent, MSG_DOWNLOADING, {"file": asset_name})
 
