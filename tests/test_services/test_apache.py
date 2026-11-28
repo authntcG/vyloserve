@@ -375,18 +375,47 @@ def test_set_active_version_silent_writes_json(mock_read_json, mock_write_json, 
 # check_is_running — implementasi nyata (bukan mock)
 # ==========================================
 
-def test_check_is_running_true_when_process_listed(apache_manager):
-    with patch('sys.platform', 'win32'):
-        with patch('core.services.apache.run_silent_command', return_value=MagicMock(stdout="httpd.exe  1234 Console")):
-            assert apache_manager.check_is_running() is True
+def test_check_is_running_uses_psutil_true_when_httpd_running(apache_manager):
+    import psutil
+    proc_other = MagicMock()
+    proc_other.info = {"name": "python.exe"}
+    proc_httpd = MagicMock()
+    proc_httpd.info = {"name": "httpd.exe"}
+    with patch('core.services.apache.sys.platform', 'win32'), \
+         patch('core.services.apache.run_silent_command') as mock_run_silent, \
+         patch('core.services.apache.psutil.process_iter', return_value=[proc_other, proc_httpd]) as mock_iter:
+        assert apache_manager.check_is_running() is True
+    mock_iter.assert_called_once_with(['name'])
+    mock_run_silent.assert_not_called()
 
-def test_check_is_running_false_when_process_not_listed(apache_manager):
-    with patch('sys.platform', 'win32'):
-        with patch('core.services.apache.run_silent_command', return_value=MagicMock(stdout="INFO: No tasks match")):
-            assert apache_manager.check_is_running() is False
+def test_check_is_running_uses_psutil_posix_and_false_when_not_listed(apache_manager):
+    proc_apache = MagicMock()
+    proc_apache.info = {"name": "apache2"}
+    with patch('core.services.apache.sys.platform', 'linux'), \
+         patch('core.services.apache.run_silent_command') as mock_run_silent, \
+         patch('core.services.apache.psutil.process_iter', return_value=[proc_apache]):
+        assert apache_manager.check_is_running() is True
+        mock_run_silent.assert_not_called()
 
-def test_check_is_running_returns_false_on_exception(apache_manager):
-    with patch('core.services.apache.run_silent_command', side_effect=OSError("tasklist missing")):
+    proc_other = MagicMock()
+    proc_other.info = {"name": "nginx"}
+    with patch('core.services.apache.sys.platform', 'win32'), \
+         patch('core.services.apache.run_silent_command') as mock_run_silent, \
+         patch('core.services.apache.psutil.process_iter', return_value=[proc_other]):
+        assert apache_manager.check_is_running() is False
+        mock_run_silent.assert_not_called()
+
+def test_check_is_running_uses_psutil_handles_exceptions(apache_manager):
+    import psutil
+    proc_dead = MagicMock()
+    type(proc_dead).info = property(lambda self: (_ for _ in ()).throw(psutil.NoSuchProcess(123)))
+    proc_live = MagicMock()
+    proc_live.info = {"name": "httpd.exe"}
+    with patch('core.services.apache.sys.platform', 'win32'), \
+         patch('core.services.apache.psutil.process_iter', return_value=[proc_dead, proc_live]):
+        assert apache_manager.check_is_running() is True
+
+    with patch('core.services.apache.psutil.process_iter', side_effect=OSError("psutil unavailable")):
         assert apache_manager.check_is_running() is False
 
 # ==========================================

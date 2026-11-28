@@ -5,6 +5,7 @@ from core.utils.network_utils import (
     check_internet_connection,
     is_network_error,
     build_offline_error_response,
+    probe_hosts_reachability,
     MSG_NO_INTERNET,
 )
 
@@ -75,3 +76,26 @@ def test_build_offline_error_response():
         "is_offline": True,
         "args": {"service": "apache"},
     }
+
+
+def test_probe_hosts_reachability_deduplicates_and_handles_errors():
+    assert probe_hosts_reachability([]) == {}
+    assert probe_hosts_reachability(["", ""]) == {}
+
+    calls = []
+
+    def fake_probe(host, timeout=1.0):
+        calls.append((host, timeout))
+        if host == "down.local":
+            raise OSError("timeout")
+        return {"reachable": host == "up.local"}
+
+    res = probe_hosts_reachability(
+        ["up.local", "up.local", "down.local", "non_dict.local"],
+        probe_fn=fake_probe,
+        timeout=1.5,
+        max_workers=8,
+    )
+    assert res == {"up.local": True, "down.local": False, "non_dict.local": False}
+    assert len(calls) == 3
+    assert all(t == 1.5 for _, t in calls)

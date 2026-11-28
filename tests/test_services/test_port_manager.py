@@ -62,6 +62,47 @@ def test_get_listening_ports_success(mock_process_class, mock_net_conns):
     assert tcp_item["is_protected"] is False
 
 @patch("core.services.port_manager.psutil.net_connections")
+@patch("core.services.port_manager.psutil.Process")
+def test_get_listening_ports_caches_process_per_unique_pid(mock_process_class, mock_net_conns):
+    api_mock = MagicMock()
+    pm = PortManager(api_mock)
+
+    def make_conn(sock_type, status, ip, port, pid):
+        conn = MagicMock()
+        conn.type = sock_type
+        conn.status = status
+        conn.laddr = MagicMock(ip=ip, port=port)
+        conn.pid = pid
+        return conn
+
+    mock_net_conns.return_value = [
+        make_conn(socket.SOCK_STREAM, psutil.CONN_LISTEN, "0.0.0.0", 80, 1234),
+        make_conn(socket.SOCK_STREAM, psutil.CONN_LISTEN, "::", 80, 1234),
+        make_conn(socket.SOCK_STREAM, psutil.CONN_LISTEN, "0.0.0.0", 443, 1234),
+        make_conn(socket.SOCK_STREAM, psutil.CONN_LISTEN, "127.0.0.1", 3306, 5678),
+    ]
+
+    def make_proc(pid):
+        proc = MagicMock()
+        name = "httpd.exe" if pid == 1234 else "mysqld.exe"
+        proc.name.return_value = name
+        proc.exe.return_value = os.path.join(pm.bin_dir, name)
+        proc.cmdline.return_value = [name]
+        proc.memory_info.return_value = MagicMock(rss=20 * 1024 * 1024)
+        return proc
+
+    mock_process_class.side_effect = make_proc
+
+    res = pm.get_listening_ports()
+    assert res["status"] == "success"
+    data = res["data"]
+    assert len(data) == 4
+    assert [d["process_name"] for d in data if d["pid"] == 1234] == ["httpd.exe"] * 3
+    assert mock_process_class.call_count == 2
+    mock_process_class.assert_any_call(1234)
+    mock_process_class.assert_any_call(5678)
+
+@patch("core.services.port_manager.psutil.net_connections")
 def test_get_listening_ports_system_process(mock_net_conns):
     api_mock = MagicMock()
     pm = PortManager(api_mock)

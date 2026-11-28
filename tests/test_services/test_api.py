@@ -235,6 +235,20 @@ def test_get_all_services_status(mock_psutil, api_instance):
     assert res["cpu_load"] == 26
     assert res["ram_usage"] == 60.0
 
+@patch('core.api.psutil')
+def test_get_all_services_status_uses_nonblocking_cpu_percent(mock_psutil, api_instance):
+    mock_psutil.cpu_percent.return_value = 12.4
+    mock_psutil.virtual_memory.return_value.percent = 55.0
+
+    api_instance.apache.check_is_running.return_value = False
+    api_instance.php.check_is_running.return_value = False
+    api_instance.database.check_is_running.return_value = False
+
+    res = api_instance.get_all_services_status()
+    mock_psutil.cpu_percent.assert_called_once_with(interval=None)
+    assert res["cpu_load"] == 12
+    assert res["ram_usage"] == 55.0
+
 def test_php_endpoints(api_instance):
     api_instance.get_php_versions()
     api_instance.php.get_versions.assert_called_once()

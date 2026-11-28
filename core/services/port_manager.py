@@ -90,6 +90,7 @@ class PortManager:
             connections = psutil.net_connections(kind='inet')
             results: List[Dict[str, Any]] = []
             seen_keys = set()
+            proc_cache: Dict[Optional[int], tuple[str, str, str, float, bool, bool]] = {}
 
             for conn in connections:
                 is_tcp_listen = conn.type == socket.SOCK_STREAM and conn.status == psutil.CONN_LISTEN
@@ -108,7 +109,9 @@ class PortManager:
                     continue
                 seen_keys.add(entry_key)
 
-                process_name, exe_path, cmdline, memory_mb, is_protected, is_vylo_managed = self._resolve_proc_info(pid, current_pid)
+                if pid not in proc_cache:
+                    proc_cache[pid] = self._resolve_proc_info(pid, current_pid)
+                process_name, exe_path, cmdline, memory_mb, is_protected, is_vylo_managed = proc_cache[pid]
 
                 results.append({
                     "id": f"{protocol}-{ip}-{port}-{pid or 'none'}-{len(results)}",

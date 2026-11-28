@@ -14,6 +14,8 @@ from core.utils.file_utils import read_json, write_json
 
 DEFAULT_SMTP_PORT = 1025
 MAX_STORED_EMAILS = 100
+MAX_EMAIL_BYTES = 10 * 1024 * 1024
+SMTP_SOCKET_TIMEOUT = 30
 MSG_UNEXPECTED = "backend.error.unexpected"
 SMTP_AUTH_SUCCESS_RESP = b"235 2.7.0 Authentication successful\r\n"
 MIME_TEXT_HTML = "text/html"
@@ -24,6 +26,7 @@ class _SmtpSessionHandler(socketserver.StreamRequestHandler):
     Handler koneksi SMTP berbasis teks stream.
     Mendukung perintah RFC standar: HELO, EHLO, AUTH, MAIL FROM, RCPT TO, DATA, RSET, NOOP, QUIT.
     """
+    timeout = SMTP_SOCKET_TIMEOUT
 
     def _handle_auth(self, arg: str):
         if arg.upper().startswith("PLAIN") and len(arg.split()) > 1:
@@ -80,7 +83,7 @@ class _SmtpSessionHandler(socketserver.StreamRequestHandler):
             self.wfile.flush()
         return True
 
-    def _handle_data_line(self, line: bytes, state: dict):
+    def _handle_data_line(self, line: bytes, state: dict) -> bool:
         if line in (b".\r\n", b".\n", b"."):
             state["in_data"] = False
             self.server_ref._handle_raw_email(state["mail_from"], state["rcpt_to"], bytes(state["data_buffer"]))
@@ -89,13 +92,25 @@ class _SmtpSessionHandler(socketserver.StreamRequestHandler):
             state["mail_from"] = ""
             state["rcpt_to"] = []
             state["data_buffer"] = bytearray()
-        else:
-            # Unescape leading period as per RFC 5321 (dot-stuffing)
-            clean_line = line[1:] if line.startswith(b"..") else line
-            state["data_buffer"].extend(clean_line)
+            return True
+
+        # Unescape leading period as per RFC 5321 (dot-stuffing)
+        clean_line = line[1:] if line.startswith(b"..") else line
+        if len(state["data_buffer"]) + len(clean_line) > MAX_EMAIL_BYTES:
+            state["in_data"] = False
+            state["data_buffer"] = bytearray()
+            self.wfile.write(b"552 5.3.4 Message size exceeds fixed maximum message size\r\n")
+            self.wfile.flush()
+            return False
+
+        state["data_buffer"].extend(clean_line)
+        return True
 
     def handle(self):
         self.server_ref = self.server.mail_manager  # type: ignore
+        conn = getattr(self, "connection", None) or getattr(self, "request", None)
+        if conn is not None and hasattr(conn, "settimeout"):
+            conn.settimeout(SMTP_SOCKET_TIMEOUT)
         self.wfile.write(b"220 VyloServe Local SMTP Ready\r\n")
         self.wfile.flush()
 
@@ -108,12 +123,14 @@ class _SmtpSessionHandler(socketserver.StreamRequestHandler):
 
         while True:
             try:
-                line = self.rfile.readline()
+                read_limit = MAX_EMAIL_BYTES + 1 if state["in_data"] else 65536
+                line = self.rfile.readline(read_limit)
                 if not line:
                     break
 
                 if state["in_data"]:
-                    self._handle_data_line(line, state)
+                    if not self._handle_data_line(line, state):
+                        break
                     continue
 
                 cmd_line = line.decode('utf-8', errors='replace').strip()
@@ -331,6 +348,9 @@ class MailSandboxManager:
 
     def _handle_raw_email(self, mail_from: str, rcpt_to: List[str], raw_bytes: bytes):
         try:
+            if len(raw_bytes) > MAX_EMAIL_BYTES:
+                self._log(MSG_UNEXPECTED, "warn", {"e": f"Email payload exceeds limit ({len(raw_bytes)} > {MAX_EMAIL_BYTES})"})
+                return
             item = self._parse_mime_bytes(raw_bytes, mail_from, rcpt_to)
             with self._lock:
                 messages = self._read_messages()

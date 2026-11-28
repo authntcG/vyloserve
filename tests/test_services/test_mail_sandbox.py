@@ -290,3 +290,39 @@ def test_mail_sandbox_emits_via_api_helper_instead_of_evaluate_js(mail_manager, 
     assert "size_bytes" in payload
 
 
+def test_mail_sandbox_enforces_max_email_bytes_and_socket_timeout(mail_manager):
+    import core.services.mail_sandbox as ms
+
+    assert getattr(ms, "MAX_EMAIL_BYTES", None) == 10 * 1024 * 1024
+    assert _SmtpSessionHandler.timeout == 30
+
+    server_mock = MagicMock()
+    mail_manager_mock = MagicMock()
+    server_mock.mail_manager = mail_manager_mock
+
+    oversized_body = b"A" * (10 * 1024 * 1024 + 10)
+    input_stream = io.BytesIO(
+        b"EHLO client.local\r\n"
+        b"MAIL FROM:<sender@test.local>\r\n"
+        b"RCPT TO:<receiver@test.local>\r\n"
+        b"DATA\r\n"
+        + oversized_body
+        + b"\r\n.\r\nQUIT\r\n"
+    )
+    output_stream = io.BytesIO()
+
+    handler = _SmtpSessionHandler.__new__(_SmtpSessionHandler)
+    handler.server = server_mock
+    handler.rfile = input_stream
+    handler.wfile = output_stream
+    handler.handle()
+
+    assert b"552" in output_stream.getvalue()
+    mail_manager_mock._handle_raw_email.assert_not_called()
+
+    # Defense-in-depth: direct call with oversized bytes does not persist
+    mail_manager._handle_raw_email("a@b.com", ["c@d.com"], oversized_body)
+    assert mail_manager.get_messages()["data"] == []
+
+
+

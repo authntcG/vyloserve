@@ -250,13 +250,18 @@ def test_stream_composer_output_reports_progress_per_line(project_manager):
     assert last_call_args[1] == "backend.project.composer_create_project"
     assert last_call_args[2]["line"].startswith("Installing deps")
 
-@patch('os.makedirs')
-@patch('urllib.request.urlretrieve')
-@patch('os.path.exists', return_value=False)
-def test_ensure_composer_exists(mock_exists, mock_dl, mock_makedirs, project_manager):
-    res = project_manager._ensure_composer_exists()
+@patch('core.services.project.os.makedirs')
+@patch('core.services.project.urllib.request.urlopen')
+@patch('core.services.project.os.path.exists', return_value=False)
+def test_ensure_composer_exists(mock_exists, mock_urlopen, mock_makedirs, project_manager):
+    mock_resp = MagicMock()
+    mock_resp.read.side_effect = [b"composer-phar-bytes", b""]
+    mock_urlopen.return_value.__enter__.return_value = mock_resp
+    with patch('builtins.open', mock_open()):
+        res = project_manager._ensure_composer_exists()
     assert res is not None
-    assert mock_dl.call_count == 1
+    assert mock_urlopen.call_count == 1
+    assert mock_urlopen.call_args.kwargs['timeout'] == 30
     
 @patch('os.makedirs')
 @patch('os.path.exists', return_value=True)
@@ -534,10 +539,10 @@ def test_get_php_port_from_system_returns_default_on_bridge_exception(project_ma
 # _ensure_composer_exists — error path
 # ==========================================
 
-@patch('os.makedirs')
-@patch('os.path.exists', return_value=False)
-@patch('urllib.request.urlretrieve', side_effect=OSError("network down"))
-def test_ensure_composer_exists_download_failure_returns_none(mock_urlretrieve, mock_exists, mock_makedirs, project_manager):
+@patch('core.services.project.os.makedirs')
+@patch('core.services.project.os.path.exists', return_value=False)
+@patch('core.services.project.urllib.request.urlopen', side_effect=OSError("network down"))
+def test_ensure_composer_exists_download_failure_returns_none(mock_urlopen, mock_exists, mock_makedirs, project_manager):
     res = project_manager._ensure_composer_exists()
     assert res is None
 

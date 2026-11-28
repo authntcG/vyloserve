@@ -22,6 +22,9 @@ from core.utils.system_utils import (
     is_in_user_path,
     broadcast_environment_change,
     open_path_in_file_manager,
+    find_external_executable,
+    _find_via_where_cmd,
+    _find_via_registry_path,
 )
 from core.utils.file_utils import (
     download_advanced,
@@ -232,57 +235,54 @@ class RuntimesManager:
                 shutil.rmtree(target_version_dir, ignore_errors=True)
         return was_in_path
 
+    def _find_external_runtime_path(self, command: str) -> Optional[str]:
+        vyloserve_bin = os.path.normpath(os.path.join(self.root_dir, 'bin'))
+        if sys.platform == 'win32':
+            return find_external_executable(command, vyloserve_bin=vyloserve_bin)
+        posix_extra = self._get_posix_env_search_paths()
+        for cand in self._get_engine_command_candidates(command):
+            found = find_external_executable(cand, vyloserve_bin=vyloserve_bin, extra_paths=posix_extra)
+            if found:
+                return found
+        return None
+
     def _check_external_installation(self, command: str, silent: bool = False):
         """
-        Mendeteksi instalasi eksternal dengan 3 lapis keamanan (where, registry, env).
-        Log Terminal telah dibersihkan dan dialihkan ke UI System Logs secara efisien.
+        Mendeteksi instalasi eksternal dengan 3 lapis keamanan (where, registry, env)
+        melalui system_utils.find_external_executable (dengan TTL cache).
         """
-        import os
-        import subprocess
-        import sys
-        import shutil
-
         # Mengirimkan log ke UI VyloServe (Hanya terpicu saat render halaman)
         if not silent:
             self._emit_log("backend.runtimes.scanning_external", "info", {"engine": command})
 
-        vyloserve_bin = os.path.normpath(os.path.join(self.root_dir, 'bin')).lower()
-        found_path = None
-
-        found_path = self._check_via_where(command, vyloserve_bin) or self._check_via_registry(command, vyloserve_bin) or self._check_via_env(command, vyloserve_bin)
-
+        found_path = self._find_external_runtime_path(command)
         if not found_path:
             return {"exists": False, "path": "", "version": ""}
 
         # =========================================================
         # TAHAP 4: EKSEKUSI UNTUK MEMBACA VERSI
         # =========================================================
+        flag_map = {
+            'java': '-version',
+            'python': '--version',
+            'go': 'version',
+        }
+        flag = flag_map.get(command, '-v')
         try:
-            # FIX: Penyesuaian parameter khusus untuk menghindari mode Interaktif (REPL)
-            if command == 'java':
-                flag = '-version'
-            elif command == 'python':
-                flag = '--version' # Sangat krusial! Menghindari masuk ke Python REPL
-            elif command == 'go':
-                flag = 'version'
-            else:
-                flag = '-v' # Bawaan untuk node
-
-            creation_flags = get_silent_flags()
-            
-            result = subprocess.run([found_path, flag], capture_output=True, text=True, creationflags=creation_flags)
-            
+            result = subprocess.run(
+                [found_path, flag],
+                capture_output=True,
+                text=True,
+                creationflags=get_silent_flags(),
+                timeout=5,
+            )
             version_out = result.stdout.strip() or result.stderr.strip()
-            
             if version_out:
                 final_version = version_out.split('\n')[0].strip()
-                
                 if not silent:
                     self._emit_log("backend.runtimes.external_detected", "warn", {"engine": command, "version": final_version})
-                    
                 return {"exists": True, "path": found_path, "version": final_version}
-                
-        except OSError as e:
+        except (OSError, subprocess.TimeoutExpired) as e:
             if not silent:
                 self._emit_log("backend.runtimes.version_check_failed", "warn", {"engine": command, "e": str(e)})
 
@@ -747,7 +747,7 @@ class RuntimesManager:
         subtool = ""
         if internal_installed:
             try:
-                result = subprocess.run([node_exe, '-v'], capture_output=True, text=True, creationflags=get_silent_flags())
+                result = subprocess.run([node_exe, '-v'], capture_output=True, text=True, creationflags=get_silent_flags(), timeout=5)
                 internal_version = result.stdout.strip()
             except Exception:
                 internal_version = "Unknown"
@@ -934,7 +934,7 @@ class RuntimesManager:
         subtool = ""
         if internal_installed:
             try:
-                res = subprocess.run([python_exe, '--version'], capture_output=True, text=True, creationflags=get_silent_flags())
+                res = subprocess.run([python_exe, '--version'], capture_output=True, text=True, creationflags=get_silent_flags(), timeout=5)
                 internal_version = res.stdout.strip()
             except Exception:
                 internal_version = "Unknown"
@@ -967,26 +967,41 @@ class RuntimesManager:
                 version_dict[minor].append(patch)
         return version_dict
 
-    def _scan_python_binaries(self, version_dict):
-        import urllib.request
-        valid_versions = []
-        sorted_minors = sorted(version_dict.keys(), reverse=True)
-        def check_binary_exists(minor_val, patch_val):
-            version_str = "3.{0}.{1}".format(minor_val, patch_val)
-            zip_url = "https://www.python.org/ftp/python/{0}/python-{0}-embed-amd64.zip".format(version_str)
+    @staticmethod
+    def _find_latest_python_patch_for_minor(minor: int, patches: list) -> Optional[str]:
+        sorted_patches = sorted(patches, reverse=True)
+        for patch in sorted_patches:
+            version_str = f"3.{minor}.{patch}"
+            zip_url = f"https://www.python.org/ftp/python/{version_str}/python-{version_str}-embed-amd64.zip"
             try:
                 head_req = urllib.request.Request(zip_url, method='HEAD', headers={'User-Agent': USER_AGENT})
                 res = urllib.request.urlopen(head_req, timeout=3)
-                return res.status == 200
+                try:
+                    if res.status == 200:
+                        return version_str
+                finally:
+                    if hasattr(res, 'close'):
+                        res.close()
             except OSError:
-                return False
-        for minor in sorted_minors:
-            sorted_patches = sorted(version_dict[minor], reverse=True)
-            for patch in sorted_patches:
-                if check_binary_exists(minor, patch):
-                    valid_versions.append("3.{0}.{1}".format(minor, patch))
-                    break
-        return valid_versions
+                continue
+        return None
+
+    def _scan_python_binaries(self, version_dict):
+        sorted_minors = sorted(version_dict.keys(), reverse=True)
+        if not sorted_minors:
+            return []
+        valid_by_minor = {}
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as executor:
+            future_to_minor = {
+                executor.submit(self._find_latest_python_patch_for_minor, minor, version_dict[minor]): minor
+                for minor in sorted_minors
+            }
+            for future in concurrent.futures.as_completed(future_to_minor):
+                minor = future_to_minor[future]
+                found = future.result()
+                if found:
+                    valid_by_minor[minor] = found
+        return [valid_by_minor[m] for m in sorted_minors if m in valid_by_minor]
 
     def _get_linux_python_download_url(self, version: str) -> str:
         if version in LINUX_PYTHON_BUILDS:
@@ -1073,20 +1088,21 @@ class RuntimesManager:
         self._emit_progress(85, "backend.runtimes.py_setup_pkg_manager")
         version_parts = version.split('.')
         major, minor = int(version_parts[0]), int(version_parts[1])
-        import urllib.request
         if (major, minor) < (3, 10):
             get_pip_url = f"https://bootstrap.pypa.io/pip/{major}.{minor}/get-pip.py"
         else:
             get_pip_url = "https://bootstrap.pypa.io/get-pip.py"
         get_pip_path = os.path.join(python_dir, 'get-pip.py')
-        urllib.request.urlretrieve(get_pip_url, get_pip_path)
+        req = urllib.request.Request(get_pip_url, headers={'User-Agent': USER_AGENT})
+        with urllib.request.urlopen(req, timeout=30) as resp, open(get_pip_path, 'wb') as out_f:
+            shutil.copyfileobj(resp, out_f)
         python_exe = os.path.join(python_dir, EXE_PYTHON)
         import certifi
         custom_env = os.environ.copy()
         custom_env['SSL_CERT_FILE'] = certifi.where()
         custom_env['REQUESTS_CA_BUNDLE'] = certifi.where()
         cflags = get_silent_flags()
-        res = subprocess.run([python_exe, get_pip_path, '--no-warn-script-location'], cwd=python_dir, creationflags=cflags, env=custom_env, capture_output=True, text=True)
+        res = subprocess.run([python_exe, get_pip_path, '--no-warn-script-location'], cwd=python_dir, creationflags=cflags, env=custom_env, capture_output=True, text=True, timeout=120)
         if res.returncode != 0:
             raise RuntimeError(f"Gagal mengeksekusi get-pip.py: {res.stderr.strip() or res.stdout.strip()}")
         os.remove(get_pip_path)
@@ -1224,7 +1240,7 @@ class RuntimesManager:
         subtool = ""
         if internal_installed:
             try:
-                res = subprocess.run([java_exe, '-version'], capture_output=True, text=True, creationflags=get_silent_flags())
+                res = subprocess.run([java_exe, '-version'], capture_output=True, text=True, creationflags=get_silent_flags(), timeout=5)
                 # Catatan: Java mencetak versinya di stderr, bukan stdout
                 internal_version = res.stderr.strip().split('\n')[0]
             except Exception:
@@ -1383,7 +1399,7 @@ class RuntimesManager:
         subtool = ""
         if internal_installed:
             try:
-                res = subprocess.run([go_exe, 'version'], capture_output=True, text=True, creationflags=get_silent_flags())
+                res = subprocess.run([go_exe, 'version'], capture_output=True, text=True, creationflags=get_silent_flags(), timeout=5)
                 # Output asli Go: "go version go1.22.3 windows/amd64", kita potong agar rapi
                 internal_version = res.stdout.strip().replace('go version ', '').split(' ')[0]
             except Exception: internal_version = "Unknown"
@@ -1529,41 +1545,17 @@ class RuntimesManager:
         return {"status": "success"}
 
     def _check_via_where(self, command: str, vyloserve_bin: str) -> str | None:
-        import os, sys, subprocess
-        if sys.platform != 'win32': return None
-        try:
-            res = subprocess.run(['where', command], capture_output=True, text=True, creationflags=get_silent_flags())
-            if res.returncode == 0:
-                for p in res.stdout.strip().split('\n'):
-                    p_clean = os.path.normpath(p.strip())
-                    if p_clean and vyloserve_bin not in p_clean.lower():
-                        return p_clean
-        except OSError: pass
-        return None
+        if sys.platform != 'win32':
+            return None
+        return _find_via_where_cmd(command, vyloserve_bin)
 
     def _check_via_registry(self, command: str, vyloserve_bin: str) -> str | None:
-        import sys, os, shutil
-        if sys.platform != 'win32': return None
-        import winreg
-        raw_paths = []
+        if sys.platform != 'win32':
+            return None
         try:
-            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'SYSTEM\CurrentControlSet\Control\Session Manager\Environment', 0, winreg.KEY_READ) as key:
-                sys_path, _ = winreg.QueryValueEx(key, 'Path')
-                if sys_path: raw_paths.extend(sys_path.split(';'))
-        except (OSError, winreg.error): pass
-        try:
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Environment', 0, winreg.KEY_READ) as key:
-                user_path, _ = winreg.QueryValueEx(key, 'Path')
-                if user_path: raw_paths.extend(user_path.split(';'))
-        except (OSError, winreg.error): pass
-        clean_paths = []
-        for p in raw_paths:
-            p_clean = p.strip(' "\'')
-            if p_clean:
-                p_expanded = os.path.expandvars(p_clean)
-                if vyloserve_bin not in os.path.normpath(p_expanded).lower():
-                    clean_paths.append(p_expanded)
-        return shutil.which(command, path=os.pathsep.join(clean_paths))
+            return _find_via_registry_path(command, vyloserve_bin)
+        except Exception:
+            return None
 
     def _search_candidate_binary_in_dir(self, p_dir: str, candidates: list, vyloserve_bin_norm: str) -> Optional[str]:
         if not os.path.isdir(p_dir) or os.path.normpath(p_dir).lower().startswith(vyloserve_bin_norm):

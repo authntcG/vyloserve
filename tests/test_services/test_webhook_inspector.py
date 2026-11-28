@@ -450,3 +450,60 @@ def test_webhook_http_response_completes_even_if_record_webhook_raises():
     assert handler.wfile.getvalue() == b'{"accepted": true}'
 
 
+def _build_webhook_handler_for_cl(raw_content_length, rfile_obj=None):
+    server_mock = MagicMock()
+    inspector_mock = MagicMock()
+    inspector_mock.response_config = {
+        "status_code": 200,
+        "content_type": "application/json",
+        "body": '{"status": "ok"}',
+    }
+    server_mock.inspector_ref = inspector_mock
+
+    headers_mock = MagicMock()
+    headers_mock.get = MagicMock(side_effect=lambda k, d=None: raw_content_length if k == "Content-Length" else d)
+    headers_mock.items = MagicMock(return_value=[])
+
+    handler = _WebhookRequestHandler.__new__(_WebhookRequestHandler)
+    handler.server = server_mock
+    handler.command = "POST"
+    handler.path = "/webhook/cap-check"
+    handler.client_address = ("127.0.0.1", 50002)
+    handler.headers = headers_mock
+    handler.rfile = rfile_obj if rfile_obj is not None else MagicMock()
+    handler.wfile = io.BytesIO()
+    handler.send_response = MagicMock()
+    handler.send_header = MagicMock()
+    handler.end_headers = MagicMock()
+    return handler, inspector_mock
+
+
+def test_webhook_inspector_rejects_payload_too_large_413():
+    import core.services.webhook_inspector as wi
+    oversized = str(10 * 1024 * 1024 + 1)
+    rfile_mock = MagicMock()
+    handler, inspector_mock = _build_webhook_handler_for_cl(oversized, rfile_mock)
+
+    handler._handle_any_request()
+
+    assert getattr(wi, "MAX_WEBHOOK_BYTES", None) == 10 * 1024 * 1024
+    handler.send_response.assert_called_once_with(413)
+    handler.end_headers.assert_called_once()
+    rfile_mock.read.assert_not_called()
+    inspector_mock._record_webhook.assert_not_called()
+
+
+def test_webhook_inspector_rejects_non_numeric_content_length_400():
+    for bad_cl in ("not-a-number", "-5", "12.5"):
+        rfile_mock = MagicMock()
+        handler, inspector_mock = _build_webhook_handler_for_cl(bad_cl, rfile_mock)
+
+        handler._handle_any_request()
+
+        handler.send_response.assert_called_once_with(400)
+        handler.end_headers.assert_called_once()
+        rfile_mock.read.assert_not_called()
+        inspector_mock._record_webhook.assert_not_called()
+
+
+

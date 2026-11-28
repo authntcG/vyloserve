@@ -1,7 +1,8 @@
 import socket
 import urllib.error
 import re
-from typing import Any, Dict, Optional, Tuple
+import concurrent.futures
+from typing import Any, Callable, Dict, Iterable, Optional, Tuple
 
 MSG_NO_INTERNET = "backend.error.no_internet"
 
@@ -113,4 +114,42 @@ def check_host_reachability(host: str, default_port: int = 443, timeout: float =
             return {"reachable": True, "host": clean, "port": port, "error": None}
     except OSError as e:
         return {"reachable": False, "host": clean, "port": port, "error": str(e)}
+
+
+def probe_hosts_reachability(
+    hosts: Iterable[str],
+    probe_fn: Optional[Callable[..., Dict[str, Any]]] = None,
+    executor_cls: Optional[type] = None,
+    timeout: float = 1.0,
+    max_workers: int = 8,
+) -> Dict[str, bool]:
+    """
+    Memeriksa keterjangkauan sekumpulan host unik secara paralel menggunakan ThreadPoolExecutor.
+    Mengembalikan pemetaan {host: reachable_bool}.
+    """
+    unique_hosts = [h for h in dict.fromkeys(hosts) if h]
+    if not unique_hosts:
+        return {}
+
+    fn = probe_fn or check_host_reachability
+    pool_cls = executor_cls or concurrent.futures.ThreadPoolExecutor
+    results: Dict[str, bool] = {}
+
+    def _safe_probe(target_host: str) -> bool:
+        try:
+            probe_res = fn(target_host, timeout=timeout)
+            return bool(probe_res.get("reachable", False)) if isinstance(probe_res, dict) else False
+        except Exception:
+            return False
+
+    with pool_cls(max_workers=max_workers) as executor:
+        future_map = {executor.submit(_safe_probe, host): host for host in unique_hosts}
+        for future in concurrent.futures.as_completed(future_map):
+            host = future_map[future]
+            try:
+                results[host] = bool(future.result())
+            except Exception:
+                results[host] = False
+
+    return results
 

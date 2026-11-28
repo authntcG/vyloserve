@@ -55,12 +55,12 @@ def test_get_silent_flags():
     with patch('sys.platform', 'linux'):
         assert get_silent_flags() == 0
 
-@patch('subprocess.run')
+@patch('core.utils.system_utils.subprocess.run')
 def test_run_silent_command(mock_run):
     """Test run_silent_command passes the correct arguments to subprocess.run."""
     mock_run.return_value = subprocess.CompletedProcess(args=['cmd'], returncode=0, stdout='ok')
     
-    with patch('sys.platform', 'win32'):
+    with patch('core.utils.system_utils.sys.platform', 'win32'):
         res = run_silent_command(['echo', 'hello'], cwd='/tmp', env={'VAR': '1'})
         
         mock_run.assert_called_once_with(
@@ -71,7 +71,8 @@ def test_run_silent_command(mock_run):
             capture_output=True,
             text=True,
             encoding='utf-8',
-            errors='replace'
+            errors='replace',
+            timeout=30
         )
         assert res.stdout == 'ok'
 
@@ -721,6 +722,43 @@ def test_check_system_service_conflict():
                 ]
                 svc = check_system_service_conflict(80)
                 assert svc == "httpd"
+
+
+@patch('core.utils.system_utils.subprocess.run')
+def test_run_silent_command_custom_timeout_and_timeout_expired(mock_run):
+    mock_run.side_effect = subprocess.TimeoutExpired(
+        cmd=['ping', 'localhost'],
+        timeout=5,
+        output=b'partial out',
+        stderr=b'stuck err',
+    )
+    res = run_silent_command(['ping', 'localhost'], timeout=5)
+    assert mock_run.call_args.kwargs['timeout'] == 5
+    assert isinstance(res, subprocess.CompletedProcess)
+    assert res.returncode == -1
+    assert res.stdout == 'partial out'
+    assert res.stderr == 'stuck err'
+
+    mock_run.side_effect = subprocess.TimeoutExpired(cmd=['hang'], timeout=2)
+    res_empty = run_silent_command(['hang'], timeout=2)
+    assert res_empty.returncode == -1
+    assert 'timed out' in res_empty.stderr.lower()
+
+
+def test_find_external_executable_posix_extra_paths(tmp_path):
+    from core.utils.system_utils import find_external_executable, clear_external_exe_cache
+    clear_external_exe_cache()
+    extra_dir = tmp_path / "extra_sbin"
+    extra_dir.mkdir()
+    fake_bin = extra_dir / "custom_tool"
+    fake_bin.write_text("#!/bin/sh\n")
+
+    with patch('core.utils.system_utils.sys.platform', 'linux'), \
+         patch.dict(os.environ, {'PATH': ''}, clear=True), \
+         patch('core.utils.system_utils.os.access', return_value=True):
+        found = find_external_executable('custom_tool', vyloserve_bin=str(tmp_path / "vylo_bin"), extra_paths=[str(extra_dir)])
+    assert found == str(fake_bin)
+
 
 
 

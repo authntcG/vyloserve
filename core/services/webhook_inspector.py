@@ -15,6 +15,8 @@ from core.utils.file_utils import read_json, write_json
 
 DEFAULT_WEBHOOK_PORT = 8787
 MAX_STORED_WEBHOOKS = 100
+MAX_WEBHOOK_BYTES = 10 * 1024 * 1024
+WEBHOOK_SOCKET_TIMEOUT = 30
 MSG_UNEXPECTED = "backend.error.unexpected"
 MIME_APPLICATION_JSON = "application/json"
 MSG_WEBHOOK_NOT_RUNNING = "backend.webhook.not_running"
@@ -24,10 +26,31 @@ class _WebhookRequestHandler(BaseHTTPRequestHandler):
     """
     HTTP Request Handler untuk menangkap semua panggilan webhook masuk (GET, POST, PUT, PATCH, DELETE, dll.).
     """
+    timeout = WEBHOOK_SOCKET_TIMEOUT
 
     def log_message(self, format, *args):
         # Meredam logging console bawaan BaseHTTPRequestHandler
         pass
+
+    def _parse_content_length(self) -> Optional[int]:
+        raw_cl = self.headers.get('Content-Length', 0)
+        if raw_cl is None or raw_cl == "":
+            return 0
+        if isinstance(raw_cl, bool):
+            return None
+        try:
+            length = int(raw_cl) if isinstance(raw_cl, int) else int(str(raw_cl).strip())
+        except (ValueError, TypeError):
+            return None
+        return length if length >= 0 else None
+
+    def _send_error_response(self, status_code: int, error_msg: str):
+        err_body = json.dumps({"error": error_msg}).encode("utf-8")
+        self.send_response(status_code)
+        self.send_header("Content-Type", MIME_APPLICATION_JSON)
+        self.send_header("Content-Length", str(len(err_body)))
+        self.end_headers()
+        self.wfile.write(err_body)
 
     def _handle_any_request(self):
         inspector = self.server.inspector_ref  # type: ignore
@@ -40,8 +63,16 @@ class _WebhookRequestHandler(BaseHTTPRequestHandler):
         # 2. Extract Headers
         headers = {k: str(v) for k, v in self.headers.items()}
 
-        # 3. Read Body
-        content_length = int(self.headers.get('Content-Length', 0))
+        # 3. Read Body with bounds check
+        content_length = self._parse_content_length()
+        if content_length is None:
+            self.close_connection = True
+            self._send_error_response(400, "Invalid Content-Length")
+            return
+        if content_length > MAX_WEBHOOK_BYTES:
+            self.close_connection = True
+            self._send_error_response(413, "Payload Too Large")
+            return
         body_bytes = self.rfile.read(content_length) if content_length > 0 else b""
         body_text = body_bytes.decode('utf-8', errors='replace')
 

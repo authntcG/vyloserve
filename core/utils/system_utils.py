@@ -48,7 +48,13 @@ def get_silent_flags() -> int:
     """
     return 0x08000000 if sys.platform == 'win32' else 0
 
-def run_silent_command(cmd: List[str], cwd: Optional[str] = None, env: Optional[dict] = None, encoding: str = "utf-8") -> subprocess.CompletedProcess:
+def run_silent_command(
+    cmd: List[str],
+    cwd: Optional[str] = None,
+    env: Optional[dict] = None,
+    encoding: str = "utf-8",
+    timeout: Optional[float] = 30
+) -> subprocess.CompletedProcess:
     """
     Menjalankan command shell (subprocess.run) secara tersembunyi (tanpa jendela console).
     Digunakan untuk perintah yang ditunggu hingga selesai (Synchronous).
@@ -57,20 +63,35 @@ def run_silent_command(cmd: List[str], cwd: Optional[str] = None, env: Optional[
         cmd (List[str]): Perintah yang akan dieksekusi dalam bentuk list.
         cwd (str, optional): Direktori kerja (Current Working Directory).
         env (dict, optional): Environment variables khusus (misal untuk PHP).
+        encoding (str, optional): Encoding untuk output stdout/stderr.
+        timeout (float, optional): Batas waktu eksekusi dalam detik (default 30).
         
     Returns:
         subprocess.CompletedProcess: Hasil eksekusi dari subprocess.
     """
-    return subprocess.run(
-        cmd, 
-        cwd=cwd,
-        env=env,
-        creationflags=get_silent_flags(), 
-        capture_output=True, 
-        text=True,
-        encoding=encoding,
-        errors="replace"
-    )
+    try:
+        return subprocess.run(
+            cmd,
+            cwd=cwd,
+            env=env,
+            creationflags=get_silent_flags(),
+            capture_output=True,
+            text=True,
+            encoding=encoding,
+            errors="replace",
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired as exc:
+        stdout_val = exc.stdout.decode(encoding, errors="replace") if isinstance(exc.stdout, bytes) else (exc.stdout or "")
+        stderr_val = exc.stderr.decode(encoding, errors="replace") if isinstance(exc.stderr, bytes) else (exc.stderr or "")
+        if not stderr_val:
+            stderr_val = f"Command timed out after {timeout}s"
+        return subprocess.CompletedProcess(
+            args=cmd,
+            returncode=-1,
+            stdout=stdout_val,
+            stderr=stderr_val,
+        )
 
 def start_silent_process(cmd: List[str], cwd: Optional[str] = None, env: Optional[dict] = None) -> subprocess.Popen:
     """
@@ -388,7 +409,8 @@ def find_external_executable(
     Menerapkan 3 lapis deteksi (where.exe / registry PATH / extra paths & shutil.which)
     serta dilengkapi in-memory TTL caching untuk efisiensi performa.
     """
-    cache_key = f"{command}:{vyloserve_bin}"
+    extra_key = "|".join(extra_paths) if extra_paths else ""
+    cache_key = f"{command}:{vyloserve_bin}:{extra_key}"
     now = time.time()
     if cache_key in _EXTERNAL_EXE_CACHE:
         cached_time, cached_val = _EXTERNAL_EXE_CACHE[cache_key]
@@ -406,7 +428,8 @@ def _find_via_where_cmd(command: str, vyloserve_bin: str) -> Optional[str]:
             ['where', command],
             capture_output=True,
             text=True,
-            creationflags=get_silent_flags()
+            creationflags=get_silent_flags(),
+            timeout=5,
         )
         if res.returncode == 0:
             for p in res.stdout.strip().split('\n'):
@@ -416,7 +439,7 @@ def _find_via_where_cmd(command: str, vyloserve_bin: str) -> Optional[str]:
                     if vyloserve_bin and is_path_within(real_p, vyloserve_bin):
                         continue
                     return p_clean
-    except OSError:
+    except (OSError, subprocess.TimeoutExpired):
         pass
     return None
 
@@ -478,12 +501,20 @@ def _find_via_windows(
 
     return _find_in_extra_paths(extra_paths)
 
-def _find_via_posix_path(command: str, vyloserve_bin: str) -> Optional[str]:
+def _find_via_posix_path(
+    command: str,
+    vyloserve_bin: str,
+    extra_paths: Optional[List[str]] = None
+) -> Optional[str]:
     env_path = os.environ.get('PATH', '')
     raw_paths = [
         p for p in env_path.split(os.pathsep)
         if p and (not vyloserve_bin or not is_path_within(p, vyloserve_bin))
     ]
+    if extra_paths:
+        for ep in extra_paths:
+            if ep and ep not in raw_paths and (not vyloserve_bin or not is_path_within(ep, vyloserve_bin)):
+                raw_paths.append(ep)
     for p_dir in raw_paths:
         if not os.path.isdir(p_dir):
             continue
@@ -503,7 +534,7 @@ def _lookup_external_executable(
     norm_vylo = os.path.normpath(vyloserve_bin) if vyloserve_bin else ""
     if sys.platform == 'win32':
         return _find_via_windows(command, norm_vylo, extra_paths)
-    return _find_via_posix_path(command, norm_vylo)
+    return _find_via_posix_path(command, norm_vylo, extra_paths)
 
 # ==========================================
 # DWM WIN32 TITLEBAR THEME CONSTANTS & PALETTES
@@ -933,7 +964,7 @@ def check_system_service_conflict(port: int, engine: str = "") -> Optional[str]:
 
     for svc in candidates:
         try:
-            res = subprocess.run([systemctl, "is-active", "--quiet", svc], capture_output=True)
+            res = subprocess.run([systemctl, "is-active", "--quiet", svc], capture_output=True, timeout=5)
             if res.returncode == 0:
                 return svc
         except Exception:

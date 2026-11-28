@@ -7,6 +7,7 @@ import re
 import shutil
 import time
 import subprocess
+import psutil
 
 HTTPD_CONF_NAME = "httpd.conf"
 
@@ -49,6 +50,7 @@ class ApacheManager:
         self.base_dir = os.path.join(get_project_root(), 'bin', 'apache')
         os.makedirs(self.base_dir, exist_ok=True)
         self._log_offsets: Dict[str, int] = {}
+        self._system_apache_meta_cache: Dict[str, str] = {}
 
     def _log(self, msg: str, level: str = "info", args: dict = None):
         if hasattr(self, 'api') and self.api:
@@ -89,15 +91,18 @@ class ApacheManager:
 
     def check_is_running(self) -> bool:
         """Mengecek apakah proses httpd (Apache) sedang berjalan di OS"""
+        target_names = ('httpd.exe', 'httpd') if sys.platform == 'win32' else ('apache2', 'httpd')
         try:
-            if sys.platform == 'win32':
-                res = run_silent_command(['tasklist', '/FI', 'IMAGENAME eq httpd.exe'])
-                return 'httpd.exe' in res.stdout
-            else:
-                res = run_silent_command(['pgrep', '-x', 'apache2|httpd'])
-                return len(res.stdout.strip()) > 0
+            for proc in psutil.process_iter(['name']):
+                try:
+                    pname = ((proc.info or {}).get('name') or '').lower()
+                    if pname in target_names:
+                        return True
+                except (psutil.NoSuchProcess, psutil.AccessDenied, psutil.ZombieProcess):
+                    continue
         except Exception:
-            return False
+            pass
+        return False
 
     def _get_installed_folders(self) -> dict:
         if not os.path.exists(self.base_dir):
@@ -115,6 +120,8 @@ class ApacheManager:
         return None
 
     def _probe_system_apache_version(self, found_path: str) -> str:
+        if found_path in self._system_apache_meta_cache:
+            return self._system_apache_meta_cache[found_path]
         version_str = "Unknown"
         try:
             res = subprocess.run([found_path, '-v'], capture_output=True, text=True, creationflags=get_silent_flags(), timeout=5)
@@ -126,11 +133,11 @@ class ApacheManager:
                 version_str = out.split('\n')[0].strip()
         except Exception:
             pass
+        self._system_apache_meta_cache[found_path] = version_str
         return version_str
 
     def _is_system_apache_running(self, vyloserve_bin: str) -> bool:
         try:
-            import psutil
             for proc in psutil.process_iter(['name', 'exe']):
                 try:
                     pname = (proc.info.get('name') or '').lower()
@@ -496,15 +503,15 @@ class ApacheManager:
 
     def _run_linux_apache_pkg_install(self, pkexec: str, apt_get: Optional[str], dnf: Optional[str], pacman: Optional[str]):
         if apt_get:
-            run_silent_command([pkexec, apt_get, "update"])
+            run_silent_command([pkexec, apt_get, "update"], timeout=120)
             self._progress(50, MSG_LINUX_INSTALLING)
-            return subprocess.run([pkexec, apt_get, "install", "-y", "apache2"], capture_output=True, text=True)
+            return subprocess.run([pkexec, apt_get, "install", "-y", "apache2"], capture_output=True, text=True, timeout=120)
         if dnf:
             self._progress(50, MSG_LINUX_INSTALLING)
-            return subprocess.run([pkexec, dnf, "install", "-y", "httpd"], capture_output=True, text=True)
+            return subprocess.run([pkexec, dnf, "install", "-y", "httpd"], capture_output=True, text=True, timeout=120)
         if pacman:
             self._progress(50, MSG_LINUX_INSTALLING)
-            return subprocess.run([pkexec, pacman, "-S", "--noconfirm", "apache"], capture_output=True, text=True)
+            return subprocess.run([pkexec, pacman, "-S", "--noconfirm", "apache"], capture_output=True, text=True, timeout=120)
         return None
 
     def _install_apache_linux(self) -> dict:
@@ -761,7 +768,7 @@ class ApacheManager:
             
             full_cmd = " && ".join(cmds)
             if pkexec:
-                res = subprocess.run([pkexec, "bash", "-c", full_cmd], capture_output=True)
+                res = subprocess.run([pkexec, "bash", "-c", full_cmd], capture_output=True, timeout=30)
                 return res.returncode == 0
             return False
         return True
@@ -779,7 +786,7 @@ class ApacheManager:
             except Exception:
                 conf_needed = True
         if conf_needed and pkexec:
-            res = subprocess.run([pkexec, "bash", "-c", f"printf '{content}' > {conf_file}"], capture_output=True)
+            res = subprocess.run([pkexec, "bash", "-c", f"printf '{content}' > {conf_file}"], capture_output=True, timeout=30)
             return res.returncode == 0
         return True
 
@@ -1017,16 +1024,16 @@ class ApacheManager:
     @staticmethod
     def _try_systemctl_start_apache(svc: str, systemctl: Optional[str], pkexec: Optional[str]) -> bool:
         if systemctl:
-            res = subprocess.run([systemctl, "start", svc], capture_output=True)
+            res = subprocess.run([systemctl, "start", svc], capture_output=True, timeout=15)
             if res.returncode == 0:
                 return True
             if pkexec:
-                res_pk = subprocess.run([pkexec, systemctl, "start", svc], capture_output=True)
+                res_pk = subprocess.run([pkexec, systemctl, "start", svc], capture_output=True, timeout=15)
                 if res_pk.returncode == 0:
                     return True
         ctl = shutil.which("apache2ctl") or shutil.which("apachectl")
         if ctl:
-            subprocess.run([ctl, "start"], capture_output=True)
+            subprocess.run([ctl, "start"], capture_output=True, timeout=15)
         return False
 
     def _start_linux_system_apache(self) -> dict:
@@ -1092,12 +1099,12 @@ class ApacheManager:
         pkexec = shutil.which("pkexec")
         systemctl = shutil.which("systemctl")
         if systemctl:
-            res = subprocess.run([systemctl, "stop", svc], capture_output=True)
+            res = subprocess.run([systemctl, "stop", svc], capture_output=True, timeout=15)
             if res.returncode != 0 and pkexec:
-                subprocess.run([pkexec, systemctl, "stop", svc], capture_output=True)
+                subprocess.run([pkexec, systemctl, "stop", svc], capture_output=True, timeout=15)
         ctl = shutil.which("apache2ctl") or shutil.which("apachectl")
         if ctl:
-            subprocess.run([ctl, "stop"], capture_output=True)
+            subprocess.run([ctl, "stop"], capture_output=True, timeout=15)
 
     def stop_server(self):
         try:
@@ -1134,17 +1141,17 @@ class ApacheManager:
         systemctl = shutil.which("systemctl")
         reloaded = False
         if systemctl:
-            res = subprocess.run([systemctl, "reload", svc], capture_output=True)
+            res = subprocess.run([systemctl, "reload", svc], capture_output=True, timeout=15)
             if res.returncode == 0:
                 reloaded = True
             elif pkexec:
-                res_pk = subprocess.run([pkexec, systemctl, "reload", svc], capture_output=True)
+                res_pk = subprocess.run([pkexec, systemctl, "reload", svc], capture_output=True, timeout=15)
                 if res_pk.returncode == 0:
                     reloaded = True
         if not reloaded:
             ctl = shutil.which("apache2ctl") or shutil.which("apachectl")
             if ctl:
-                subprocess.run([ctl, "graceful"], capture_output=True)
+                subprocess.run([ctl, "graceful"], capture_output=True, timeout=15)
                 reloaded = True
         return reloaded
 

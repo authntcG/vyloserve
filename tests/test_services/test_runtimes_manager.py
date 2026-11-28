@@ -138,18 +138,17 @@ def test_get_cbs_clamps_out_of_range_percent(runtimes_manager):
 
 # 68-119
 def test_check_external_installation_found(runtimes_manager):
-    with patch.object(runtimes_manager, '_check_via_where', return_value="C:\\path\\to\\node.exe"), \
-         patch('subprocess.run') as mock_run:
+    with patch('core.services.runtimes_manager.find_external_executable', return_value="C:\\path\\to\\node.exe") as mock_find, \
+         patch('core.services.runtimes_manager.subprocess.run') as mock_run:
         mock_run.return_value = MagicMock(stdout="v20.0.0\n", stderr="")
         res = runtimes_manager._check_external_installation('node')
         assert res['exists'] is True
         assert res['path'] == "C:\\path\\to\\node.exe"
         assert res['version'] == "v20.0.0"
+        mock_find.assert_called_once()
 
 def test_check_external_installation_not_found(runtimes_manager):
-    with patch.object(runtimes_manager, '_check_via_where', return_value=None), \
-         patch.object(runtimes_manager, '_check_via_registry', return_value=None), \
-         patch.object(runtimes_manager, '_check_via_env', return_value=None):
+    with patch('core.services.runtimes_manager.find_external_executable', return_value=None):
         res = runtimes_manager._check_external_installation('node')
         assert res['exists'] is False
         assert res['path'] == ""
@@ -284,6 +283,24 @@ def test_scan_python_binaries(runtimes_manager):
         valid = runtimes_manager._scan_python_binaries(version_dict)
         assert valid == ["3.12.1"] # 11.2 will also fail
 
+def test_scan_python_binaries_parallel_uses_thread_pool_and_preserves_order(runtimes_manager):
+    import concurrent.futures
+    version_dict = {11: [9, 8], 13: [2, 1], 12: [5, 4]}
+
+    def fake_urlopen(req, timeout):
+        res = MagicMock()
+        if any(ver in req.full_url for ver in ("3.13.2", "3.12.5", "3.11.9")):
+            res.status = 200
+            return res
+        raise OSError("404")
+
+    with patch('core.services.runtimes_manager.urllib.request.urlopen', side_effect=fake_urlopen), \
+         patch('core.services.runtimes_manager.concurrent.futures.ThreadPoolExecutor', wraps=concurrent.futures.ThreadPoolExecutor) as mock_pool:
+        valid = runtimes_manager._scan_python_binaries(version_dict)
+
+    assert valid == ["3.13.2", "3.12.5", "3.11.9"]
+    mock_pool.assert_called_once_with(max_workers=8)
+
 # 356-382
 def test_get_available_python_versions(runtimes_manager):
     with patch('sys.platform', 'win32'), \
@@ -300,15 +317,17 @@ def test_get_available_python_versions(runtimes_manager):
 
 # 386-422
 def test_finalize_python_install(runtimes_manager):
-    with patch('sys.platform', 'win32'), \
-         patch('os.listdir', return_value=["python312._pth"]), \
+    mock_resp = MagicMock()
+    mock_resp.read.side_effect = [b"# get-pip", b""]
+    with patch('core.services.runtimes_manager.sys.platform', 'win32'), \
+         patch('core.services.runtimes_manager.os.listdir', return_value=["python312._pth"]), \
          patch('builtins.open', MagicMock()) as mock_open, \
-         patch('os.makedirs'), \
-         patch('urllib.request.urlretrieve') as mock_retrieve, \
+         patch('core.services.runtimes_manager.os.makedirs'), \
+         patch('core.services.runtimes_manager.urllib.request.urlopen') as mock_urlopen, \
          patch('certifi.where', return_value="cert.pem"), \
-         patch('subprocess.run') as mock_run, \
-         patch('os.remove'):
-        
+         patch('core.services.runtimes_manager.subprocess.run') as mock_run, \
+         patch('core.services.runtimes_manager.os.remove'):
+        mock_urlopen.return_value.__enter__.return_value = mock_resp
         mock_run.return_value = MagicMock(returncode=0)
         
         # We need to mock open carefully to return read string
@@ -317,8 +336,10 @@ def test_finalize_python_install(runtimes_manager):
         mock_open.return_value.__enter__.return_value = mock_file
         
         runtimes_manager._finalize_python_install("some/dir", True, "3.12.1")
-        mock_retrieve.assert_called_once()
+        mock_urlopen.assert_called_once()
+        assert mock_urlopen.call_args.kwargs['timeout'] == 30
         mock_run.assert_called_once()
+        assert mock_run.call_args.kwargs['timeout'] == 120
 
 # 463-468
 def test_uninstall_python(runtimes_manager):
@@ -640,46 +661,58 @@ def test_get_available_node_versions_labels_non_lts_as_latest_current(runtimes_m
 # ==========================================
 
 def test_check_external_installation_java_uses_dash_version_flag(runtimes_manager):
-    with patch.object(runtimes_manager, '_check_via_where', return_value="C:\\java\\bin\\java.exe"), \
-         patch('subprocess.run') as mock_run:
+    with patch('core.services.runtimes_manager.find_external_executable', return_value="C:\\java\\bin\\java.exe"), \
+         patch('core.services.runtimes_manager.subprocess.run') as mock_run:
         mock_run.return_value = MagicMock(stdout="", stderr="openjdk version 21\n")
         runtimes_manager._check_external_installation('java')
     assert mock_run.call_args[0][0][1] == '-version'
+    assert mock_run.call_args.kwargs['timeout'] == 5
 
 def test_check_external_installation_python_uses_double_dash_version_flag(runtimes_manager):
     """Krusial: flag harus '--version', BUKAN '-version', agar tidak masuk mode REPL interaktif."""
-    with patch.object(runtimes_manager, '_check_via_where', return_value="C:\\python\\python.exe"), \
-         patch('subprocess.run') as mock_run:
+    with patch('core.services.runtimes_manager.find_external_executable', return_value="C:\\python\\python.exe"), \
+         patch('core.services.runtimes_manager.subprocess.run') as mock_run:
         mock_run.return_value = MagicMock(stdout="Python 3.12.0\n", stderr="")
         runtimes_manager._check_external_installation('python')
     assert mock_run.call_args[0][0][1] == '--version'
+    assert mock_run.call_args.kwargs['timeout'] == 5
 
 def test_check_external_installation_go_uses_version_flag(runtimes_manager):
-    with patch.object(runtimes_manager, '_check_via_where', return_value="C:\\go\\bin\\go.exe"), \
-         patch('subprocess.run') as mock_run:
+    with patch('core.services.runtimes_manager.find_external_executable', return_value="C:\\go\\bin\\go.exe"), \
+         patch('core.services.runtimes_manager.subprocess.run') as mock_run:
         mock_run.return_value = MagicMock(stdout="go version go1.22.0\n", stderr="")
         runtimes_manager._check_external_installation('go')
     assert mock_run.call_args[0][0][1] == 'version'
+    assert mock_run.call_args.kwargs['timeout'] == 5
 
 def test_check_external_installation_windows_script_uses_list(runtimes_manager):
     """Jika binary eksternal berupa .cmd/.bat, harus dijalankan via list untuk menghindari command injection."""
-    with patch.object(runtimes_manager, '_check_via_where', return_value="C:\\node\\corepack.cmd"), \
-         patch('subprocess.run') as mock_run:
+    with patch('core.services.runtimes_manager.find_external_executable', return_value="C:\\node\\corepack.cmd"), \
+         patch('core.services.runtimes_manager.subprocess.run') as mock_run:
         mock_run.return_value = MagicMock(stdout="v1.0.0\n", stderr="")
         runtimes_manager._check_external_installation('node')
     assert mock_run.call_args.kwargs.get('shell') is not True
     assert mock_run.call_args.args[0] == ["C:\\node\\corepack.cmd", "-v"]
+    assert mock_run.call_args.kwargs['timeout'] == 5
 
 def test_check_external_installation_swallows_version_check_error(runtimes_manager, mock_api):
-    """Jika eksekusi pengecekan versi gagal (OSError), tetap laporkan exists=True dengan versi Unknown,
+    """Jika eksekusi pengecekan versi gagal (OSError/TimeoutExpired), tetap laporkan exists=True dengan versi Unknown,
     dan sebarkan kegagalannya lewat emit_log alih-alih menelannya diam-diam (lihat docs/known_bugs.md)."""
-    with patch.object(runtimes_manager, '_check_via_where', return_value="C:\\node\\node.exe"), \
-         patch('subprocess.run', side_effect=OSError("cannot execute")):
+    with patch('core.services.runtimes_manager.find_external_executable', return_value="C:\\node\\node.exe"), \
+         patch('core.services.runtimes_manager.subprocess.run', side_effect=OSError("cannot execute")):
         res = runtimes_manager._check_external_installation('node')
     assert res == {"exists": True, "path": "C:\\node\\node.exe", "version": "Unknown Version"}
     mock_api.emit_log.assert_any_call(
         "backend.runtimes.version_check_failed", "warn", {"engine": "node", "e": "cannot execute"}
     )
+
+    import subprocess
+    mock_api.emit_log.reset_mock()
+    with patch('core.services.runtimes_manager.find_external_executable', return_value="C:\\node\\node.exe"), \
+         patch('core.services.runtimes_manager.subprocess.run', side_effect=subprocess.TimeoutExpired(cmd=["node", "-v"], timeout=5)):
+        res_to = runtimes_manager._check_external_installation('node')
+    assert res_to == {"exists": True, "path": "C:\\node\\node.exe", "version": "Unknown Version"}
+    mock_api.emit_log.assert_called()
 
 # ==========================================
 # get_*_status — swallow exception saat cek versi internal
@@ -699,32 +732,40 @@ def test_get_node_status_swallows_version_check_error(runtimes_manager):
 # ==========================================
 
 def test_finalize_python_install_uses_versioned_get_pip_url_for_old_python(runtimes_manager):
-    with patch('sys.platform', 'win32'), \
-         patch('os.listdir', return_value=["python39._pth"]), \
+    mock_resp = MagicMock()
+    mock_resp.read.side_effect = [b"# get-pip", b""]
+    with patch('core.services.runtimes_manager.sys.platform', 'win32'), \
+         patch('core.services.runtimes_manager.os.listdir', return_value=["python39._pth"]), \
          patch('builtins.open', MagicMock()) as mock_open, \
-         patch('os.makedirs'), \
-         patch('urllib.request.urlretrieve') as mock_retrieve, \
+         patch('core.services.runtimes_manager.os.makedirs'), \
+         patch('core.services.runtimes_manager.urllib.request.urlopen') as mock_urlopen, \
          patch('certifi.where', return_value="cert.pem"), \
-         patch('subprocess.run', return_value=MagicMock(returncode=0)), \
-         patch('os.remove'):
+         patch('core.services.runtimes_manager.subprocess.run', return_value=MagicMock(returncode=0)), \
+         patch('core.services.runtimes_manager.os.remove'):
+        mock_urlopen.return_value.__enter__.return_value = mock_resp
         mock_file = MagicMock()
         mock_file.read.return_value = "#import site"
         mock_open.return_value.__enter__.return_value = mock_file
 
         runtimes_manager._finalize_python_install("some/dir", True, "3.9.0")
 
-    fetched_url = mock_retrieve.call_args[0][0]
+    req_obj = mock_urlopen.call_args[0][0]
+    fetched_url = req_obj.full_url if hasattr(req_obj, "full_url") else str(req_obj)
     assert fetched_url == "https://bootstrap.pypa.io/pip/3.9/get-pip.py"
+    assert mock_urlopen.call_args.kwargs['timeout'] == 30
 
 def test_finalize_python_install_raises_when_get_pip_fails(runtimes_manager):
-    with patch('sys.platform', 'win32'), \
-         patch('os.listdir', return_value=["python312._pth"]), \
+    mock_resp = MagicMock()
+    mock_resp.read.side_effect = [b"# get-pip", b""]
+    with patch('core.services.runtimes_manager.sys.platform', 'win32'), \
+         patch('core.services.runtimes_manager.os.listdir', return_value=["python312._pth"]), \
          patch('builtins.open', MagicMock()) as mock_open, \
-         patch('os.makedirs'), \
-         patch('urllib.request.urlretrieve'), \
+         patch('core.services.runtimes_manager.os.makedirs'), \
+         patch('core.services.runtimes_manager.urllib.request.urlopen') as mock_urlopen, \
          patch('certifi.where', return_value="cert.pem"), \
-         patch('subprocess.run', return_value=MagicMock(returncode=1, stderr="pip install failed", stdout="")), \
-         patch('os.remove'):
+         patch('core.services.runtimes_manager.subprocess.run', return_value=MagicMock(returncode=1, stderr="pip install failed", stdout="")), \
+         patch('core.services.runtimes_manager.os.remove'):
+        mock_urlopen.return_value.__enter__.return_value = mock_resp
         mock_file = MagicMock()
         mock_file.read.return_value = "#import site"
         mock_open.return_value.__enter__.return_value = mock_file
@@ -806,9 +847,7 @@ def test_check_via_registry_handles_hklm_read_failure(runtimes_manager):
 # ==========================================
 
 def test_runtimes_check_external_installation_silent(runtimes_manager, mock_api):
-    with patch.object(runtimes_manager, '_check_via_where', return_value=None), \
-         patch.object(runtimes_manager, '_check_via_registry', return_value=None), \
-         patch.object(runtimes_manager, '_check_via_env', return_value=None):
+    with patch('core.services.runtimes_manager.find_external_executable', return_value=None):
         res = runtimes_manager._check_external_installation("node", silent=True)
         assert res["exists"] is False
         mock_api.emit_log.assert_not_called()

@@ -21,12 +21,15 @@ from core.utils.system_utils import (
     get_silent_flags,
     is_in_user_path,
     modify_user_path,
+    find_external_executable,
+    _find_via_where_cmd,
+    _find_via_registry_path,
 )
 from core.utils.file_utils import (
     download_advanced, read_json, write_json,
     safe_join_contained, validate_safe_identifier, validate_https_url,
 )
-from core.utils.network_utils import is_network_error, check_host_reachability
+from core.utils.network_utils import is_network_error, check_host_reachability, probe_hosts_reachability
 from core.utils.cancellation import InstallationManager, OperationCancelledError
 import time
 GIT_EXE = "git.exe" if sys.platform == "win32" else "git"
@@ -86,43 +89,17 @@ class GitManager:
         return None
 
     def _find_via_where(self, vyloserve_bin: str) -> Optional[str]:
-        if sys.platform != 'win32': return None
-        clean_vylo = os.path.normpath(vyloserve_bin).lower() if vyloserve_bin else ""
-        try:
-            res = subprocess.run(['where', 'git'], capture_output=True, text=True, creationflags=get_silent_flags())
-            if res.returncode == 0:
-                for p in res.stdout.strip().split('\n'):
-                    p_clean = os.path.normpath(p.strip())
-                    real_p = os.path.normpath(os.path.realpath(p_clean)).lower()
-                    if p_clean and (not clean_vylo or clean_vylo not in p_clean.lower()) and (not clean_vylo or not real_p.startswith(clean_vylo)):
-                        return p_clean
-        except Exception: pass
-        return None
+        if sys.platform != 'win32':
+            return None
+        return _find_via_where_cmd('git', vyloserve_bin)
 
     def _find_via_registry(self, vyloserve_bin: str) -> Optional[str]:
-        if sys.platform != 'win32': return None
-        raw_paths = []
+        if sys.platform != 'win32':
+            return None
         try:
-            with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r'SYSTEM\CurrentControlSet\Control\Session Manager\Environment', 0, winreg.KEY_READ) as key:
-                sys_path, _ = winreg.QueryValueEx(key, 'Path')
-                if sys_path: raw_paths.extend(sys_path.split(';'))
-        except Exception: pass
-
-        try:
-            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, r'Environment', 0, winreg.KEY_READ) as key:
-                user_path, _ = winreg.QueryValueEx(key, 'Path')
-                if user_path: raw_paths.extend(user_path.split(';'))
-        except Exception: pass
-
-        clean_paths = []
-        for p in raw_paths:
-            p_clean = p.strip(' "\'')
-            if not p_clean: continue
-            p_expanded = os.path.expandvars(p_clean) 
-            if vyloserve_bin not in os.path.normpath(p_expanded).lower(): clean_paths.append(p_expanded)
-        
-        fresh_path_env = os.pathsep.join(clean_paths)
-        return shutil.which('git', path=fresh_path_env)
+            return _find_via_registry_path('git', vyloserve_bin)
+        except Exception:
+            return None
 
     def _find_via_hardcoded(self) -> Optional[str]:
         if sys.platform != 'win32': return None
@@ -135,11 +112,20 @@ class GitManager:
             if sp and os.path.exists(sp): return sp
         return None
 
+    def _get_external_git_extra_paths(self) -> list[str]:
+        if sys.platform == 'win32':
+            return [
+                os.environ.get('PROGRAMFILES', 'C:\\Program Files') + r'\Git\cmd\git.exe',
+                os.environ.get('PROGRAMFILES(X86)', 'C:\\Program Files (x86)') + r'\Git\cmd\git.exe',
+                os.environ.get('LOCALAPPDATA', '') + r'\Programs\Git\cmd\git.exe',
+            ]
+        return ['/usr/bin', '/bin', '/usr/local/bin']
+
     def _validate_git_binary(self, found_path: str, silent: bool = False):
         try:
             creation_flags = get_silent_flags()
             
-            result = subprocess.run([found_path, '--version'], capture_output=True, text=True, creationflags=creation_flags)
+            result = subprocess.run([found_path, '--version'], capture_output=True, text=True, creationflags=creation_flags, timeout=5)
             
             version_out = result.stdout.strip() or result.stderr.strip()
             
@@ -160,13 +146,11 @@ class GitManager:
         if not silent and hasattr(self, 'api'):
             self._log("backend.git.scanning_external", "info")
 
-        vyloserve_bin = os.path.normpath(os.path.join(self.root_dir, 'bin')).lower()
-        
-        found_path = (
-            self._find_via_which(vyloserve_bin) or
-            self._find_via_where(vyloserve_bin) or
-            self._find_via_registry(vyloserve_bin) or
-            self._find_via_hardcoded()
+        vyloserve_bin = os.path.normpath(os.path.join(self.root_dir, 'bin'))
+        found_path = find_external_executable(
+            'git',
+            vyloserve_bin=vyloserve_bin,
+            extra_paths=self._get_external_git_extra_paths(),
         )
 
         if found_path:
@@ -190,7 +174,7 @@ class GitManager:
         internal_version = ""
         if internal_installed:
             try:
-                res = subprocess.run([git_exe, '--version'], capture_output=True, text=True, creationflags=get_silent_flags())
+                res = subprocess.run([git_exe, '--version'], capture_output=True, text=True, creationflags=get_silent_flags(), timeout=5)
                 raw_ver = res.stdout.strip().replace('git version ', '')
                 internal_version = raw_ver.replace('.windows.', '.')
             except Exception: internal_version = "Unknown"
@@ -306,7 +290,7 @@ class GitManager:
             except OSError:
                 pass
         creation_flags = get_silent_flags()
-        res = subprocess.run([exe_path, "-y", f"-o{git_dir}"], capture_output=True, creationflags=creation_flags)
+        res = subprocess.run([exe_path, "-y", f"-o{git_dir}"], capture_output=True, creationflags=creation_flags, timeout=120)
         if res.returncode != 0:
             raise RuntimeError("Gagal mengekstrak PortableGit. File instalasi mungkin korup.")
         if os.path.exists(exe_path):
@@ -606,8 +590,8 @@ class GitManager:
         git_exe = self._get_git_exe()
         try:
             cflags = get_silent_flags()
-            name_res = subprocess.run([git_exe, 'config', '--global', 'user.name'], capture_output=True, text=True, creationflags=cflags)
-            email_res = subprocess.run([git_exe, 'config', '--global', 'user.email'], capture_output=True, text=True, creationflags=cflags)
+            name_res = subprocess.run([git_exe, 'config', '--global', 'user.name'], capture_output=True, text=True, creationflags=cflags, timeout=5)
+            email_res = subprocess.run([git_exe, 'config', '--global', 'user.email'], capture_output=True, text=True, creationflags=cflags, timeout=5)
             
             return {
                 "status": "success", 
@@ -625,8 +609,8 @@ class GitManager:
 
         try:
             cflags = get_silent_flags()
-            if name: subprocess.run([git_exe, 'config', '--global', 'user.name', name], creationflags=cflags)
-            if email: subprocess.run([git_exe, 'config', '--global', 'user.email', email], creationflags=cflags)
+            if name: subprocess.run([git_exe, 'config', '--global', 'user.name', name], creationflags=cflags, timeout=5)
+            if email: subprocess.run([git_exe, 'config', '--global', 'user.email', email], creationflags=cflags, timeout=5)
             self._log("backend.git.config_updated", "success")
             return {"status": "success"}
         except Exception as e:
@@ -843,10 +827,22 @@ class GitManager:
             curr_name = current_config.get("data", {}).get("name", "")
             curr_email = current_config.get("data", {}).get("email", "")
 
+        valid_accounts = [acc for acc in accounts if isinstance(acc, dict)]
+        vpn_hosts = {
+            acc.get("endpoint", DEFAULT_GIT_HOST)
+            for acc in valid_accounts
+            if acc.get("requires_vpn", False)
+        }
+        vpn_status_map = probe_hosts_reachability(
+            vpn_hosts,
+            probe_fn=check_host_reachability,
+            executor_cls=concurrent.futures.ThreadPoolExecutor,
+            timeout=1.0,
+            max_workers=8,
+        )
+
         safe_accounts = []
-        for acc in accounts:
-            if not isinstance(acc, dict):
-                continue
+        for acc in valid_accounts:
             acc_id = acc.get("id", "")
             u_name = acc.get("username", "")
             u_email = acc.get("email", "")
@@ -854,12 +850,8 @@ class GitManager:
             is_def = (acc_id == default_id) or acc.get("is_default", False)
             is_push_active = bool(curr_name and curr_email and (u_name == curr_name) and (u_email == curr_email))
             req_vpn = bool(acc.get("requires_vpn", False))
-            vpn_reachable = True
-            if req_vpn:
-                try:
-                    vpn_reachable = check_host_reachability(acc.get("endpoint", DEFAULT_GIT_HOST), timeout=1.0).get("reachable", False)
-                except Exception:
-                    vpn_reachable = False
+            endpoint = acc.get("endpoint", DEFAULT_GIT_HOST)
+            vpn_reachable = vpn_status_map.get(endpoint, False) if req_vpn else True
 
             safe_accounts.append({
                 "id": acc_id,

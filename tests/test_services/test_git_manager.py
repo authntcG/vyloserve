@@ -24,47 +24,24 @@ def test_git_get_status(mock_run, git_manager):
                 assert res['version'] == '2.45.1.1'
 
 @patch('core.services.git_manager.subprocess.run')
-@patch('core.services.git_manager.winreg.OpenKey')
-@patch('core.services.git_manager.winreg.QueryValueEx')
-def test_check_external_installation(mock_query, mock_open, mock_run, git_manager):
-    # Test fallback through all find methods
-    
-    def run_side_effect(cmd, *args, **kwargs):
-        cmd_str = cmd if isinstance(cmd, str) else cmd[0]
-        if 'where' in cmd_str:
-            return MagicMock(returncode=0, stdout="C:\\Program Files\\Git\\cmd\\git.exe\n")
-        else:
-            return MagicMock(returncode=0, stdout="git version 2.0.0")
+def test_check_external_installation(mock_run, git_manager):
+    mock_run.return_value = MagicMock(returncode=0, stdout="git version 2.45.1")
 
-    mock_run.side_effect = run_side_effect
-    
-    with patch('sys.platform', 'win32'):
-        # 1. via where
+    with patch('core.services.git_manager.sys.platform', 'win32'), \
+         patch('core.services.git_manager.find_external_executable', return_value="C:\\Program Files\\Git\\cmd\\git.exe") as mock_find:
         res1 = git_manager._check_external_installation()
         assert res1['exists'] is True
         assert res1['path'] == "C:\\Program Files\\Git\\cmd\\git.exe"
-        
-        # 2. via registry (simulate where failing)
-        def run_side_effect2(cmd, *args, **kwargs):
-            cmd_str = cmd if isinstance(cmd, str) else cmd[0]
-            if 'where' in cmd_str:
-                return MagicMock(returncode=1, stdout="")
-            else:
-                return MagicMock(returncode=0, stdout="git version 2.0.0")
-                
-        mock_run.side_effect = run_side_effect2
-        mock_query.return_value = ("C:\\Program Files\\Git", 1)
-        with patch('core.services.git_manager.os.path.exists', return_value=True):
-            res2 = git_manager._check_external_installation()
-            assert res2['exists'] is True
-            assert "git.exe" in res2['path']
-            
-        # 3. via hardcoded (simulate where and registry failing)
-        mock_query.side_effect = Exception("Not found")
-        with patch('core.services.git_manager.os.path.exists', side_effect=lambda p: "Program Files\\Git" in p):
-            res3 = git_manager._check_external_installation()
-            assert res3['exists'] is True
-            assert "git.exe" in res3['path']
+        assert res1['version'] == "2.45.1"
+        assert mock_find.call_args.args[0] == 'git'
+        assert mock_run.call_args.kwargs['timeout'] == 5
+
+    with patch('core.services.git_manager.sys.platform', 'linux'), \
+         patch('core.services.git_manager.find_external_executable', return_value="/usr/bin/git") as mock_find:
+        res2 = git_manager._check_external_installation()
+        assert res2['exists'] is True
+        assert res2['path'] == "/usr/bin/git"
+        assert '/usr/bin' in (mock_find.call_args.kwargs.get('extra_paths') or [])
 
 @patch('core.services.git_manager.download_advanced')
 @patch.object(GitManager, '_extract_sfx')
@@ -227,7 +204,7 @@ def test_validate_git_binary_swallows_exception(git_manager):
 
 def test_check_external_installation_returns_not_found_when_validation_fails(git_manager):
     """found_path ditemukan tapi validasi versi gagal -> tetap laporkan exists=False."""
-    with patch.object(git_manager, '_find_via_where', return_value="C:\\git.exe"):
+    with patch('core.services.git_manager.find_external_executable', return_value="C:\\git.exe"):
         with patch.object(git_manager, '_validate_git_binary', return_value=None):
             res = git_manager._check_external_installation()
     assert res == {"exists": False, "version": "Unknown", "path": ""}
@@ -374,20 +351,17 @@ def test_set_git_config_handles_exception(git_manager):
 # ==========================================
 
 def test_git_get_status_silent_suppresses_logs(git_manager, mock_api):
-    with patch.object(git_manager, '_find_via_where', return_value="C:\\Program Files\\Git\\cmd\\git.exe"), \
+    with patch('core.services.git_manager.find_external_executable', return_value="C:\\Program Files\\Git\\cmd\\git.exe"), \
          patch.object(git_manager, '_validate_git_binary', return_value={"exists": True, "version": "2.45.0", "path": "C:\\Program Files\\Git\\cmd\\git.exe"}), \
-         patch('os.path.exists', return_value=False):
+         patch('core.services.git_manager.os.path.exists', return_value=False):
         res = git_manager.get_git_status(silent=True)
         assert res['installed'] is False
         assert res['external']['exists'] is True
         mock_api.emit_log.assert_not_called()
 
 def test_git_get_status_non_silent_emits_logs(git_manager, mock_api):
-    with patch.object(git_manager, '_find_via_which', return_value=None), \
-         patch.object(git_manager, '_find_via_where', return_value=None), \
-         patch.object(git_manager, '_find_via_registry', return_value=None), \
-         patch.object(git_manager, '_find_via_hardcoded', return_value=None), \
-         patch('os.path.exists', return_value=False):
+    with patch('core.services.git_manager.find_external_executable', return_value=None), \
+         patch('core.services.git_manager.os.path.exists', return_value=False):
         res = git_manager.get_git_status(silent=False)
         assert res['installed'] is False
         mock_api.emit_log.assert_any_call("backend.git.scanning_external", "info", None)
@@ -871,6 +845,37 @@ def test_get_git_accounts_vpn_probing(git_manager):
         acc = res["accounts"][0]
         assert acc["requires_vpn"] is True
         assert acc["vpn_reachable"] is False
+
+
+def test_get_git_accounts_deduplicates_and_parallelizes_vpn_probes(git_manager):
+    import concurrent.futures
+    mock_config = {
+        "accounts": [
+            {"id": "1", "endpoint": "git.corp.local", "username": "u1", "requires_vpn": True},
+            {"id": "2", "endpoint": "git.corp.local", "username": "u2", "requires_vpn": True},
+            {"id": "3", "endpoint": "git2.corp.local", "username": "u3", "requires_vpn": True},
+            {"id": "4", "endpoint": "github.com", "username": "u4", "requires_vpn": False},
+        ],
+        "default_account_id": "1",
+    }
+
+    def fake_probe(host, timeout=1.0):
+        return {"reachable": host == "git.corp.local", "host": host}
+
+    with patch.object(git_manager, "_read_accounts_file", return_value=mock_config), \
+         patch.object(git_manager, "get_git_config", return_value={"status": "success", "data": {}}), \
+         patch("core.services.git_manager.check_host_reachability", side_effect=fake_probe) as mock_probe, \
+         patch("core.services.git_manager.concurrent.futures.ThreadPoolExecutor", wraps=concurrent.futures.ThreadPoolExecutor) as mock_pool:
+        res = git_manager.get_git_accounts()
+
+    assert res["status"] == "success"
+    assert mock_probe.call_count == 2  # Deduplicated: git.corp.local + git2.corp.local only
+    mock_pool.assert_called_once_with(max_workers=8)
+    by_id = {a["id"]: a for a in res["accounts"]}
+    assert by_id["1"]["vpn_reachable"] is True
+    assert by_id["2"]["vpn_reachable"] is True
+    assert by_id["3"]["vpn_reachable"] is False
+    assert by_id["4"]["vpn_reachable"] is True
 
 
 def test_get_git_account_projects_vpn_unreachable_short_circuit(git_manager, tmp_path):

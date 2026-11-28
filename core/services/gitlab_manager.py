@@ -6,6 +6,7 @@ import urllib.request
 import json
 import re
 import time
+import concurrent.futures
 from typing import Optional, Dict, Any, List, Tuple
 
 from core.utils.system_utils import (
@@ -23,7 +24,7 @@ from core.utils.file_utils import (
     write_json,
 )
 from core.utils.cancellation import InstallationManager, OperationCancelledError
-from core.utils.network_utils import is_network_error, check_host_reachability
+from core.utils.network_utils import is_network_error, check_host_reachability, probe_hosts_reachability
 
 GLAB_EXE = "glab.exe" if sys.platform == "win32" else "glab"
 DEFAULT_GITLAB_HOST = "gitlab.com"
@@ -98,6 +99,7 @@ class GitLabManager:
                 capture_output=True,
                 text=True,
                 creationflags=get_silent_flags(),
+                timeout=5,
             )
             if res.returncode == 0:
                 for line in res.stdout.strip().split("\n"):
@@ -1212,10 +1214,22 @@ class GitLabManager:
         except Exception:
             pass
 
+        valid_accounts = [acc for acc in accounts if isinstance(acc, dict)]
+        vpn_hosts = {
+            acc.get("host", DEFAULT_GITLAB_HOST)
+            for acc in valid_accounts
+            if acc.get("requires_vpn", False)
+        }
+        vpn_status_map = probe_hosts_reachability(
+            vpn_hosts,
+            probe_fn=check_host_reachability,
+            executor_cls=concurrent.futures.ThreadPoolExecutor,
+            timeout=1.0,
+            max_workers=8,
+        )
+
         safe_accounts = []
-        for acc in accounts:
-            if not isinstance(acc, dict):
-                continue
+        for acc in valid_accounts:
             acc_id = acc.get("id", "")
             u_name = acc.get("username", "")
             g_name = acc.get("git_name", u_name)
@@ -1226,12 +1240,8 @@ class GitLabManager:
                 curr_name and curr_email and (curr_name in (u_name, g_name)) and (curr_email == g_email)
             )
             req_vpn = bool(acc.get("requires_vpn", False))
-            vpn_reachable = True
-            if req_vpn:
-                try:
-                    vpn_reachable = check_host_reachability(acc.get("host", DEFAULT_GITLAB_HOST), timeout=1.0).get("reachable", False)
-                except Exception:
-                    vpn_reachable = False
+            acc_host = acc.get("host", DEFAULT_GITLAB_HOST)
+            vpn_reachable = vpn_status_map.get(acc_host, False) if req_vpn else True
 
             safe_accounts.append({
                 "id": acc_id,

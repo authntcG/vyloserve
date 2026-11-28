@@ -638,7 +638,12 @@ class ProjectManager:
         if not os.path.exists(composer_path):
             self._log("backend.project.downloading_composer", "warn")
             try:
-                urllib.request.urlretrieve("https://getcomposer.org/download/latest-stable/composer.phar", composer_path)
+                req = urllib.request.Request(
+                    "https://getcomposer.org/download/latest-stable/composer.phar",
+                    headers={"User-Agent": USER_AGENT},
+                )
+                with urllib.request.urlopen(req, timeout=30) as resp, open(composer_path, "wb") as out_f:
+                    shutil.copyfileobj(resp, out_f)
                 self._log("backend.project.composer_download_success", "success")
             except Exception as e:
                 self._log("backend.project.composer_download_failed", "error", {"e": str(e)})

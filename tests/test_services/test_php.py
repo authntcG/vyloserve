@@ -696,7 +696,7 @@ def test_check_system_php_windows_returns_empty(php_mgr):
 
 def test_check_system_php_linux_not_found(php_mgr):
     with patch('core.services.php.sys.platform', 'linux'):
-        with patch('core.services.php.shutil.which', return_value=None):
+        with patch('core.services.php.find_external_executable', return_value=None):
             info = php_mgr._check_system_php()
             assert info["exists"] is False
             assert info["version"] == ""
@@ -707,7 +707,7 @@ def test_check_system_php_linux_found_stopped(php_mgr):
     mock_run_mem = MagicMock(stdout="512M", stderr="")
     
     with patch('core.services.php.sys.platform', 'linux'):
-        with patch('core.services.php.shutil.which', return_value="/usr/bin/php"):
+        with patch('core.services.php.find_external_executable', side_effect=lambda cmd, **kw: "/usr/bin/php" if cmd == "php" else None):
             with patch('core.services.php.subprocess.run', side_effect=[mock_run_version, mock_run_mem]):
                 with patch('psutil.process_iter', return_value=[]):
                     info = php_mgr._check_system_php()
@@ -726,7 +726,7 @@ def test_check_system_php_linux_found_running(php_mgr):
     mock_proc.info = {'name': 'php-fpm8.2', 'exe': '/usr/sbin/php-fpm8.2'}
     
     with patch('core.services.php.sys.platform', 'linux'):
-        with patch('core.services.php.shutil.which', return_value="/usr/bin/php"):
+        with patch('core.services.php.find_external_executable', side_effect=lambda cmd, **kw: "/usr/bin/php" if cmd == "php" else None):
             with patch('core.services.php.subprocess.run', side_effect=[mock_run_version, mock_run_mem]):
                 with patch('psutil.process_iter', return_value=[mock_proc]):
                     info = php_mgr._check_system_php()
@@ -792,8 +792,12 @@ def test_php_get_versions_linux_system_package(php_mgr):
 def test_php_install_composer_creates_bat_and_sh(php_mgr, tmp_path):
     target_dir = str(tmp_path / "php_8_2")
     os.makedirs(target_dir, exist_ok=True)
-    with patch('urllib.request.urlretrieve'):
+    mock_resp = MagicMock()
+    mock_resp.read.side_effect = [b"#!/usr/bin/env php\n", b""]
+    with patch('core.services.php.urllib.request.urlopen') as mock_urlopen:
+        mock_urlopen.return_value.__enter__.return_value = mock_resp
         php_mgr._install_composer(target_dir)
+    assert mock_urlopen.call_args.kwargs['timeout'] == 30
 
     bat_file = os.path.join(target_dir, "composer.bat")
     assert os.path.exists(bat_file)

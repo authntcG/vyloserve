@@ -4,6 +4,7 @@ import re
 import shutil
 import time
 import subprocess
+import urllib.request
 from typing import Optional
 
 # ---> IMPORT UTILITIES (DRY PRINCIPLE) <---
@@ -13,6 +14,7 @@ from core.utils.system_utils import (
     run_silent_command,
     open_path_in_file_manager,
     kill_process_tree,
+    find_external_executable,
 )
 from core.utils.file_utils import (
     read_json, download_advanced, extract_archive, safe_rmtree,
@@ -39,6 +41,7 @@ class PhpManager:
         self.base_dir = os.path.join(get_project_root(), 'bin', 'php')
         os.makedirs(self.base_dir, exist_ok=True)
         self.processes = {}
+        self._system_php_meta_cache: dict[str, tuple[str, str]] = {}
 
     def _log(self, msg: str, level: str = "info", args: dict = None):
         if hasattr(self, 'api') and self.api: self.api.emit_log(msg, level, args)
@@ -58,15 +61,16 @@ class PhpManager:
         return port, memory_limit
 
     def _find_system_php_binary(self, clean_paths: list, vyloserve_bin: str) -> Optional[str]:
-        for cand in ['php', 'php8.3', 'php8.2', 'php8.1', 'php8.0', 'php7.4']:
-            found = shutil.which(cand, path=os.pathsep.join(clean_paths))
+        extra_dirs = [d for d in ('/usr/bin', '/usr/local/bin', '/usr/sbin') if d in clean_paths] or ['/usr/bin', '/usr/local/bin', '/usr/sbin']
+        for cand in ('php', 'php8.3', 'php8.2', 'php8.1', 'php8.0', 'php7.4'):
+            found = find_external_executable(cand, vyloserve_bin=vyloserve_bin, extra_paths=extra_dirs)
             if found:
-                real_target = os.path.normpath(os.path.realpath(found)).lower()
-                if not real_target.startswith(vyloserve_bin) and vyloserve_bin not in real_target:
-                    return found
+                return found
         return None
 
     def _probe_system_php_meta(self, found_path: str) -> tuple:
+        if found_path in self._system_php_meta_cache:
+            return self._system_php_meta_cache[found_path]
         version_str = "Unknown"
         memory_limit = "128M"
         cflags = subprocess.CREATE_NO_WINDOW if sys.platform == 'win32' else 0
@@ -88,16 +92,18 @@ class PhpManager:
                 memory_limit = out_mem
         except Exception:
             pass
+        self._system_php_meta_cache[found_path] = (version_str, memory_limit)
         return version_str, memory_limit
 
     def _is_system_php_fpm_running(self, vyloserve_bin: str) -> bool:
+        vylo_lower = vyloserve_bin.lower()
         try:
             import psutil
             for proc in psutil.process_iter(['name', 'exe']):
                 try:
                     pname = (proc.info.get('name') or '').lower()
                     pexe = (proc.info.get('exe') or '').lower()
-                    if 'php-fpm' in pname and vyloserve_bin not in pexe:
+                    if 'php-fpm' in pname and vylo_lower not in pexe:
                         return True
                 except (psutil.NoSuchProcess, psutil.AccessDenied):
                     pass
@@ -112,8 +118,9 @@ class PhpManager:
         if sys.platform == 'win32':
             return {"exists": False, "version": "", "path": "", "status": "stopped", "memory_limit": ""}
 
-        vyloserve_bin = os.path.normpath(os.path.join(get_project_root(), 'bin')).lower()
-        clean_paths = [p for p in os.environ.get('PATH', '').split(os.pathsep) if p and vyloserve_bin not in p.lower()]
+        vyloserve_bin = os.path.normpath(os.path.join(get_project_root(), 'bin'))
+        vylo_lower = vyloserve_bin.lower()
+        clean_paths = [p for p in os.environ.get('PATH', '').split(os.pathsep) if p and vylo_lower not in p.lower()]
         for std_dir in ['/usr/bin', '/usr/local/bin', '/usr/sbin']:
             if std_dir not in clean_paths and os.path.isdir(std_dir):
                 clean_paths.append(std_dir)
@@ -243,17 +250,17 @@ class PhpManager:
 
         try:
             if apt_get:
-                run_silent_command([pkexec, apt_get, "update"])
+                run_silent_command([pkexec, apt_get, "update"], timeout=120)
                 self._progress(50, MSG_PHP_LINUX_INSTALLING)
                 pkgs = ["php", "php-cli", "php-fpm", "php-common", "php-mbstring", "php-curl", "php-xml"]
-                res = subprocess.run([pkexec, apt_get, "install", "-y", *pkgs], capture_output=True, text=True)
+                res = subprocess.run([pkexec, apt_get, "install", "-y", *pkgs], capture_output=True, text=True, timeout=120)
             elif dnf:
                 self._progress(50, MSG_PHP_LINUX_INSTALLING)
                 pkgs = ["php", "php-cli", "php-fpm", "php-common", "php-mbstring", "php-xml"]
-                res = subprocess.run([pkexec, dnf, "install", "-y", *pkgs], capture_output=True, text=True)
+                res = subprocess.run([pkexec, dnf, "install", "-y", *pkgs], capture_output=True, text=True, timeout=120)
             elif pacman:
                 self._progress(50, MSG_PHP_LINUX_INSTALLING)
-                res = subprocess.run([pkexec, pacman, "-S", "--noconfirm", "php", "php-fpm"], capture_output=True, text=True)
+                res = subprocess.run([pkexec, pacman, "-S", "--noconfirm", "php", "php-fpm"], capture_output=True, text=True, timeout=120)
             else:
                 return {"status": "error", "message": "backend.php.unsupported_linux_distro"}
 
@@ -314,10 +321,11 @@ class PhpManager:
     
     def _install_composer(self, target_dir: str):
         self._progress(95, "backend.php.installing_composer")
-        import urllib.request
         composer_url = "https://getcomposer.org/composer.phar"
         composer_phar = os.path.join(target_dir, 'composer.phar')
-        urllib.request.urlretrieve(composer_url, composer_phar)
+        req = urllib.request.Request(composer_url, headers={'User-Agent': 'Mozilla/5.0'})
+        with urllib.request.urlopen(req, timeout=30) as resp, open(composer_phar, 'wb') as out_f:
+            shutil.copyfileobj(resp, out_f)
         
         composer_bat = os.path.join(target_dir, 'composer.bat')
         with open(composer_bat, 'w') as f:
@@ -704,13 +712,13 @@ class PhpManager:
         try:
             with open(temp_pool, 'w', encoding='utf-8') as f:
                 f.write(pool_content)
-            res = subprocess.run([pkexec, "cp", temp_pool, conf_file], capture_output=True)
+            res = subprocess.run([pkexec, "cp", temp_pool, conf_file], capture_output=True, timeout=15)
             if res.returncode == 0:
-                subprocess.run([pkexec, "chmod", "644", conf_file], capture_output=True)
+                subprocess.run([pkexec, "chmod", "644", conf_file], capture_output=True, timeout=15)
                 systemctl = shutil.which("systemctl")
                 svc_name = f"php{short_ver}-fpm" if short_ver else "php-fpm"
                 if systemctl:
-                    subprocess.run([pkexec, systemctl, "reload", svc_name], capture_output=True)
+                    subprocess.run([pkexec, systemctl, "reload", svc_name], capture_output=True, timeout=15)
         except Exception:
             pass
         finally:
@@ -721,11 +729,11 @@ class PhpManager:
     @staticmethod
     def _run_systemctl_action(systemctl: Optional[str], pkexec: Optional[str], action: str, svc: str) -> bool:
         if systemctl:
-            res = subprocess.run([systemctl, action, svc], capture_output=True)
+            res = subprocess.run([systemctl, action, svc], capture_output=True, timeout=15)
             if res.returncode == 0:
                 return True
             if pkexec:
-                res_pk = subprocess.run([pkexec, systemctl, action, svc], capture_output=True)
+                res_pk = subprocess.run([pkexec, systemctl, action, svc], capture_output=True, timeout=15)
                 if res_pk.returncode == 0:
                     return True
         return False
@@ -753,7 +761,7 @@ class PhpManager:
             if self._run_systemctl_action(systemctl, pkexec, action, svc):
                 return True
         if not enable:
-            subprocess.run(['pkill', '-f', 'php-fpm'], capture_output=True)
+            subprocess.run(['pkill', '-f', 'php-fpm'], capture_output=True, timeout=15)
             return True
         return False
 

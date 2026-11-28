@@ -810,6 +810,38 @@ def test_get_gitlab_accounts_vpn_probing(manager):
         assert acc["vpn_reachable"] is False
 
 
+def test_get_gitlab_accounts_deduplicates_and_parallelizes_vpn_probes(manager):
+    import concurrent.futures
+    mock_config = {
+        "default_host": "gitlab.corp.local",
+        "default_account_id": "1",
+        "accounts": [
+            {"id": "1", "host": "gitlab.corp.local", "username": "u1", "requires_vpn": True},
+            {"id": "2", "host": "gitlab.corp.local", "username": "u2", "requires_vpn": True},
+            {"id": "3", "host": "gitlab2.corp.local", "username": "u3", "requires_vpn": True},
+            {"id": "4", "host": "gitlab.com", "username": "u4", "requires_vpn": False},
+        ],
+    }
+
+    def fake_probe(host, timeout=1.0):
+        return {"reachable": host == "gitlab.corp.local", "host": host}
+
+    with patch.object(manager, "_read_config", return_value=mock_config), \
+         patch("core.services.git_manager.GitManager.get_git_config", return_value={"status": "success", "data": {}}), \
+         patch("core.services.gitlab_manager.check_host_reachability", side_effect=fake_probe) as mock_probe, \
+         patch("core.services.gitlab_manager.concurrent.futures.ThreadPoolExecutor", wraps=concurrent.futures.ThreadPoolExecutor) as mock_pool:
+        res = manager.get_gitlab_accounts()
+
+    assert res["status"] == "success"
+    assert mock_probe.call_count == 2
+    mock_pool.assert_called_once_with(max_workers=8)
+    by_id = {a["id"]: a for a in res["accounts"]}
+    assert by_id["1"]["vpn_reachable"] is True
+    assert by_id["2"]["vpn_reachable"] is True
+    assert by_id["3"]["vpn_reachable"] is False
+    assert by_id["4"]["vpn_reachable"] is True
+
+
 def test_get_recent_issues_vpn_unreachable_short_circuit(manager):
     mock_config = {
         "default_host": "git.neuron.id",

@@ -551,7 +551,7 @@ class Api:
     
     def get_all_services_status(self) -> Dict[str, Any]:
         """ Mengambil metrik hardware dan status seluruh engine """
-        cpu_usage = psutil.cpu_percent(interval=0.1)
+        cpu_usage = psutil.cpu_percent(interval=None)
         ram_usage = psutil.virtual_memory().percent
 
         return {
