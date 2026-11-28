@@ -969,3 +969,19 @@ class TunnelsManager:
             if is_network_error(e):
                 res["is_offline"] = True
             return res
+
+
+def stop_active_tunnels(tunnels: Any) -> None:
+    """Menghentikan seluruh tunnel aktif (zrok dan cloudflare) pada instance TunnelsManager."""
+    if not tunnels:
+        return
+    for attr_name, stop_method in (
+        ("active_shares", "stop_zrok_share"),
+        ("active_cloudflare_shares", "stop_cloudflare_share"),
+    ):
+        for share_id in list(getattr(tunnels, attr_name, None) or ()):
+            try:
+                getattr(tunnels, stop_method)(share_id)
+            except Exception:
+                pass
+

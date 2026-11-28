@@ -274,3 +274,19 @@ def test_mail_sandbox_lock_and_status_avoids_full_json_parse(mail_manager):
     assert status_after_clear["total_messages"] == 0
     assert status_after_clear["unread_count"] == 0
 
+
+def test_mail_sandbox_emits_via_api_helper_instead_of_evaluate_js(mail_manager, api_mock):
+    """_handle_raw_email harus memanggil api.emit_mail_received, bukan api._window.evaluate_js langsung."""
+    raw_email = b"From: dev@vyloserve.local\r\nTo: app@vyloserve.local\r\nSubject: Event Helper\r\n\r\nBody"
+    mail_manager._handle_raw_email("dev@vyloserve.local", ["app@vyloserve.local"], raw_email)
+
+    api_mock._window.evaluate_js.assert_not_called()
+    api_mock.emit_mail_received.assert_called_once()
+    payload = api_mock.emit_mail_received.call_args[0][0]
+    assert payload["subject"] == "Event Helper"
+    assert payload["sender"] == "dev@vyloserve.local"
+    assert "id" in payload
+    assert "timestamp" in payload
+    assert "size_bytes" in payload
+
+

@@ -401,6 +401,10 @@ class AppLifecycle:
                 pass
         self.ipc_listener = None
 
+    def _stop_tunnels(self):
+        from core.services.tunnels import stop_active_tunnels
+        stop_active_tunnels(getattr(self.api, 'tunnels', None))
+
     def _stop_all_services(self):
         for stop_func in (
             lambda: self.api.stop_log_watcher(),
@@ -409,6 +413,9 @@ class AppLifecycle:
             lambda: self.api.database.stop_all(),
             lambda: getattr(self.api, 'terminal', None) and self.api.terminal.cleanup_all(),
             lambda: getattr(self.api, 'project', None) and self.api.project.stop_all_project_servers(),
+            lambda: getattr(self.api, 'mail_sandbox', None) and self.api.mail_sandbox.stop_server(),
+            lambda: getattr(self.api, 'webhook_inspector', None) and self.api.webhook_inspector.stop_listener(),
+            self._stop_tunnels,
         ):
             try:
                 stop_func()

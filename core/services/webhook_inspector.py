@@ -70,7 +70,10 @@ class _WebhookRequestHandler(BaseHTTPRequestHandler):
             "timestamp": int(time.time()),
         }
 
-        inspector._record_webhook(item)
+        try:
+            inspector._record_webhook(item)
+        except Exception:
+            pass
 
         # 5. Respond with configured response
         resp_cfg = inspector.response_config
@@ -303,17 +306,17 @@ class WebhookInspectorManager:
         })
 
         # Emit real-time event to UI
-        if hasattr(self.api, '_window') and self.api._window:
-            safe_json = json.dumps({
-                "id": item["id"],
-                "method": item["method"],
-                "path": item["path"],
-                "timestamp": item["timestamp"],
-                "size_bytes": item["size_bytes"]
-            })
-            self.api._window.evaluate_js(
-                f"window.dispatchEvent(new CustomEvent('vylo_webhook_received', {{detail: {safe_json}}}))"
-            )
+        if self.api:
+            try:
+                self.api.emit_webhook_received({
+                    "id": item["id"],
+                    "method": item["method"],
+                    "path": item["path"],
+                    "timestamp": item["timestamp"],
+                    "size_bytes": item["size_bytes"]
+                })
+            except Exception:
+                pass
 
     def get_history(self) -> dict:
         try:

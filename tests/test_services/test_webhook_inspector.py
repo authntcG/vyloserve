@@ -355,3 +355,98 @@ def test_webhook_inspector_lock_and_status_avoids_full_json_parse(webhook_manage
         status_cleared = webhook_manager.get_status()
     assert status_cleared["total_captured"] == 0
 
+
+def test_webhook_inspector_emits_via_api_helper_instead_of_evaluate_js(webhook_manager, api_mock):
+    """_record_webhook harus memanggil api.emit_webhook_received, bukan api._window.evaluate_js langsung."""
+    item = {
+        "id": "wh_emit_1",
+        "method": "POST",
+        "path": "/hook/test",
+        "client_ip": "127.0.0.1",
+        "timestamp": 1700000001,
+        "size_bytes": 10,
+        "is_json": False,
+        "headers": {},
+        "query_params": {},
+        "body": "hello",
+        "json_data": None,
+    }
+    webhook_manager._record_webhook(item)
+
+    api_mock._window.evaluate_js.assert_not_called()
+    api_mock.emit_webhook_received.assert_called_once_with({
+        "id": "wh_emit_1",
+        "method": "POST",
+        "path": "/hook/test",
+        "timestamp": 1700000001,
+        "size_bytes": 10,
+    })
+
+
+def test_webhook_http_response_completes_even_if_emit_webhook_received_fails(webhook_manager, api_mock):
+    """HTTP response (send_response/headers/body) harus tetap selesai meski emit_webhook_received gagal."""
+    api_mock.emit_webhook_received.side_effect = RuntimeError("UI bridge closed")
+
+    server_mock = MagicMock()
+    server_mock.inspector_ref = webhook_manager
+
+    body_content = b'{"ok": true}'
+    headers_mock = MagicMock()
+    headers_mock.get = MagicMock(side_effect=lambda k, d=None: len(body_content) if k == "Content-Length" else d)
+    headers_mock.items = MagicMock(return_value=[("Content-Type", "application/json")])
+
+    handler = _WebhookRequestHandler.__new__(_WebhookRequestHandler)
+    handler.server = server_mock
+    handler.command = "POST"
+    handler.path = "/webhook/resilient"
+    handler.client_address = ("127.0.0.1", 50000)
+    handler.headers = headers_mock
+    handler.rfile = io.BytesIO(body_content)
+    handler.wfile = io.BytesIO()
+    handler.send_response = MagicMock()
+    handler.send_header = MagicMock()
+    handler.end_headers = MagicMock()
+
+    handler._handle_any_request()
+
+    handler.send_response.assert_called_once_with(200)
+    handler.end_headers.assert_called_once()
+    assert b"VyloServe" in handler.wfile.getvalue()
+    assert len(webhook_manager.get_history()["data"]) == 1
+
+
+def test_webhook_http_response_completes_even_if_record_webhook_raises():
+    """HTTP response tetap terkirim meski _record_webhook melempar exception."""
+    server_mock = MagicMock()
+    inspector_mock = MagicMock()
+    inspector_mock.response_config = {
+        "status_code": 202,
+        "content_type": "application/json",
+        "body": '{"accepted": true}',
+    }
+    inspector_mock._record_webhook.side_effect = RuntimeError("record error")
+    server_mock.inspector_ref = inspector_mock
+
+    headers_mock = MagicMock()
+    headers_mock.get = MagicMock(side_effect=lambda k, d=None: 0 if k == "Content-Length" else d)
+    headers_mock.items = MagicMock(return_value=[])
+
+    handler = _WebhookRequestHandler.__new__(_WebhookRequestHandler)
+    handler.server = server_mock
+    handler.command = "POST"
+    handler.path = "/webhook/fail-record"
+    handler.client_address = ("127.0.0.1", 50001)
+    handler.headers = headers_mock
+    handler.rfile = io.BytesIO(b"")
+    handler.wfile = io.BytesIO()
+    handler.send_response = MagicMock()
+    handler.send_header = MagicMock()
+    handler.end_headers = MagicMock()
+
+    handler._handle_any_request()
+
+    handler.send_response.assert_called_once_with(202)
+    handler.end_headers.assert_called_once()
+    assert handler.wfile.getvalue() == b'{"accepted": true}'
+
+

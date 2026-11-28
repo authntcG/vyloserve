@@ -18,7 +18,7 @@ from core.services.runtimes_manager import RuntimesManager
 from core.services.git_manager import GitManager
 from core.services.settings import SettingsManager
 from core.services.updater import UpdaterManager
-from core.services.tunnels import TunnelsManager
+from core.services.tunnels import TunnelsManager, stop_active_tunnels
 from core.services.markdown_viewer import MarkdownViewerManager
 from core.services.ai_assistant import AIAssistantManager
 from core.services.terminal import TerminalManager
@@ -45,6 +45,7 @@ NOTIFICATION_ICON_MAP = {
     "warning": "notify-warning.png",
     "info": "notify-info.png",
 }
+
 
 class Api:
     """
@@ -230,6 +231,27 @@ class Api:
             _execute()
         else:
             threading.Thread(target=_execute, daemon=True).start()
+
+    def _emit_custom_event(self, event_name: str, detail: Optional[Dict[str, Any]] = None):
+        """Menembakkan CustomEvent ke window UI melalui _safe_eval_js dengan sanitasi JSON."""
+        if self._is_shutting_down or not self._window:
+            return
+        safe_event = json.dumps(event_name)
+        safe_detail = json.dumps(detail if detail is not None else {})
+        script = f"window.dispatchEvent(new CustomEvent({safe_event}, {{detail: {safe_detail}}}));"
+        self._safe_eval_js(script)
+
+    def emit_mail_received(self, mail_dict: Dict[str, Any]):
+        """Menembakkan event real-time saat Mail Sandbox menangkap email baru."""
+        self._emit_custom_event("vylo_mail_received", mail_dict)
+
+    def emit_webhook_received(self, entry_dict: Dict[str, Any]):
+        """Menembakkan event real-time saat Webhook Inspector menangkap request baru."""
+        self._emit_custom_event("vylo_webhook_received", entry_dict)
+
+    def emit_update_ready(self, version: str = ""):
+        """Menembakkan event real-time saat installer update selesai diunduh dan siap dipasang."""
+        self._emit_custom_event("vylo_update_ready", {"version": version})
 
     def emit_log(self, message: str, level: str = "info", args: dict = None, source_override: Optional[str] = None):
         """
@@ -691,14 +713,15 @@ class Api:
     def close_app(self):
         """ Menutup aplikasi sepenuhnya lewat request frontend """
         self.emit_log("backend.api.closing_app", "warn")
-        try:
-            self.mail_sandbox.stop_server()
-        except Exception:
-            pass
-        try:
-            self.webhook_inspector.stop_listener()
-        except Exception:
-            pass
+        for stop_fn in (
+            lambda: getattr(self, 'mail_sandbox', None) and self.mail_sandbox.stop_server(),
+            lambda: getattr(self, 'webhook_inspector', None) and self.webhook_inspector.stop_listener(),
+            lambda: stop_active_tunnels(getattr(self, 'tunnels', None)),
+        ):
+            try:
+                stop_fn()
+            except Exception:
+                pass
         target_fn = self.quit_callback if hasattr(self, 'quit_callback') and self.quit_callback else (lambda: os._exit(0))
         threading.Thread(target=target_fn, daemon=True).start()
         return {"status": "success"}

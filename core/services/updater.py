@@ -308,8 +308,9 @@ class UpdaterManager:
             self.api.emit_progress(100, MSG_READY_TO_INSTALL, {})
 
             # Beri tahu UI bahwa update sudah siap di-install (pop modal)
-            if self.api._window:
-                self.api._window.evaluate_js("window.dispatchEvent(new CustomEvent('vylo_update_ready'))")
+            result_info = self.state.get("result")
+            version = result_info.get("version", "") if isinstance(result_info, dict) else ""
+            self.api.emit_update_ready(version)
 
         except OperationCancelledError:
             self.downloaded_file = None

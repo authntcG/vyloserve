@@ -2,7 +2,6 @@ import os
 import sys
 import time
 import uuid
-import json
 import socket
 import socketserver
 import threading
@@ -344,17 +343,14 @@ class MailSandboxManager:
             })
 
             # Emit real-time event to UI window
-            if hasattr(self.api, '_window') and self.api._window:
-                safe_json = json.dumps({
+            if self.api:
+                self.api.emit_mail_received({
                     "id": item["id"],
                     "subject": item["subject"],
                     "sender": item["sender"],
                     "timestamp": item["timestamp"],
                     "size_bytes": item["size_bytes"]
                 })
-                self.api._window.evaluate_js(
-                    f"window.dispatchEvent(new CustomEvent('vylo_mail_received', {{detail: {safe_json}}}))"
-                )
         except Exception as e:
             self._log(MSG_UNEXPECTED, "error", {"e": str(e)})
 

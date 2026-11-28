@@ -1,3 +1,4 @@
+import json
 import sys
 import pytest
 from unittest.mock import MagicMock, patch
@@ -927,6 +928,99 @@ def test_bootstrap_listener_and_health_report(api_instance):
     res2 = api_instance.get_startup_health_report()
     assert res2 == mock_report
     api_instance.health.run_startup_health_check.assert_called_once()  # still called once
+
+
+def test_emit_mail_received_uses_safe_eval_js_and_sanitizes(api_instance):
+    mock_window = MagicMock()
+    api_instance.set_window(mock_window)
+
+    payload = {
+        "id": "mail_1",
+        "subject": "Hello 'World' </script>",
+        "sender": "dev@example.com",
+        "timestamp": 1700000000,
+        "size_bytes": 128,
+    }
+    with patch.object(api_instance, "_safe_eval_js", wraps=api_instance._safe_eval_js) as spy_safe:
+        api_instance.emit_mail_received(payload)
+
+    spy_safe.assert_called_once()
+    mock_window.evaluate_js.assert_called_once()
+    script = mock_window.evaluate_js.call_args[0][0]
+    assert "vylo_mail_received" in script
+    assert json.dumps(payload) in script
+
+    # Suppressed when shutting down
+    mock_window.evaluate_js.reset_mock()
+    api_instance.set_shutting_down()
+    api_instance.emit_mail_received(payload)
+    mock_window.evaluate_js.assert_not_called()
+
+
+def test_emit_webhook_received_uses_safe_eval_js_and_sanitizes(api_instance):
+    mock_window = MagicMock()
+    api_instance.set_window(mock_window)
+
+    payload = {
+        "id": "wh_1",
+        "method": "POST",
+        "path": "/hook?x='1'",
+        "timestamp": 1700000000,
+        "size_bytes": 64,
+    }
+    with patch.object(api_instance, "_safe_eval_js", wraps=api_instance._safe_eval_js) as spy_safe:
+        api_instance.emit_webhook_received(payload)
+
+    spy_safe.assert_called_once()
+    mock_window.evaluate_js.assert_called_once()
+    script = mock_window.evaluate_js.call_args[0][0]
+    assert "vylo_webhook_received" in script
+    assert json.dumps(payload) in script
+
+    # Suppressed when window is None
+    mock_window.evaluate_js.reset_mock()
+    api_instance._window = None
+    api_instance.emit_webhook_received(payload)
+    mock_window.evaluate_js.assert_not_called()
+
+
+def test_emit_update_ready_uses_safe_eval_js_and_sanitizes(api_instance):
+    mock_window = MagicMock()
+    api_instance.set_window(mock_window)
+
+    version = "v1.2.3-alpha'\""
+    with patch.object(api_instance, "_safe_eval_js", wraps=api_instance._safe_eval_js) as spy_safe:
+        api_instance.emit_update_ready(version)
+
+    spy_safe.assert_called_once()
+    mock_window.evaluate_js.assert_called_once()
+    script = mock_window.evaluate_js.call_args[0][0]
+    assert "vylo_update_ready" in script
+    assert json.dumps({"version": version}) in script
+
+    # Suppressed when shutting down
+    mock_window.evaluate_js.reset_mock()
+    api_instance.set_shutting_down()
+    api_instance.emit_update_ready("v1.2.3")
+    mock_window.evaluate_js.assert_not_called()
+
+
+def test_close_app_stops_mail_webhook_and_tunnels(api_instance):
+    api_instance.mail_sandbox = MagicMock()
+    api_instance.webhook_inspector = MagicMock()
+    api_instance.tunnels = MagicMock()
+    api_instance.tunnels.active_shares = {"z1": {}}
+    api_instance.tunnels.active_cloudflare_shares = {"c1": {}}
+    api_instance.quit_callback = MagicMock()
+
+    res = api_instance.close_app()
+
+    assert res == {"status": "success"}
+    api_instance.mail_sandbox.stop_server.assert_called_once()
+    api_instance.webhook_inspector.stop_listener.assert_called_once()
+    api_instance.tunnels.stop_zrok_share.assert_called_once_with("z1")
+    api_instance.tunnels.stop_cloudflare_share.assert_called_once_with("c1")
+
 
 
 

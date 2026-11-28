@@ -925,5 +925,50 @@ def test_setup_windows_performance_optimizations_configures_edge_webview2(monkey
     mock_dialog_args.Accept.assert_called_once()
 
 
+# ==========================================
+# AppLifecycle._stop_all_services (mail_sandbox, webhook_inspector, tunnels)
+# ==========================================
+
+def test_stop_all_services_stops_mail_webhook_and_tunnels(mock_api):
+    """_stop_all_services harus menghentikan mail_sandbox, webhook_inspector, dan semua tunnel aktif."""
+    mock_api.tunnels.active_shares = {"zrok_1": {"process": MagicMock()}}
+    mock_api.tunnels.active_cloudflare_shares = {"cf_1": {"process": MagicMock()}}
+
+    lifecycle = AppLifecycle(mock_api, is_production=True)
+    lifecycle._stop_all_services()
+
+    mock_api.stop_log_watcher.assert_called_once()
+    mock_api.apache.stop_server.assert_called_once()
+    mock_api.php.stop_all.assert_called_once()
+    mock_api.database.stop_all.assert_called_once()
+    mock_api.terminal.cleanup_all.assert_called_once()
+    mock_api.project.stop_all_project_servers.assert_called_once()
+    mock_api.mail_sandbox.stop_server.assert_called_once()
+    mock_api.webhook_inspector.stop_listener.assert_called_once()
+    mock_api.tunnels.stop_zrok_share.assert_called_once_with("zrok_1")
+    mock_api.tunnels.stop_cloudflare_share.assert_called_once_with("cf_1")
+
+
+def test_stop_all_services_resilient_when_services_missing_or_raise(mock_api):
+    """Jika mail_sandbox/webhook_inspector/tunnels missing atau raise, service lain tetap dihentikan."""
+    del mock_api.mail_sandbox
+    mock_api.webhook_inspector.stop_listener.side_effect = RuntimeError("listener failure")
+    mock_api.tunnels.active_shares = {"z1": {}, "z2": {}}
+    mock_api.tunnels.active_cloudflare_shares = {"c1": {}}
+    mock_api.tunnels.stop_zrok_share.side_effect = [RuntimeError("z1 fail"), {"status": "success"}]
+
+    lifecycle = AppLifecycle(mock_api, is_production=True)
+    lifecycle._stop_all_services()
+
+    mock_api.tunnels.stop_zrok_share.assert_any_call("z1")
+    mock_api.tunnels.stop_zrok_share.assert_any_call("z2")
+    mock_api.tunnels.stop_cloudflare_share.assert_called_once_with("c1")
+
+    # Missing tunnels entirely should not raise
+    del mock_api.tunnels
+    lifecycle._stop_all_services()
+
+
+
 
 

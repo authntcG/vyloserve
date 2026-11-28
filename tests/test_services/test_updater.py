@@ -306,8 +306,8 @@ def test_download_thread_success_marks_ready_and_notifies_ui(mock_build_opener, 
     assert isinstance(mock_build_opener.call_args.args[0], _SafeRedirectHandler)
     assert mock_opener.open.call_args.kwargs.get("timeout") == 30
     updater.api.emit_progress.assert_called_with(100, "backend.updater.ready_to_install", {})
-    updater.api._window.evaluate_js.assert_called_once()
-    assert "vylo_update_ready" in updater.api._window.evaluate_js.call_args[0][0]
+    updater.api.emit_update_ready.assert_called_once_with("")
+    updater.api._window.evaluate_js.assert_not_called()
 
 @patch('core.services.updater.os.makedirs')
 @patch('core.services.updater.urllib.request.build_opener')
