@@ -157,10 +157,18 @@ class MailSandboxManager:
         self._server: Optional[_ThreadingSmtpServer] = None
         self._server_thread: Optional[threading.Thread] = None
         self._lock = threading.Lock()
+        self._total_messages = 0
+        self._unread_count = 0
 
         os.makedirs(self.data_dir, exist_ok=True)
         if not os.path.exists(self.storage_path):
             write_json(self.storage_path, [])
+        else:
+            self._sync_counts_from_messages(self._read_messages())
+
+    def _sync_counts_from_messages(self, messages: List[dict]) -> None:
+        self._total_messages = len(messages)
+        self._unread_count = sum(1 for m in messages if not m.get('is_read', False))
 
     def _log(self, msg: str, level: str = "info", args: dict = None):
         if hasattr(self, 'api') and self.api:
@@ -170,15 +178,18 @@ class MailSandboxManager:
     # SERVER LIFECYCLE
     # ==========================================
     def get_status(self) -> dict:
-        is_running = self._server is not None
-        messages = self._read_messages()
-        unread_count = sum(1 for m in messages if not m.get('is_read', False))
+        with self._lock:
+            is_running = self._server is not None
+            host = self.host
+            port = self.port
+            total_messages = self._total_messages
+            unread_count = self._unread_count
         return {
             "status": "success",
             "running": is_running,
-            "host": self.host,
-            "port": self.port,
-            "total_messages": len(messages),
+            "host": host,
+            "port": port,
+            "total_messages": total_messages,
             "unread_count": unread_count,
         }
 
@@ -244,7 +255,8 @@ class MailSandboxManager:
     def _save_messages(self, messages: List[dict]):
         # Enforce ring buffer of MAX_STORED_EMAILS
         trimmed = messages[:MAX_STORED_EMAILS]
-        write_json(self.storage_path, trimmed)
+        if write_json(self.storage_path, trimmed):
+            self._sync_counts_from_messages(trimmed)
 
     @staticmethod
     def _extract_part_payload(part) -> str:
@@ -351,7 +363,9 @@ class MailSandboxManager:
     # ==========================================
     def get_messages(self) -> dict:
         try:
-            messages = self._read_messages()
+            with self._lock:
+                messages = self._read_messages()
+                self._sync_counts_from_messages(messages)
             # Summary view without heavy raw_source or full html_body
             summaries = [
                 {
@@ -411,7 +425,11 @@ class MailSandboxManager:
 
     def send_test_email(self) -> dict:
         """Mengirim email pengujian multipart ke server SMTP lokal yang sedang berjalan"""
-        if self._server is None:
+        with self._lock:
+            is_running = self._server is not None
+            host = self.host
+            port = self.port
+        if not is_running:
             return {"status": "error", "message": "backend.mail_sandbox.not_running"}
 
         try:
@@ -427,16 +445,16 @@ class MailSandboxManager:
             plain_text = (
                 "Halo dari VyloServe Local SMTP Sandbox!\n\n"
                 "Ini adalah email percobaan untuk memverifikasi bahwa server SMTP lokal Anda "
-                "berjalan dengan sempurna di port " + str(self.port) + ".\n\n"
+                "berjalan dengan sempurna di port " + str(port) + ".\n\n"
                 "Semua email keluar dari aplikasi lokal (Laravel, WordPress, Node.js) akan ditangkap di sini."
             )
             html_text = f"""
             <div style="font-family: Arial, sans-serif; max-width: 560px; margin: 0 auto; padding: 24px; border: 1px solid #e2e8f0; rounded: 8px;">
                 <h2 style="color: #0284c7; margin-top: 0;">🚀 VyloServe Local SMTP Sandbox</h2>
-                <p>Halo Pengembang! Email percobaan berhasil ditangkap oleh server SMTP lokal Anda di <strong>port {self.port}</strong>.</p>
+                <p>Halo Pengembang! Email percobaan berhasil ditangkap oleh server SMTP lokal Anda di <strong>port {port}</strong>.</p>
                 <div style="background: #f8fafc; padding: 12px; border-left: 4px solid #0284c7; margin: 16px 0; font-family: monospace; font-size: 13px;">
                     MAIL_HOST=127.0.0.1<br>
-                    MAIL_PORT={self.port}<br>
+                    MAIL_PORT={port}<br>
                     MAIL_ENCRYPTION=null
                 </div>
                 <p style="color: #64748b; font-size: 13px;">Tidak ada email yang benar-benar dikirim ke internet. Seluruh data aman di komputer Anda.</p>
@@ -446,7 +464,7 @@ class MailSandboxManager:
             msg.attach(MIMEText(plain_text, 'plain', 'utf-8'))
             msg.attach(MIMEText(html_text, 'html', 'utf-8'))
 
-            with smtplib.SMTP(self.host, self.port, timeout=5) as client:
+            with smtplib.SMTP(host, port, timeout=5) as client:
                 client.sendmail(msg['From'], [msg['To']], msg.as_string())
 
             return {"status": "success", "message": "backend.mail_sandbox.test_email_sent"}

@@ -85,7 +85,7 @@ def test_read_json_empty_file_returns_default(tmp_path):
 def test_write_json_returns_false_on_failure(tmp_path):
     """Jika penulisan gagal (mis. disk penuh/permission), harus return False, bukan melempar exception."""
     test_file = os.path.join(tmp_path, "data.json")
-    with patch('builtins.open', side_effect=OSError("disk full")):
+    with patch('core.utils.file_utils.tempfile.NamedTemporaryFile', side_effect=OSError("disk full")):
         assert write_json(test_file, {"a": 1}) is False
 
 def test_read_log_tail_missing_file_returns_empty_string(tmp_path):
@@ -627,3 +627,90 @@ def test_validate_safe_identifier_and_https_url():
     assert validate_https_url("", {"github.com"}) is False
     assert validate_https_url(" https://github.com/app.exe", {"github.com"}) is False
     assert validate_https_url(None) is False  # type: ignore[arg-type]
+
+
+def test_write_json_atomic_uses_same_dir_temp_file_and_os_replace(tmp_path):
+    """write_json harus menulis ke temp file di direktori yang sama, fsync, lalu os.replace secara atomik."""
+    import tempfile as real_tempfile
+
+    target = str(tmp_path / "nested" / "config.json")
+    expected_dir = os.path.dirname(os.path.abspath(target))
+
+    with patch("core.utils.file_utils.tempfile.NamedTemporaryFile", wraps=real_tempfile.NamedTemporaryFile) as mock_tmp, \
+         patch("core.utils.file_utils.os.fsync", wraps=os.fsync) as mock_fsync, \
+         patch("core.utils.file_utils.os.replace", wraps=os.replace) as mock_replace:
+        ok = write_json(target, {"port": 8080})
+
+    assert ok is True
+    assert read_json(target, dict) == {"port": 8080}
+    mock_tmp.assert_called_once()
+    tmp_kwargs = mock_tmp.call_args.kwargs
+    assert tmp_kwargs["dir"] == expected_dir
+    assert tmp_kwargs["delete"] is False
+    mock_fsync.assert_called_once()
+    mock_replace.assert_called_once()
+    src_tmp, dst_target = mock_replace.call_args[0]
+    assert os.path.dirname(src_tmp) == expected_dir
+    assert dst_target == os.path.abspath(target)
+    assert not os.path.exists(src_tmp)
+
+
+def test_write_json_atomic_preserves_target_on_serialization_and_replace_error(tmp_path):
+    """Jika serialisasi atau os.replace gagal, file target tidak boleh terpotong/hilang dan temp file harus dibersihkan."""
+    target = str(tmp_path / "state.json")
+    assert write_json(target, {"stable": True}) is True
+
+    # Non-serializable payload must never truncate target or leave temp files
+    assert write_json(target, {"bad": object()}) is False
+    assert read_json(target, dict) == {"stable": True}
+    assert os.listdir(tmp_path) == ["state.json"]
+
+    # os.replace error must preserve target and clean up temp file
+    with patch("core.utils.file_utils.os.replace", side_effect=OSError("replace failed")):
+        assert write_json(target, {"stable": False}) is False
+    assert read_json(target, dict) == {"stable": True}
+    assert os.listdir(tmp_path) == ["state.json"]
+
+
+def test_write_json_atomic_concurrent_read_write_never_returns_empty(tmp_path):
+    """Concurrent write_json + read_json di bawah beban multi-thread tidak boleh membaca JSON kosong/parsial."""
+    import threading
+
+    target = str(tmp_path / "concurrent.json")
+    initial = [{"id": 0, "payload": "x" * 4096}]
+    assert write_json(target, initial) is True
+
+    stop_event = threading.Event()
+    read_anomalies = []
+    write_failures = []
+    read_count = 0
+
+    def writer():
+        for i in range(1, 80):
+            ok = write_json(target, [{"id": i, "payload": "x" * 4096}])
+            if not ok:
+                write_failures.append(i)
+        stop_event.set()
+
+    def reader():
+        nonlocal read_count
+        while not stop_event.is_set():
+            data = read_json(target, list)
+            read_count += 1
+            if not data or not isinstance(data[0], dict) or "id" not in data[0]:
+                read_anomalies.append(data)
+
+    readers = [threading.Thread(target=reader) for _ in range(2)]
+    writer_thread = threading.Thread(target=writer)
+    for r in readers:
+        r.start()
+    writer_thread.start()
+    writer_thread.join(timeout=10)
+    stop_event.set()
+    for r in readers:
+        r.join(timeout=5)
+
+    assert not write_failures, f"Concurrent write_json failures: {write_failures}"
+    assert read_count > 0
+    assert not read_anomalies, f"Observed empty/partial JSON reads: {read_anomalies[:5]}"
+

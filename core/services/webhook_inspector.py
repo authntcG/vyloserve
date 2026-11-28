@@ -147,10 +147,13 @@ class WebhookInspectorManager:
             "content_type": MIME_APPLICATION_JSON,
             "body": '{"status": "ok", "received_by": "VyloServe"}'
         }
+        self._total_captured = 0
 
         os.makedirs(self.data_dir, exist_ok=True)
         if not os.path.exists(self.storage_path):
             write_json(self.storage_path, [])
+        else:
+            self._total_captured = len(self._read_history())
 
     def _log(self, msg: str, level: str = "info", args: dict = None):
         if hasattr(self, 'api') and self.api:
@@ -160,17 +163,22 @@ class WebhookInspectorManager:
     # LISTENER LIFECYCLE
     # ==========================================
     def get_status(self) -> dict:
-        is_running = self._server is not None
-        history = self._read_history()
+        with self._lock:
+            is_running = self._server is not None
+            host = self.host
+            port = self.port
+            total_captured = self._total_captured
+            tunnel_url = self.tunnel_public_url or ""
+            response_config = dict(self.response_config)
         return {
             "status": "success",
             "running": is_running,
-            "host": self.host,
-            "port": self.port,
-            "total_captured": len(history),
-            "tunnel_active": bool(self.tunnel_public_url),
-            "tunnel_url": self.tunnel_public_url or "",
-            "response_config": self.response_config
+            "host": host,
+            "port": port,
+            "total_captured": total_captured,
+            "tunnel_active": bool(tunnel_url),
+            "tunnel_url": tunnel_url,
+            "response_config": response_config
         }
 
     def start_listener(self, port: int = DEFAULT_WEBHOOK_PORT) -> dict:
@@ -280,7 +288,8 @@ class WebhookInspectorManager:
 
     def _save_history(self, history: List[dict]):
         trimmed = history[:MAX_STORED_WEBHOOKS]
-        write_json(self.storage_path, trimmed)
+        if write_json(self.storage_path, trimmed):
+            self._total_captured = len(trimmed)
 
     def _record_webhook(self, item: dict):
         with self._lock:
@@ -308,7 +317,9 @@ class WebhookInspectorManager:
 
     def get_history(self) -> dict:
         try:
-            history = self._read_history()
+            with self._lock:
+                history = self._read_history()
+                self._total_captured = len(history)
             # Ringkasan cepat tanpa payload body raksasa
             summaries = [
                 {
@@ -331,7 +342,8 @@ class WebhookInspectorManager:
 
     def get_webhook_detail(self, webhook_id: str) -> dict:
         try:
-            history = self._read_history()
+            with self._lock:
+                history = self._read_history()
             item = next((h for h in history if h["id"] == webhook_id), None)
             if not item:
                 return {"status": "error", "message": "backend.webhook.not_found"}
@@ -350,24 +362,32 @@ class WebhookInspectorManager:
 
     def set_response_config(self, status_code: int = 200, content_type: str = MIME_APPLICATION_JSON, body: str = '{"status": "ok"}') -> dict:
         try:
-            self.response_config = {
+            new_config = {
                 "status_code": int(status_code),
                 "content_type": str(content_type),
                 "body": str(body)
             }
-            return {"status": "success", "message": "backend.webhook.config_updated", "data": self.response_config}
+            with self._lock:
+                self.response_config = new_config
+                snapshot = dict(self.response_config)
+            return {"status": "success", "message": "backend.webhook.config_updated", "data": snapshot}
         except Exception as e:
             return {"status": "error", "message": MSG_UNEXPECTED, "args": {"e": str(e)}}
 
     def get_response_config(self) -> dict:
-        return {"status": "success", "data": self.response_config}
+        with self._lock:
+            snapshot = dict(self.response_config)
+        return {"status": "success", "data": snapshot}
 
     def send_sample_webhook(self) -> dict:
         """Mengirim request POST contoh ke listener lokal untuk verifikasi cepat"""
-        if self._server is None:
+        with self._lock:
+            is_running = self._server is not None
+            port = self.port
+        if not is_running:
             return {"status": "error", "message": MSG_WEBHOOK_NOT_RUNNING}
 
-        target_url = f"http://127.0.0.1:{self.port}/api/webhook/sample-order"
+        target_url = f"http://127.0.0.1:{port}/api/webhook/sample-order"
         headers = {
             "Content-Type": MIME_APPLICATION_JSON,
             "X-VyloServe-Signature": "sha256=abcdef1234567890",

@@ -173,3 +173,47 @@ def test_django_scaffolding_and_settings_flow(project_manager, tmp_path):
         assert "call .venv\\Scripts\\activate.bat" in bat_content
         assert "python manage.py runserver 127.0.0.1:8000" in bat_content
         assert "pause" in bat_content
+
+
+def test_get_all_running_project_servers_exited_process_does_not_raise(project_manager):
+    """
+    Regresi: get_all_running_project_servers tidak boleh melempar
+    'RuntimeError: dictionary changed size during iteration' ketika salah satu
+    server sudah keluar (poll() is not None) dan dibersihkan dari _running_servers.
+    """
+    assert hasattr(project_manager, "_state_lock")
+
+    exited_proc = MagicMock()
+    exited_proc.poll.return_value = 1
+    exited_handle = MagicMock()
+
+    alive_proc = MagicMock()
+    alive_proc.poll.return_value = None
+
+    project_manager._running_servers["proj_dead"] = {
+        "process": exited_proc,
+        "pid": 1111,
+        "port": 3001,
+        "file_handle": exited_handle,
+        "start_time": time.time() - 5,
+    }
+    project_manager._running_servers["proj_alive"] = {
+        "process": alive_proc,
+        "pid": 2222,
+        "port": 3002,
+        "file_handle": MagicMock(),
+        "start_time": time.time() - 5,
+    }
+
+    running = project_manager.get_all_running_project_servers()
+
+    assert "proj_dead" not in running
+    assert "proj_dead" not in project_manager._running_servers
+    assert "proj_alive" in running
+    assert running["proj_alive"]["pid"] == 2222
+    exited_handle.close.assert_called_once()
+    project_manager.api.emit_project_server_state.assert_called_with({
+        "project_id": "proj_dead",
+        "status": "stopped",
+    })
+

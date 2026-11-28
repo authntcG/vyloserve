@@ -222,3 +222,55 @@ def test_smtp_session_handler_flow():
     raw_data = args[2]
     assert b".leading dot" in raw_data
     assert b"Hello world" in raw_data
+
+
+class _LockSpy:
+    def __init__(self, real_lock):
+        self._real = real_lock
+        self.acquire_calls = 0
+
+    def __enter__(self):
+        self.acquire_calls += 1
+        return self._real.__enter__()
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        return self._real.__exit__(exc_type, exc_val, exc_tb)
+
+
+def test_mail_sandbox_lock_and_status_avoids_full_json_parse(mail_manager):
+    """get_messages dan get_status harus mengambil _lock; get_status tidak boleh mem-parse JSON penuh setiap poll."""
+    raw_email = b"From: dev@vyloserve.local\r\nTo: app@vyloserve.local\r\nSubject: Lock Test\r\n\r\nBody"
+    mail_manager._handle_raw_email("dev@vyloserve.local", ["app@vyloserve.local"], raw_email)
+
+    spy = _LockSpy(mail_manager._lock)
+    mail_manager._lock = spy
+
+    res = mail_manager.get_messages()
+    assert res["status"] == "success"
+    assert len(res["data"]) == 1
+    assert spy.acquire_calls >= 1
+
+    calls_before_status = spy.acquire_calls
+    with patch("core.services.mail_sandbox.read_json", side_effect=AssertionError("get_status must not parse full JSON")):
+        status = mail_manager.get_status()
+
+    assert spy.acquire_calls > calls_before_status
+    assert status["total_messages"] == 1
+    assert status["unread_count"] == 1
+    mail_manager._lock = spy._real
+
+    # Marking detail as read must keep cached unread_count accurate
+    msg_id = res["data"][0]["id"]
+    mail_manager.get_message_detail(msg_id)
+    with patch("core.services.mail_sandbox.read_json", side_effect=AssertionError("get_status must not parse full JSON")):
+        status_after_read = mail_manager.get_status()
+    assert status_after_read["total_messages"] == 1
+    assert status_after_read["unread_count"] == 0
+
+    # Deleting / clearing must keep cached counts accurate
+    mail_manager.clear_messages()
+    with patch("core.services.mail_sandbox.read_json", side_effect=AssertionError("get_status must not parse full JSON")):
+        status_after_clear = mail_manager.get_status()
+    assert status_after_clear["total_messages"] == 0
+    assert status_after_clear["unread_count"] == 0
+

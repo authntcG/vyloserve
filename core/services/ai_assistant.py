@@ -104,6 +104,10 @@ DOC_STREAM_TIMEOUT = 180
 DOC_MAX_CONTENT_CHARS = 32000
 DOC_MAX_SUMMARY_CHARS = 24000
 VALID_AI_PROVIDERS = frozenset({"gemini", "groq", "openrouter", "ollama"})
+VALID_DOC_QUERY_TYPES = frozenset({"qa", "summary"})
+DEPRECATED_GEMINI_MODELS = frozenset({
+    "gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro", "gemini-2.5-flash"
+})
 SAFE_MODEL_ID_RE = re.compile(r"^[a-zA-Z0-9._:/-]+$")
 MAX_MODEL_ID_LEN = 128
 
@@ -130,6 +134,13 @@ def _validate_http_url(url: str) -> bool:
     except ValueError:
         return False
     return parsed.scheme in ("http", "https") and bool(parsed.netloc) and bool(parsed.hostname)
+
+
+def _normalize_model_for_provider(provider: str, model: str) -> str:
+    """Menormalisasi model Gemini lawas yang sudah didegradasi ke model aktif default."""
+    if provider == "gemini" and model in DEPRECATED_GEMINI_MODELS:
+        return MODEL_GEMINI_FLASH_LITE
+    return model
 
 
 class DocRetriever:
@@ -363,7 +374,8 @@ class AIAssistantManager:
     def get_chat_history(self) -> Dict[str, Any]:
         """ Membaca riwayat percakapan dari data/ai_chat_history.json """
         try:
-            history = read_json(self.history_file, default_type=list)
+            with self._lock:
+                history = read_json(self.history_file, default_type=list)
             return {"status": "success", "data": history}
         except Exception as e:
             return {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
@@ -376,8 +388,9 @@ class AIAssistantManager:
 
             # Batasi riwayat maksimal agar tidak membebani context window
             trimmed = messages[-MAX_HISTORY_ITEMS:]
-            os.makedirs(self.data_dir, exist_ok=True)
-            write_json(self.history_file, trimmed)
+            with self._lock:
+                os.makedirs(self.data_dir, exist_ok=True)
+                write_json(self.history_file, trimmed)
             return {"status": "success"}
         except Exception as e:
             return {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
@@ -385,9 +398,10 @@ class AIAssistantManager:
     def clear_chat_history(self) -> Dict[str, Any]:
         """ Mengosongkan riwayat percakapan """
         try:
-            os.makedirs(self.data_dir, exist_ok=True)
-            write_json(self.history_file, [])
-            write_json(self.action_states_file, {})
+            with self._lock:
+                os.makedirs(self.data_dir, exist_ok=True)
+                write_json(self.history_file, [])
+                write_json(self.action_states_file, {})
             return {"status": "success", "message": "backend.ai.history_cleared"}
         except Exception as e:
             return {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
@@ -395,7 +409,8 @@ class AIAssistantManager:
     def get_action_states(self) -> Dict[str, Any]:
         """ Membaca status eksekusi action proposal dari data/ai_action_states.json """
         try:
-            states = read_json(self.action_states_file, default_type=dict)
+            with self._lock:
+                states = read_json(self.action_states_file, default_type=dict)
             return {"status": "success", "data": states}
         except Exception as e:
             return {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
@@ -405,8 +420,9 @@ class AIAssistantManager:
         try:
             if not isinstance(states, dict):
                 return {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": "Invalid action format"}}
-            os.makedirs(self.data_dir, exist_ok=True)
-            write_json(self.action_states_file, states)
+            with self._lock:
+                os.makedirs(self.data_dir, exist_ok=True)
+                write_json(self.action_states_file, states)
             return {"status": "success"}
         except Exception as e:
             return {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
@@ -414,8 +430,9 @@ class AIAssistantManager:
     def clear_action_states(self) -> Dict[str, Any]:
         """ Mengosongkan data status eksekusi action proposal """
         try:
-            os.makedirs(self.data_dir, exist_ok=True)
-            write_json(self.action_states_file, {})
+            with self._lock:
+                os.makedirs(self.data_dir, exist_ok=True)
+                write_json(self.action_states_file, {})
             return {"status": "success"}
         except Exception as e:
             return {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
@@ -495,7 +512,8 @@ class AIAssistantManager:
         Mengambil statistik penggunaan token hari ini, minggu ini, dan status kuota provider.
         """
         today_key, week_key = self._get_today_and_week_keys()
-        data = read_json(self.usage_file, default_type=dict)
+        with self._lock:
+            data = read_json(self.usage_file, default_type=dict)
         daily = data.get("daily", {})
         weekly = data.get("weekly", {})
         provider_quotas = data.get("provider_quotas", {})
@@ -1300,14 +1318,18 @@ class AIAssistantManager:
 
     def abort_generation(self) -> Dict[str, Any]:
         """ Membatalkan proses streaming aktif """
-        self._abort_event.set()
+        with self._lock:
+            abort_event = self._abort_event
+        abort_event.set()
         if hasattr(self.api, 'emit_ai_chunk'):
             self.api.emit_ai_chunk(chunk="", is_done=True, error="backend.ai.aborted")
         return {"status": "success"}
 
     def abort_doc_generation(self) -> Dict[str, Any]:
         """ Membatalkan proses streaming aktif pada Document Copilot """
-        self._doc_abort_event.set()
+        with self._lock:
+            doc_abort_event = self._doc_abort_event
+        doc_abort_event.set()
         if hasattr(self.api, 'emit_doc_ai_chunk'):
             self.api.emit_doc_ai_chunk(chunk="", is_done=True, error="backend.ai.aborted")
         return {"status": "success"}
@@ -1316,17 +1338,24 @@ class AIAssistantManager:
         """ Mengembalikan info provider aktif dan status konfigurasi untuk Document Copilot """
         try:
             settings = self._get_settings()
-            provider = settings.get("ai_provider", "gemini").lower()
-            model = settings.get("ai_model", MODEL_GEMINI_FLASH_LITE)
-            api_key = settings.get("ai_api_key", "").strip()
-            base_url = settings.get("ai_base_url", DEFAULT_OLLAMA_ENDPOINT).strip()
+            provider = str(settings.get("ai_provider", "gemini")).lower()
+            global_model = _normalize_model_for_provider(
+                provider, str(settings.get("ai_model") or MODEL_GEMINI_FLASH_LITE).strip()
+            )
+            raw_doc_model = str(settings.get("ai_doc_model") or "").strip()
+            doc_model = _normalize_model_for_provider(provider, raw_doc_model) if raw_doc_model else ""
+            effective_model = doc_model or global_model
+            api_key = str(settings.get("ai_api_key") or "").strip()
+            base_url = str(settings.get("ai_base_url") or DEFAULT_OLLAMA_ENDPOINT).strip()
             is_local = (provider == "ollama")
             has_key = bool(api_key) if not is_local else True
             return {
                 "status": "success",
                 "data": {
                     "provider": provider,
-                    "model": model,
+                    "model": effective_model,
+                    "global_model": global_model,
+                    "doc_model": doc_model,
                     "is_local": is_local,
                     "is_configured": has_key,
                     "base_url": base_url
@@ -1365,7 +1394,8 @@ class AIAssistantManager:
         self,
         model_override: str,
         provider_override: str,
-        default_temperature: float
+        default_temperature: float,
+        extra_model_fallback: str = ""
     ) -> Tuple[Optional[Dict[str, Any]], Tuple[str, str, str, str, float]]:
         if provider_override is not None and not isinstance(provider_override, str):
             return {"status": "error", "message": MSG_INVALID_INPUT, "args": {"detail": "provider_override"}}, ("", "", "", "", 0.0)
@@ -1378,14 +1408,17 @@ class AIAssistantManager:
         settings = self._get_settings()
         raw_provider = settings.get("ai_provider", "gemini")
         provider = clean_provider_override or (str(raw_provider).strip().lower() if raw_provider else "gemini")
-        model = clean_model_override or str(settings.get("ai_model") or MODEL_GEMINI_FLASH_LITE).strip()
+        raw_model = (
+            clean_model_override
+            or extra_model_fallback
+            or str(settings.get("ai_model") or MODEL_GEMINI_FLASH_LITE).strip()
+        )
 
-        err = self._validate_provider_and_model(provider, model)
+        err = self._validate_provider_and_model(provider, raw_model)
         if err:
             return err, ("", "", "", "", 0.0)
 
-        if provider == "gemini" and model in ("gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro", "gemini-2.5-flash"):
-            model = MODEL_GEMINI_FLASH_LITE
+        model = _normalize_model_for_provider(provider, raw_model)
 
         api_key = str(settings.get("ai_api_key") or "").strip()
         raw_base_url = settings.get("ai_base_url")
@@ -1419,7 +1452,9 @@ class AIAssistantManager:
             return err
 
         message_id = f"msg_{int(time.time() * 1000)}_{uuid.uuid4().hex[:6]}"
-        self._abort_event.clear()
+        cancel_event = threading.Event()
+        with self._lock:
+            self._abort_event = cancel_event
 
         history_res = self.get_chat_history()
         history = history_res.get("data", []) if history_res.get("status") == "success" else []
@@ -1429,9 +1464,11 @@ class AIAssistantManager:
         thread = threading.Thread(
             target=self._stream_worker,
             args=(message_id, prompt, enriched_context, history, provider, model, api_key, base_url, temperature, sources),
+            kwargs={"cancel_event": cancel_event},
             daemon=True
         )
-        self._active_thread = thread
+        with self._lock:
+            self._active_thread = thread
         thread.start()
 
         return {"status": "success", "message_id": message_id}
@@ -1465,9 +1502,11 @@ class AIAssistantManager:
         model: str,
         provider: str,
         sources: Optional[List[Dict[str, Any]]] = None,
-        usage: Optional[Dict[str, Any]] = None
+        usage: Optional[Dict[str, Any]] = None,
+        cancel_event: Optional[threading.Event] = None
     ) -> None:
-        if self._abort_event.is_set():
+        active_abort = cancel_event if cancel_event is not None else self._abort_event
+        if active_abort.is_set():
             return
         complete_text = "".join(full_reply_chunks)
         assistant_msg: Dict[str, Any] = {
@@ -1497,8 +1536,10 @@ class AIAssistantManager:
         api_key: str,
         base_url: str,
         temperature: float,
-        sources: Optional[List[Dict[str, Any]]] = None
+        sources: Optional[List[Dict[str, Any]]] = None,
+        cancel_event: Optional[threading.Event] = None
     ):
+        active_abort = cancel_event if cancel_event is not None else self._abort_event
         full_reply_chunks = []
         user_timestamp = int(time.time() * 1000)
         user_msg: Dict[str, Any] = {
@@ -1516,9 +1557,12 @@ class AIAssistantManager:
 
         try:
             if provider == "gemini":
-                self._stream_gemini(message_id, prompt, context, history, model, api_key, temperature, full_reply_chunks, usage_collector)
+                self._stream_gemini(message_id, prompt, context, history, model, api_key, temperature, full_reply_chunks, usage_collector, active_abort)
             else:
-                self._stream_openai_compatible(message_id, prompt, context, history, provider, model, api_key, base_url, temperature, full_reply_chunks, usage_collector, rate_limits_collector)
+                self._stream_openai_compatible(message_id, prompt, context, history, provider, model, api_key, base_url, temperature, full_reply_chunks, usage_collector, rate_limits_collector, active_abort)
+
+            if active_abort.is_set():
+                return
 
             complete_text = "".join(full_reply_chunks)
             prompt_tokens = usage_collector.get("prompt_tokens", 0)
@@ -1531,11 +1575,15 @@ class AIAssistantManager:
                 usage_collector["total_tokens"] = prompt_tokens + completion_tokens
 
             self.record_usage(provider, prompt_tokens, completion_tokens, rate_limits_collector)
-            self._save_stream_reply(history, message_id, full_reply_chunks, model, provider, sources, usage_collector)
+            self._save_stream_reply(history, message_id, full_reply_chunks, model, provider, sources, usage_collector, cancel_event=active_abort)
         except urllib.error.HTTPError as e:
+            if active_abort.is_set():
+                return
             err_msg = self._extract_http_error_detail(e)
             self._emit_stream_done(message_id, error=err_msg, sources=sources)
         except Exception as e:
+            if active_abort.is_set():
+                return
             self._emit_stream_done(message_id, error=str(e), sources=sources)
 
     @staticmethod
@@ -1598,9 +1646,10 @@ class AIAssistantManager:
         message_id: str,
         reply_collector: List[str],
         usage_collector: Optional[Dict[str, Any]] = None,
-        channel: str = "ai"
+        channel: str = "ai",
+        cancel_event: Optional[threading.Event] = None
     ) -> None:
-        abort_ev = self._doc_abort_event if channel == "doc" else self._abort_event
+        abort_ev = cancel_event if cancel_event is not None else (self._doc_abort_event if channel == "doc" else self._abort_event)
         for line in resp:
             if abort_ev.is_set():
                 break
@@ -1627,7 +1676,8 @@ class AIAssistantManager:
         api_key: str,
         temperature: float,
         reply_collector: List[str],
-        usage_collector: Optional[Dict[str, Any]] = None
+        usage_collector: Optional[Dict[str, Any]] = None,
+        cancel_event: Optional[threading.Event] = None
     ):
         """ Menangani streaming SSE Google Gemini v1beta """
         url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse&key={api_key}"
@@ -1640,7 +1690,7 @@ class AIAssistantManager:
             method="POST"
         )
         with urllib.request.urlopen(req, timeout=30) as resp:
-            self._consume_gemini_stream(resp, message_id, reply_collector, usage_collector)
+            self._consume_gemini_stream(resp, message_id, reply_collector, usage_collector, cancel_event=cancel_event)
 
     @staticmethod
     def _build_openai_payload(
@@ -1730,9 +1780,10 @@ class AIAssistantManager:
         message_id: str,
         reply_collector: List[str],
         usage_collector: Optional[Dict[str, Any]] = None,
-        channel: str = "ai"
+        channel: str = "ai",
+        cancel_event: Optional[threading.Event] = None
     ) -> None:
-        abort_ev = self._doc_abort_event if channel == "doc" else self._abort_event
+        abort_ev = cancel_event if cancel_event is not None else (self._doc_abort_event if channel == "doc" else self._abort_event)
         for line in resp:
             if abort_ev.is_set():
                 break
@@ -1756,7 +1807,8 @@ class AIAssistantManager:
         temperature: float,
         reply_collector: List[str],
         usage_collector: Optional[Dict[str, Any]] = None,
-        rate_limits_collector: Optional[Dict[str, Any]] = None
+        rate_limits_collector: Optional[Dict[str, Any]] = None,
+        cancel_event: Optional[threading.Event] = None
     ):
         """ Menangani streaming SSE OpenAI-compatible (Groq, OpenRouter, Ollama) """
         endpoint = self._resolve_openai_endpoint(provider, base_url)
@@ -1775,7 +1827,7 @@ class AIAssistantManager:
                     k_lower = key.lower()
                     if "ratelimit" in k_lower or "rate-limit" in k_lower:
                         rate_limits_collector[k_lower] = val
-            self._consume_openai_stream(resp, message_id, reply_collector, usage_collector)
+            self._consume_openai_stream(resp, message_id, reply_collector, usage_collector, cancel_event=cancel_event)
 
     # =========================================================================
     # DOCUMENT COPILOT (EPHEMERAL / ZERO-LEAKAGE)
@@ -1795,28 +1847,37 @@ class AIAssistantManager:
         Streaming ephemeral query untuk Document Copilot (Markdown Viewer).
         Zero-leakage: konteks dokumen tidak disimpan ke disk / riwayat chat global.
         """
+        if query_type not in VALID_DOC_QUERY_TYPES:
+            return {"status": "error", "message": MSG_INVALID_INPUT, "args": {"detail": "query_type"}}
+
         if not doc_content or not doc_content.strip():
             return {"status": "error", "message": "backend.md.doc_empty"}
 
         if query_type == "qa" and (not prompt or not prompt.strip()):
             return {"status": "error", "message": "backend.ai.empty_prompt"}
 
+        settings = self._get_settings()
+        doc_model_setting = str(settings.get("ai_doc_model") or "").strip()
         err, (provider, model, api_key, base_url, temperature) = self._resolve_and_validate_chat_config(
-            model_override, provider_override, default_temperature=0.3
+            model_override, provider_override, default_temperature=0.3, extra_model_fallback=doc_model_setting
         )
         if err:
             return err
 
         prefix = "doc_sum" if query_type == "summary" else "doc_qa"
         message_id = f"{prefix}_{uuid.uuid4().hex[:10]}"
-        self._doc_abort_event.clear()
+        cancel_event = threading.Event()
+        with self._lock:
+            self._doc_abort_event = cancel_event
 
         thread = threading.Thread(
             target=self._doc_stream_worker,
             args=(message_id, prompt, doc_content, query_type, provider, model, api_key, base_url, temperature, doc_path, folder_path),
+            kwargs={"cancel_event": cancel_event},
             daemon=True
         )
-        self._active_doc_thread = thread
+        with self._lock:
+            self._active_doc_thread = thread
         thread.start()
 
         return {"status": "success", "message_id": message_id}
@@ -2079,7 +2140,8 @@ class AIAssistantManager:
         message_id: str,
         full_reply_chunks: list,
         usage_collector: dict,
-        rate_limits_collector: dict
+        rate_limits_collector: dict,
+        cancel_event: Optional[threading.Event] = None
     ):
         if provider == "gemini":
             url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent?alt=sse&key={api_key}"
@@ -2091,7 +2153,7 @@ class AIAssistantManager:
                 method="POST"
             )
             with urllib.request.urlopen(req, timeout=DOC_STREAM_TIMEOUT) as resp:
-                self._consume_gemini_stream(resp, message_id, full_reply_chunks, usage_collector, channel="doc")
+                self._consume_gemini_stream(resp, message_id, full_reply_chunks, usage_collector, channel="doc", cancel_event=cancel_event)
         else:
             endpoint = self._resolve_openai_endpoint(provider, base_url)
             payload = self._build_openai_payload(final_prompt, "", [], model, temperature, system_instruction=system_instruction)
@@ -2108,7 +2170,7 @@ class AIAssistantManager:
                         k_lower = key.lower()
                         if "ratelimit" in k_lower or "rate-limit" in k_lower:
                             rate_limits_collector[k_lower] = val
-                self._consume_openai_stream(resp, message_id, full_reply_chunks, usage_collector, channel="doc")
+                self._consume_openai_stream(resp, message_id, full_reply_chunks, usage_collector, channel="doc", cancel_event=cancel_event)
 
     def _handle_doc_stream_exception(self, exc: Exception, message_id: str):
         if isinstance(exc, (socket.timeout, TimeoutError)):
@@ -2139,8 +2201,10 @@ class AIAssistantManager:
         base_url: str,
         temperature: float,
         doc_path: str = "",
-        folder_path: str = ""
+        folder_path: str = "",
+        cancel_event: Optional[threading.Event] = None
     ):
+        active_abort = cancel_event if cancel_event is not None else self._doc_abort_event
         full_reply_chunks = []
         system_instruction, final_prompt = self._build_doc_query_payload(
             query_type, prompt, doc_content, doc_path, folder_path
@@ -2153,8 +2217,12 @@ class AIAssistantManager:
             self._execute_doc_stream(
                 provider, model, api_key, base_url, temperature,
                 final_prompt, system_instruction, message_id,
-                full_reply_chunks, usage_collector, rate_limits_collector
+                full_reply_chunks, usage_collector, rate_limits_collector,
+                active_abort
             )
+
+            if active_abort.is_set():
+                return
 
             prompt_tokens = usage_collector.get("prompt_tokens", 0)
             completion_tokens = usage_collector.get("completion_tokens", 0)
@@ -2165,4 +2233,6 @@ class AIAssistantManager:
             if hasattr(self.api, 'emit_doc_ai_chunk'):
                 self.api.emit_doc_ai_chunk(chunk="", is_done=True, error="", message_id=message_id)
         except Exception as e:
+            if active_abort.is_set():
+                return
             self._handle_doc_stream_exception(e, message_id)

@@ -1267,6 +1267,114 @@ def test_doc_stream_worker_includes_related_workspace_docs_and_citations(ai_mana
     assert "References: [filename1.md, filename2.md]" in system_instruction
 
 
+def test_get_doc_ai_info_uses_ai_doc_model_override(ai_manager):
+    ai_manager._get_settings = MagicMock(return_value={
+        "ai_provider": "ollama",
+        "ai_model": "llama3:latest",
+        "ai_doc_model": "qwen2.5:14b",
+        "ai_api_key": "",
+        "ai_base_url": "http://localhost:11434/v1"
+    })
+    res = ai_manager.get_doc_ai_info()
+    assert res["status"] == "success"
+    assert res["data"]["global_model"] == "llama3:latest"
+    assert res["data"]["doc_model"] == "qwen2.5:14b"
+    assert res["data"]["model"] == "qwen2.5:14b"
+
+
+def test_doc_query_model_resolution_cascade(ai_manager):
+    ai_manager._get_settings = MagicMock(return_value={
+        "ai_provider": "gemini",
+        "ai_model": "gemini-3.5-flash-lite",
+        "ai_doc_model": "gemini-3.5-pro",
+        "ai_api_key": "test_key",
+        "ai_temperature": 0.3
+    })
+
+    with patch("threading.Thread") as mock_thread:
+        # 1. Explicit model_override takes precedence over ai_doc_model and ai_model
+        res1 = ai_manager.doc_query(
+            prompt="",
+            doc_content="# Doc",
+            query_type="summary",
+            model_override="gemini-3.5-flash"
+        )
+        assert res1["status"] == "success"
+        args1 = mock_thread.call_args[1]["args"]
+        assert args1[5] == "gemini-3.5-flash"
+
+        # 2. Empty model_override falls back to ai_doc_model
+        res2 = ai_manager.doc_query(
+            prompt="",
+            doc_content="# Doc",
+            query_type="summary",
+            model_override=""
+        )
+        assert res2["status"] == "success"
+        args2 = mock_thread.call_args[1]["args"]
+        assert args2[5] == "gemini-3.5-pro"
+
+    # 3. Both model_override and ai_doc_model empty falls back to ai_model
+    ai_manager._get_settings = MagicMock(return_value={
+        "ai_provider": "gemini",
+        "ai_model": "gemini-3.5-flash-lite",
+        "ai_doc_model": "",
+        "ai_api_key": "test_key",
+        "ai_temperature": 0.3
+    })
+    with patch("threading.Thread") as mock_thread:
+        res3 = ai_manager.doc_query(
+            prompt="Question?",
+            doc_content="# Doc",
+            query_type="qa",
+            model_override=""
+        )
+        assert res3["status"] == "success"
+        args3 = mock_thread.call_args[1]["args"]
+        assert args3[5] == "gemini-3.5-flash-lite"
+
+
+def test_doc_query_rejects_invalid_model_override_injection(ai_manager):
+    ai_manager._get_settings = MagicMock(return_value={
+        "ai_provider": "gemini",
+        "ai_model": "gemini-3.5-flash-lite",
+        "ai_api_key": "test_key",
+    })
+    for bad_model in ["../evil", "model?key=leak", "a" * 200]:
+        res = ai_manager.doc_query(
+            prompt="",
+            doc_content="# Doc",
+            query_type="summary",
+            model_override=bad_model
+        )
+        assert res["status"] == "error"
+        assert res["message"] == "backend.error.invalid_input"
+
+
+def test_doc_query_rejects_invalid_provider_and_query_type(ai_manager):
+    ai_manager._get_settings = MagicMock(return_value={
+        "ai_provider": "gemini",
+        "ai_model": "gemini-3.5-flash-lite",
+        "ai_api_key": "test_key",
+    })
+    res_bad_type = ai_manager.doc_query(
+        prompt="",
+        doc_content="# Doc",
+        query_type="delete_all"
+    )
+    assert res_bad_type["status"] == "error"
+    assert res_bad_type["message"] == "backend.error.invalid_input"
+
+    res_bad_provider = ai_manager.doc_query(
+        prompt="",
+        doc_content="# Doc",
+        query_type="summary",
+        provider_override="unknown_provider"
+    )
+    assert res_bad_provider["status"] == "error"
+    assert res_bad_provider["message"] == "backend.error.invalid_input"
+
+
 def test_doc_retriever_rejects_sibling_prefix_path(tmp_path):
     from core.services.ai_assistant import DocRetriever
 
@@ -1322,10 +1430,14 @@ def test_send_message_rejects_invalid_model_and_unknown_provider(mock_thread, ai
         assert res["message"] == "backend.error.invalid_input"
         mock_thread.assert_not_called()
 
+
+
     res_bad_prov = ai_manager.send_message("Hello", provider_override="unknown_provider")
     assert res_bad_prov["status"] == "error"
     assert res_bad_prov["message"] == "backend.error.invalid_input"
     mock_thread.assert_not_called()
+
+
 
     # Invalid values stored in settings must also fail closed
     ai_manager._get_settings = MagicMock(return_value={
@@ -1338,6 +1450,8 @@ def test_send_message_rejects_invalid_model_and_unknown_provider(mock_thread, ai
     assert res_bad_settings_prov["message"] == "backend.error.invalid_input"
     mock_thread.assert_not_called()
 
+
+
     ai_manager._get_settings = MagicMock(return_value={
         "ai_provider": "gemini",
         "ai_model": "../evil?x=1",
@@ -1347,6 +1461,8 @@ def test_send_message_rejects_invalid_model_and_unknown_provider(mock_thread, ai
     assert res_bad_settings_model["status"] == "error"
     assert res_bad_settings_model["message"] == "backend.error.invalid_input"
     mock_thread.assert_not_called()
+
+
 
 
 @patch("core.services.ai_assistant.urllib.request.urlopen")
@@ -1437,6 +1553,8 @@ def test_ollama_scheme_validation_rejects_file_and_ftp_urls(mock_urlopen, mock_t
     mock_thread.assert_not_called()
 
 
+
+
 @patch("core.services.ai_assistant.threading.Thread")
 def test_doc_query_rejects_invalid_model_and_provider_from_settings(mock_thread, ai_manager):
     ai_manager._get_settings = MagicMock(return_value={
@@ -1476,6 +1594,112 @@ def test_doc_query_rejects_invalid_model_and_provider_from_settings(mock_thread,
     assert res_prov_override["message"] == "backend.error.invalid_input"
 
     mock_thread.assert_not_called()
+
+
+class _AiLockSpy:
+    def __init__(self, real_lock):
+        self._real = real_lock
+        self.acquire_calls = 0
+
+    def __enter__(self):
+        self.acquire_calls += 1
+        return self._real.__enter__()
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        return self._real.__exit__(exc_type, exc_val, exc_tb)
+
+
+def test_ai_assistant_history_action_states_and_usage_acquire_lock(ai_manager):
+    """Seluruh operasi baca/tulis chat history, action states, dan usage stats harus tersinkronisasi dengan _lock."""
+    spy = _AiLockSpy(ai_manager._lock)
+    ai_manager._lock = spy
+
+    assert ai_manager.save_chat_history([{"role": "user", "content": "hi"}])["status"] == "success"
+    assert spy.acquire_calls == 1
+
+    assert ai_manager.get_chat_history()["status"] == "success"
+    assert spy.acquire_calls == 2
+
+    assert ai_manager.save_action_states({"msg_1:0": "done"})["status"] == "success"
+    assert spy.acquire_calls == 3
+
+    assert ai_manager.get_action_states()["status"] == "success"
+    assert spy.acquire_calls == 4
+
+    assert ai_manager.clear_action_states()["status"] == "success"
+    assert spy.acquire_calls == 5
+
+    assert ai_manager.clear_chat_history()["status"] == "success"
+    assert spy.acquire_calls == 6
+
+    assert ai_manager.get_usage_stats("gemini")["status"] == "success"
+    assert spy.acquire_calls == 7
+
+
+def test_ai_assistant_per_request_cancel_token_isolation(ai_manager):
+    """
+    Token pembatalan per-request mencegah request baru (send_message / doc_query)
+    menghapus/me-reset status pembatalan milik worker request lama yang baru saja di-abort.
+    """
+    ai_manager._get_settings = MagicMock(return_value={
+        "ai_provider": "gemini",
+        "ai_model": "gemini-3.5-flash-lite",
+        "ai_api_key": "valid-key",
+    })
+    ai_manager.save_chat_history = MagicMock(return_value={"status": "success"})
+    ai_manager.record_usage = MagicMock()
+    ai_manager.api.emit_ai_chunk = MagicMock()
+    ai_manager.api.emit_doc_ai_chunk = MagicMock()
+
+    with patch("core.services.ai_assistant.threading.Thread") as mock_thread:
+        res1 = ai_manager.send_message("First prompt")
+        assert res1["status"] == "success"
+        token1 = ai_manager._abort_event
+        worker1_args = mock_thread.call_args[1]["args"]
+        worker1_kwargs = mock_thread.call_args[1].get("kwargs", {})
+
+        ai_manager.abort_generation()
+        assert token1.is_set() is True
+
+        res2 = ai_manager.send_message("Second prompt")
+        assert res2["status"] == "success"
+        token2 = ai_manager._abort_event
+
+    assert token1 is not token2
+    assert token1.is_set() is True
+    assert token2.is_set() is False
+
+    # Worker 1 finishes after Request 2 started; its own cancel token is still set so it must NOT save or emit done
+    with patch.object(ai_manager, "_stream_gemini", side_effect=lambda *a, **kw: a[7].append("stale")):
+        ai_manager._stream_worker(*worker1_args, **worker1_kwargs)
+    ai_manager.save_chat_history.assert_not_called()
+
+    # Same per-request cancel token isolation for doc_query / abort_doc_generation
+    with patch("core.services.ai_assistant.threading.Thread") as mock_doc_thread:
+        doc_res1 = ai_manager.doc_query(prompt="Q1", doc_content="# Doc", query_type="qa")
+        assert doc_res1["status"] == "success"
+        doc_token1 = ai_manager._doc_abort_event
+        doc_w1_args = mock_doc_thread.call_args[1]["args"]
+        doc_w1_kwargs = mock_doc_thread.call_args[1].get("kwargs", {})
+
+        ai_manager.abort_doc_generation()
+        assert doc_token1.is_set() is True
+
+        doc_res2 = ai_manager.doc_query(prompt="Q2", doc_content="# Doc", query_type="qa")
+        assert doc_res2["status"] == "success"
+        doc_token2 = ai_manager._doc_abort_event
+
+    assert doc_token1 is not doc_token2
+    assert doc_token1.is_set() is True
+    assert doc_token2.is_set() is False
+
+    ai_manager.api.emit_doc_ai_chunk.reset_mock()
+    with patch.object(ai_manager, "_execute_doc_stream"):
+        ai_manager._doc_stream_worker(*doc_w1_args, **doc_w1_kwargs)
+    ai_manager.api.emit_doc_ai_chunk.assert_not_called()
+
+
+
 
 
 

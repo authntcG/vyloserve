@@ -6,7 +6,9 @@ import time
 import stat
 import shutil
 import subprocess
+import tempfile
 import zipfile
+import zlib
 import tarfile
 import urllib.request
 import urllib.error
@@ -18,6 +20,22 @@ from core.utils.cancellation import OperationCancelledError
 USER_AGENT_MOZILLA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
 MSG_EXTRACTION_CANCELLED = "Operasi ekstraksi dibatalkan pengguna."
 MSG_DOWNLOAD_CANCELLED = "Operasi unduhan dibatalkan pengguna."
+_JSON_PATH_LOCKS = tuple(threading.Lock() for _ in range(64))
+
+
+def _get_json_path_lock(file_path: str) -> threading.Lock:
+    norm = os.path.normcase(os.path.abspath(file_path))
+    return _JSON_PATH_LOCKS[zlib.crc32(norm.encode('utf-8', errors='replace')) % len(_JSON_PATH_LOCKS)]
+
+
+def _read_json_once(file_path: str, default_type: type) -> Any:
+    with open(file_path, 'r', encoding='utf-8-sig') as f:
+        content = f.read().strip()
+    if not content:
+        return default_type()
+    data = json.loads(content)
+    return data if isinstance(data, default_type) else default_type()
+
 
 def read_json(file_path: str, default_type: type = list) -> Any:
     """
@@ -36,37 +54,73 @@ def read_json(file_path: str, default_type: type = list) -> Any:
     Returns:
         Any: Data JSON yang diparsing, selalu bertipe `default_type`.
     """
-    if not os.path.exists(file_path):
+    if not file_path or not os.path.exists(file_path):
         return default_type()
-    try:
-        with open(file_path, 'r', encoding='utf-8-sig') as f:
-            content = f.read().strip()
-            if not content:
+    with _get_json_path_lock(file_path):
+        for attempt in range(5):
+            try:
+                return _read_json_once(file_path, default_type)
+            except PermissionError:
+                if attempt >= 4:
+                    return default_type()
+                time.sleep(0.002 * (attempt + 1))
+            except Exception:
                 return default_type()
-            data = json.loads(content)
-            if not isinstance(data, default_type):
-                return default_type()
-            return data
-    except Exception:
-        return default_type()
+    return default_type()
+
+def _replace_file_atomic(src_path: str, dst_path: str, max_attempts: int = 8) -> None:
+    """Mengganti file tujuan secara atomik dengan retry singkat untuk sharing lock Windows."""
+    for attempt in range(max_attempts):
+        try:
+            os.replace(src_path, dst_path)
+            return
+        except PermissionError:
+            if attempt >= max_attempts - 1:
+                raise
+            time.sleep(0.002 * (attempt + 1))
 
 def write_json(file_path: str, data: Any) -> bool:
     """
-    Menyimpan data (list/dict) ke dalam format file JSON dengan rapi.
-    
+    Menyimpan data (list/dict) ke dalam format file JSON secara atomik.
+    Serialisasi dilakukan terlebih dahulu sebelum menulis ke temp file di direktori
+    yang sama, di-flush & fsync, lalu ditukar via os.replace agar pembaca konkuren
+    tidak pernah melihat file kosong atau terpotong separuh.
+
     Args:
         file_path (str): Lokasi path absolut file JSON.
         data (Any): List/Dict yang akan disimpan.
-        
+
     Returns:
         bool: True jika berhasil, False jika terjadi error.
     """
+    tmp_path: Optional[str] = None
     try:
-        os.makedirs(os.path.dirname(file_path), exist_ok=True)
-        with open(file_path, 'w', encoding='utf-8') as f:
-            json.dump(data, f, indent=4)
+        payload = json.dumps(data, indent=4)
+        abs_path = os.path.abspath(file_path)
+        parent_dir = os.path.dirname(abs_path)
+        if parent_dir:
+            os.makedirs(parent_dir, exist_ok=True)
+        with tempfile.NamedTemporaryFile(
+            mode='w',
+            encoding='utf-8',
+            dir=parent_dir,
+            prefix='.tmp_',
+            suffix='.json',
+            delete=False,
+        ) as tmp_file:
+            tmp_path = tmp_file.name
+            tmp_file.write(payload)
+            tmp_file.flush()
+            os.fsync(tmp_file.fileno())
+        with _get_json_path_lock(abs_path):
+            _replace_file_atomic(tmp_path, abs_path)
         return True
     except Exception:
+        if tmp_path and os.path.exists(tmp_path):
+            try:
+                os.remove(tmp_path)
+            except OSError:
+                pass
         return False
 
 def fetch_github_releases(

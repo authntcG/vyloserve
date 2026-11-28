@@ -301,3 +301,57 @@ def test_webhook_request_handler_flow():
     handler.send_response.assert_called_with(200)
     handler.send_header.assert_any_call("Content-Type", "application/json")
     handler.send_header.assert_any_call("Access-Control-Allow-Origin", "*")
+
+
+class _LockSpy:
+    def __init__(self, real_lock):
+        self._real = real_lock
+        self.acquire_calls = 0
+
+    def __enter__(self):
+        self.acquire_calls += 1
+        return self._real.__enter__()
+
+    def __exit__(self, exc_type, exc_val, exc_tb):
+        return self._real.__exit__(exc_type, exc_val, exc_tb)
+
+
+def test_webhook_inspector_lock_and_status_avoids_full_json_parse(webhook_manager):
+    """get_history, get_webhook_detail, dan get_status harus mengambil _lock; get_status tidak mem-parse JSON penuh."""
+    webhook_manager._record_webhook({
+        "id": "wh_lock_1",
+        "method": "POST",
+        "path": "/hook",
+        "client_ip": "127.0.0.1",
+        "timestamp": 1700000000,
+        "size_bytes": 12,
+        "is_json": True,
+        "headers": {},
+        "query_params": {},
+        "body": '{"ok":true}',
+        "json_data": {"ok": True},
+    })
+
+    spy = _LockSpy(webhook_manager._lock)
+    webhook_manager._lock = spy
+
+    hist = webhook_manager.get_history()
+    assert hist["status"] == "success"
+    assert len(hist["data"]) == 1
+    assert spy.acquire_calls == 1
+
+    detail = webhook_manager.get_webhook_detail("wh_lock_1")
+    assert detail["status"] == "success"
+    assert spy.acquire_calls == 2
+
+    with patch("core.services.webhook_inspector.read_json", side_effect=AssertionError("get_status must not parse full JSON")):
+        status = webhook_manager.get_status()
+    assert spy.acquire_calls == 3
+    assert status["total_captured"] == 1
+
+    webhook_manager._lock = spy._real
+    webhook_manager.clear_history()
+    with patch("core.services.webhook_inspector.read_json", side_effect=AssertionError("get_status must not parse full JSON")):
+        status_cleared = webhook_manager.get_status()
+    assert status_cleared["total_captured"] == 0
+

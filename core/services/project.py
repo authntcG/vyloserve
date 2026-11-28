@@ -6,6 +6,7 @@ import urllib.request
 import subprocess
 import ctypes
 import tempfile
+import threading
 import time
 from typing import Optional, Tuple
 
@@ -93,6 +94,7 @@ class ProjectManager:
         self._cli_waiting_input: bool = False
         self._last_enter_time: float = 0.0
         self._cli_tail_buffer: str = ""
+        self._state_lock = threading.Lock()
         self._running_servers: dict = {}
 
     def _log(self, msg: str, level: str = "info", args: dict = None):
@@ -1847,21 +1849,77 @@ public class Main {{
             return ""
 
     @staticmethod
-    def _build_domain_host_entries(projects: list, hosts_content: str) -> list:
+    def _extract_managed_hosts_domains(hosts_content: str) -> list:
+        domains = []
+        in_block = False
+        for line in hosts_content.splitlines():
+            line_str = line.strip()
+            if "# --- BEGIN VYLOSERVE HOSTS ---" in line_str:
+                in_block = True
+                continue
+            if "# --- END VYLOSERVE HOSTS ---" in line_str:
+                in_block = False
+                continue
+            if in_block and line_str and not line_str.startswith("#"):
+                parts = line_str.split()
+                if len(parts) >= 2 and parts[0] in ("127.0.0.1", "::1", "localhost"):
+                    domains.append(parts[1])
+        return domains
+
+    @staticmethod
+    def _build_domain_host_entries(projects: list, hosts_content: str, ssl_dir: str = "") -> list:
         entries = []
+        known_domains = set()
+        if not isinstance(projects, list):
+            projects = []
         for p in projects:
+            if not isinstance(p, dict):
+                continue
             domain = str(p.get('domain', '') or '').strip()
             if not domain:
                 continue
+            known_domains.add(domain.lower())
             pattern = rf'^\s*127\.0\.0\.1\s+{re.escape(domain)}\b'
-            is_mapped = bool(re.search(pattern, hosts_content, re.MULTILINE))
+            is_mapped = bool(re.search(pattern, hosts_content, re.IGNORECASE | re.MULTILINE))
+
+            cert_file = os.path.join(ssl_dir, f"{domain}.crt") if ssl_dir else ""
+            key_file = os.path.join(ssl_dir, f"{domain}.key") if ssl_dir else ""
+            ssl_ready = bool(cert_file and os.path.exists(cert_file) and os.path.exists(key_file))
+
             entries.append({
                 "id": p.get('id', ''),
                 "name": p.get('name', ''),
                 "domain": domain,
                 "target_ip": "127.0.0.1",
-                "is_mapped": is_mapped
+                "is_mapped": is_mapped,
+                "project_type": p.get('project_type', 'php'),
+                "proxy_port": p.get('proxy_port'),
+                "php_version": p.get('php_version'),
+                "ssl_ready": ssl_ready,
+                "cert_path": cert_file if ssl_ready else "",
             })
+
+        # Deteksi domain yang sudah ada di blok managed hosts tapi belum/tidak terdaftar di projects.json
+        managed_domains = ProjectManager._extract_managed_hosts_domains(hosts_content)
+        for dom in managed_domains:
+            if dom.lower() not in known_domains:
+                cert_file = os.path.join(ssl_dir, f"{dom}.crt") if ssl_dir else ""
+                key_file = os.path.join(ssl_dir, f"{dom}.key") if ssl_dir else ""
+                ssl_ready = bool(cert_file and os.path.exists(cert_file) and os.path.exists(key_file))
+
+                entries.append({
+                    "id": f"system_hosts_{dom}",
+                    "name": "System Hosts (Managed)",
+                    "domain": dom,
+                    "target_ip": "127.0.0.1",
+                    "is_mapped": True,
+                    "project_type": "system",
+                    "proxy_port": None,
+                    "php_version": None,
+                    "ssl_ready": ssl_ready,
+                    "cert_path": cert_file if ssl_ready else "",
+                })
+                known_domains.add(dom.lower())
         return entries
 
     def get_ssl_hosts_overview(self) -> dict:
@@ -1870,8 +1928,10 @@ public class Main {{
             ca_installed = False
             cert_exists = False
             cert_path = ""
+            ssl_dir = ""
             if hasattr(self.api, 'ssl') and self.api.ssl:
                 cert_path = getattr(self.api.ssl, 'ca_crt', '')
+                ssl_dir = getattr(self.api.ssl, 'ssl_dir', '')
                 cert_exists = os.path.exists(cert_path) if cert_path else False
                 if hasattr(self.api.ssl, 'is_ca_installed'):
                     ca_installed = self.api.ssl.is_ca_installed()
@@ -1881,8 +1941,18 @@ public class Main {{
             is_writable = self._check_hosts_writability(hosts_path, hosts_exists)
             hosts_content = self._read_hosts_content(hosts_path, hosts_exists)
 
-            projects = self.get_projects()
-            entries = self._build_domain_host_entries(projects, hosts_content)
+            projects_res = self.get_projects()
+            if isinstance(projects_res, dict):
+                projects = projects_res.get("data", [])
+            elif isinstance(projects_res, list):
+                projects = projects_res
+            else:
+                projects = self._read_projects()
+
+            if not isinstance(projects, list):
+                projects = []
+
+            entries = self._build_domain_host_entries(projects, hosts_content, ssl_dir=ssl_dir)
 
             return {
                 "status": "success",
@@ -1896,7 +1966,8 @@ public class Main {{
                     "path": hosts_path,
                     "exists": hosts_exists,
                     "is_writable": is_writable,
-                    "entries": entries
+                    "entries": entries,
+                    "managed_count": len([e for e in entries if e.get("is_mapped")])
                 }
             }
         except Exception as e:
@@ -2347,16 +2418,17 @@ public class Main {{
                 creationflags=flags
             )
 
-            self._running_servers[project_id] = {
-                "process": proc,
-                "pid": proc.pid,
-                "port": proxy_port,
-                "log_file_path": log_path,
-                "file_handle": log_file,
-                "start_time": time.time(),
-                "name": project.get("name", project_id),
-                "project_type": project_type
-            }
+            with self._state_lock:
+                self._running_servers[project_id] = {
+                    "process": proc,
+                    "pid": proc.pid,
+                    "port": proxy_port,
+                    "log_file_path": log_path,
+                    "file_handle": log_file,
+                    "start_time": time.time(),
+                    "name": project.get("name", project_id),
+                    "project_type": project_type
+                }
 
             self._log("backend.project.server_started", "success", {"name": project.get("name", project_id), "port": proxy_port})
             if hasattr(self.api, 'emit_project_server_state'):
@@ -2379,10 +2451,11 @@ public class Main {{
 
     def stop_project_server(self, project_id: str) -> dict:
         try:
-            if project_id not in self._running_servers:
+            with self._state_lock:
+                info = self._running_servers.pop(project_id, None)
+            if not info:
                 return {"status": "info", "message": "backend.project.server_not_running"}
 
-            info = self._running_servers.pop(project_id)
             pid = info.get("pid")
             proc = info.get("process")
             file_handle = info.get("file_handle")
@@ -2414,25 +2487,33 @@ public class Main {{
         except Exception as e:
             return {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
 
+    def _cleanup_exited_server_entry(self, project_id: str, info: dict) -> None:
+        file_handle = info.get("file_handle")
+        if file_handle:
+            try:
+                file_handle.close()
+            except Exception:
+                pass
+        if hasattr(self.api, 'emit_project_server_state'):
+            self.api.emit_project_server_state({
+                "project_id": project_id,
+                "status": "stopped"
+            })
+
     def get_project_server_status(self, project_id: str) -> dict:
-        info = self._running_servers.get(project_id)
+        with self._state_lock:
+            info = self._running_servers.get(project_id)
         if not info:
             return {"running": False, "port": None, "pid": None}
 
         proc = info.get("process")
         if proc and proc.poll() is not None:
-            self._running_servers.pop(project_id, None)
-            file_handle = info.get("file_handle")
-            if file_handle:
-                try:
-                    file_handle.close()
-                except Exception:
-                    pass
-            if hasattr(self.api, 'emit_project_server_state'):
-                self.api.emit_project_server_state({
-                    "project_id": project_id,
-                    "status": "stopped"
-                })
+            exited_info = None
+            with self._state_lock:
+                if self._running_servers.get(project_id) is info:
+                    exited_info = self._running_servers.pop(project_id, None)
+            if exited_info is not None:
+                self._cleanup_exited_server_entry(project_id, exited_info)
             return {"running": False, "port": None, "pid": None}
 
         return {
@@ -2444,14 +2525,18 @@ public class Main {{
 
     def get_all_running_project_servers(self) -> dict:
         result = {}
-        for proj_id in self._running_servers:
+        with self._state_lock:
+            project_ids = tuple(self._running_servers)
+        for proj_id in project_ids:
             status = self.get_project_server_status(proj_id)
             if status.get("running"):
                 result[proj_id] = status
         return result
 
     def stop_all_project_servers(self):
-        for proj_id in tuple(self._running_servers):
+        with self._state_lock:
+            project_ids = tuple(self._running_servers)
+        for proj_id in project_ids:
             try:
                 self.stop_project_server(proj_id)
             except Exception:
