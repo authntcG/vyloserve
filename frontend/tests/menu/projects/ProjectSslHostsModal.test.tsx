@@ -153,4 +153,43 @@ describe('ProjectSslHostsModal Component', () => {
 
     expect((window as any).pywebview.api.get_ssl_hosts_overview).toHaveBeenCalledTimes(2);
   });
+
+  it('ignores stale get_ssl_hosts_overview response when reopening rapidly', async () => {
+    let resolveSlow!: (val: typeof mockOverviewData) => void;
+    const slowOverview = new Promise<typeof mockOverviewData>((resolve) => {
+      resolveSlow = resolve;
+    });
+    const freshOverview = {
+      ...mockOverviewData,
+      hosts: {
+        ...mockOverviewData.hosts,
+        entries: [{ id: 'proj_new', name: 'Fresh App', domain: 'fresh.test', target_ip: '127.0.0.1', is_mapped: true }],
+      },
+    };
+    const staleOverview = {
+      ...mockOverviewData,
+      hosts: {
+        ...mockOverviewData.hosts,
+        entries: [{ id: 'proj_old', name: 'Stale App', domain: 'stale.test', target_ip: '127.0.0.1', is_mapped: true }],
+      },
+    };
+
+    const getOverview = vi.fn()
+      .mockReturnValueOnce(slowOverview)
+      .mockResolvedValueOnce(freshOverview);
+    (window as any).pywebview.api.get_ssl_hosts_overview = getOverview;
+
+    const onClose = vi.fn();
+    const { rerender } = renderWithToast(<ProjectSslHostsModal isOpen={true} onClose={onClose} />);
+    rerender(<ProjectSslHostsModal isOpen={false} onClose={onClose} />);
+    rerender(<ProjectSslHostsModal isOpen={true} onClose={onClose} />);
+
+    expect(await screen.findByText('fresh.test')).toBeInTheDocument();
+
+    resolveSlow(staleOverview);
+    await waitFor(() => {
+      expect(screen.getByText('fresh.test')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('stale.test')).not.toBeInTheDocument();
+  });
 });

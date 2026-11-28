@@ -396,4 +396,27 @@ describe('NewProject', () => {
             target_db_name: 'e_commerce',
         }));
     });
+
+    it('resets detecting state cleanly when detect_framework rejects during browse existing project', async () => {
+        const user = userEvent.setup();
+        const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        try {
+            mockPywebviewApi({
+                get_installed_php: vi.fn().mockResolvedValue([]),
+                browse_directory: vi.fn().mockResolvedValue('C:/sites/broken'),
+                detect_framework: vi.fn().mockRejectedValue(new Error('scan failed')),
+            });
+            renderWithToast(<NewProject ref={createRef<NewProjectRef>()} />);
+            await user.click(screen.getByRole('button', { name: /apache.link_existing/ }));
+
+            await user.click(screen.getByText('apache.browse'));
+
+            await waitFor(() => {
+                expect(screen.getByDisplayValue('C:/sites/broken')).toBeInTheDocument();
+                expect(screen.getByText('apache.browse').closest('button')).not.toBeDisabled();
+            });
+        } finally {
+            consoleErrorSpy.mockRestore();
+        }
+    });
 });

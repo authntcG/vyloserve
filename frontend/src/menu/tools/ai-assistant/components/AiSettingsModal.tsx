@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import Modal from '../../../../components/Modal';
 import ToggleSwitch from '../../../../components/ToggleSwitch';
@@ -20,7 +20,7 @@ const DEPRECATED_GEMINI_MODELS = new Set(['gemini-2.0-flash', 'gemini-1.5-flash'
 
 function normalizeInitialModel(prov: string, curModel: string, api: any): string {
     if (prov === 'gemini' && DEPRECATED_GEMINI_MODELS.has(curModel)) {
-        api?.save_app_settings?.({ ai_model: 'gemini-3.5-flash-lite' });
+        Promise.resolve(api?.save_app_settings?.({ ai_model: 'gemini-3.5-flash-lite' })).catch((e) => console.error(e));
         return 'gemini-3.5-flash-lite';
     }
     return curModel;
@@ -120,10 +120,19 @@ export default function AiSettingsModal({ isOpen: controlledIsOpen, onClose: con
     const [isFetchingModels, setIsFetchingModels] = useState(false);
     const [localModels, setLocalModels] = useState<Record<string, Array<{ value: string; label: string }>>>({});
     const [testResult, setTestResult] = useState<{ status: 'success' | 'error'; message: string } | null>(null);
+    const isMountedRef = useRef(true);
 
-    const syncProviderModels = (prov: string, key: string, url: string, silent: boolean) => {
+    useEffect(() => {
+        isMountedRef.current = true;
+        return () => {
+            isMountedRef.current = false;
+        };
+    }, []);
+
+    const syncProviderModels = (prov: string, key: string, url: string, silent: boolean, isCancelled?: () => boolean) => {
         fetchAvailableModels(prov, key, url, silent)
             .then((m) => {
+                if (!isMountedRef.current || isCancelled?.()) return;
                 if (m && m.length > 0) {
                     setLocalModels((prev) => ({ ...prev, [prov]: m }));
                 }
@@ -134,50 +143,63 @@ export default function AiSettingsModal({ isOpen: controlledIsOpen, onClose: con
     useEffect(() => {
         if (!isModalOpen) return;
 
+        let cancelled = false;
         const api = (window as any).pywebview?.api;
         if (!api?.get_app_settings) return;
 
-        api.get_app_settings().then((res: any) => {
-            if (res?.status !== 'success' || !res.data) return;
-            const d = res.data;
+        const loadSettings = async () => {
+            try {
+                const res = await api.get_app_settings();
+                if (cancelled || res?.status !== 'success' || !res.data) return;
+                const d = res.data;
 
-            const savedEnableAi = d.enable_ai_assistant ?? true;
-            const savedEnableFloating = d.enable_floating_ai ?? true;
-            const prov = d.ai_provider || 'gemini';
-            const curModel = normalizeInitialModel(prov, d.ai_model || 'gemini-3.5-flash-lite', api);
-            const savedApiKey = d.ai_api_key || '';
-            const savedBaseUrl = d.ai_base_url || 'http://localhost:11434/v1';
-            const savedAutoContext = d.ai_auto_context ?? true;
-            const savedTemp = d.ai_temperature ?? 0.5;
+                const savedEnableAi = d.enable_ai_assistant ?? true;
+                const savedEnableFloating = d.enable_floating_ai ?? true;
+                const prov = d.ai_provider || 'gemini';
+                const curModel = normalizeInitialModel(prov, d.ai_model || 'gemini-3.5-flash-lite', api);
+                const savedApiKey = d.ai_api_key || '';
+                const savedBaseUrl = d.ai_base_url || 'http://localhost:11434/v1';
+                const savedAutoContext = d.ai_auto_context ?? true;
+                const savedTemp = d.ai_temperature ?? 0.5;
 
-            setEnableAi(savedEnableAi);
-            setEnableFloating(savedEnableFloating);
-            setProvider(prov);
-            setModel(curModel);
-            setApiKey(savedApiKey);
-            setBaseUrl(savedBaseUrl);
-            setAutoContext(savedAutoContext);
-            setTemperature(savedTemp);
+                setEnableAi(savedEnableAi);
+                setEnableFloating(savedEnableFloating);
+                setProvider(prov);
+                setModel(curModel);
+                setApiKey(savedApiKey);
+                setBaseUrl(savedBaseUrl);
+                setAutoContext(savedAutoContext);
+                setTemperature(savedTemp);
 
-            const knownModels = (PROVIDER_MODELS[prov] || []).map((m) => m.value);
-            const isCustom = !knownModels.includes(curModel);
-            if (isCustom) {
-                setIsCustomModelActive(true);
-                setCustomModel(curModel);
+                const knownModels = (PROVIDER_MODELS[prov] || []).map((m) => m.value);
+                const isCustom = !knownModels.includes(curModel);
+                if (isCustom) {
+                    setIsCustomModelActive(true);
+                    setCustomModel(curModel);
+                }
+
+                const shouldFetch = prov === 'openrouter' || prov === 'ollama' || Boolean(d.ai_api_key?.trim());
+                if (shouldFetch) {
+                    syncProviderModels(prov, savedApiKey, savedBaseUrl, true, () => cancelled);
+                }
+            } catch (e) {
+                console.error(e);
             }
+        };
 
-            const shouldFetch = prov === 'openrouter' || prov === 'ollama' || Boolean(d.ai_api_key?.trim());
-            if (shouldFetch) {
-                syncProviderModels(prov, savedApiKey, savedBaseUrl, true);
-            }
-        });
+        loadSettings();
+        return () => { cancelled = true; };
     }, [isModalOpen, fetchAvailableModels]);
 
     const saveSettings = async (updates: Record<string, any>) => {
-        const api = (window as any).pywebview?.api;
-        if (api?.save_app_settings) {
-            await api.save_app_settings(updates);
-            window.dispatchEvent(new CustomEvent('vylo_ai_settings_changed', { detail: updates }));
+        try {
+            const api = (window as any).pywebview?.api;
+            if (api?.save_app_settings) {
+                await api.save_app_settings(updates);
+                window.dispatchEvent(new CustomEvent('vylo_ai_settings_changed', { detail: updates }));
+            }
+        } catch (e) {
+            console.error(e);
         }
     };
 
@@ -304,10 +326,15 @@ export default function AiSettingsModal({ isOpen: controlledIsOpen, onClose: con
 
         const api = (window as any).pywebview?.api;
         if (api?.ai_clear_chat_history) {
-            const res = await api.ai_clear_chat_history();
-            if (res?.status === 'success') {
-                showToast(t('backend.ai.history_cleared', 'Chat history cleared successfully.'), 'success');
-                window.dispatchEvent(new CustomEvent('vylo_ai_history_cleared'));
+            try {
+                const res = await api.ai_clear_chat_history();
+                if (!isMountedRef.current) return;
+                if (res?.status === 'success') {
+                    showToast(t('backend.ai.history_cleared', 'Chat history cleared successfully.'), 'success');
+                    window.dispatchEvent(new CustomEvent('vylo_ai_history_cleared'));
+                }
+            } catch (e) {
+                console.error(e);
             }
         }
     };

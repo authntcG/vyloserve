@@ -124,42 +124,43 @@ export default function JsonStudioMain() {
     showToast(t('common.copied_to_clipboard', 'Copied to clipboard'), 'success');
   };
 
-  // Parsed object for Tree view
+  // Parsed object for Tree view (only when Tree tab is active)
   const parsedTreeData = useMemo(() => {
+    if (activeTab !== 'tree') return null;
     const val = validateJson(rawInput);
     if (val.isValid) return val.parsed;
     return null;
-  }, [rawInput]);
+  }, [activeTab, rawInput]);
 
-  // Diff result (structural)
+  // Diff result (structural, only when Diff tab is active)
   const diffResult = useMemo(() => {
-    if (!diffInputA || !diffInputB) return null;
+    if (activeTab !== 'diff' || !diffInputA || !diffInputB) return null;
     return computeJsonDiff(diffInputA, diffInputB);
-  }, [diffInputA, diffInputB]);
+  }, [activeTab, diffInputA, diffInputB]);
 
   // Formatted / normalized diff inputs for line comparison
   const processedDiffA = useMemo(() => {
-    if (!diffAutoFormat) return diffInputA;
+    if (activeTab !== 'diff' || !diffAutoFormat) return diffInputA;
     const res = formatJson(diffInputA, 2, diffSortKeys);
     return res.success && res.result !== undefined ? res.result : diffInputA;
-  }, [diffInputA, diffAutoFormat, diffSortKeys]);
+  }, [activeTab, diffInputA, diffAutoFormat, diffSortKeys]);
 
   const processedDiffB = useMemo(() => {
-    if (!diffAutoFormat) return diffInputB;
+    if (activeTab !== 'diff' || !diffAutoFormat) return diffInputB;
     const res = formatJson(diffInputB, 2, diffSortKeys);
     return res.success && res.result !== undefined ? res.result : diffInputB;
-  }, [diffInputB, diffAutoFormat, diffSortKeys]);
+  }, [activeTab, diffInputB, diffAutoFormat, diffSortKeys]);
 
-  // Line diffs
+  // Line diffs (only when Diff tab is active)
   const diffLines = useMemo<DiffLine[]>(() => {
-    if (!processedDiffA && !processedDiffB) return [];
+    if (activeTab !== 'diff' || (!processedDiffA && !processedDiffB)) return [];
     return computeLineDiff(processedDiffA, processedDiffB);
-  }, [processedDiffA, processedDiffB]);
+  }, [activeTab, processedDiffA, processedDiffB]);
 
   const sideBySideRows = useMemo<SideBySideRow[]>(() => {
-    if (diffLines.length === 0) return [];
+    if (activeTab !== 'diff' || diffLines.length === 0) return [];
     return buildSideBySideDiff(diffLines);
-  }, [diffLines]);
+  }, [activeTab, diffLines]);
 
   const diffStats = useMemo(() => {
     let added = 0;

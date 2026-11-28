@@ -306,4 +306,46 @@ describe('MailSandboxMain Component', () => {
       expect(tab).toBeInTheDocument();
     }
   });
+
+  it('ignores stale email detail response when selecting another message before the first resolves', async () => {
+    const user = userEvent.setup();
+    let resolveFirst!: (val: { status: string; data: typeof sampleDetail }) => void;
+    const firstPromise = new Promise<{ status: string; data: typeof sampleDetail }>((resolve) => {
+      resolveFirst = resolve;
+    });
+    const secondDetail = {
+      ...sampleDetail,
+      ...sampleMessages[1],
+      to: ['user@vyloserve.local'],
+      cc: [],
+      bcc: [],
+      headers: { Subject: 'Password Reset' },
+      text_body: 'Second email plain text body',
+      html_body: '<p>Second email HTML body</p>',
+      raw_source: 'Subject: Password Reset',
+      attachments: [],
+    };
+
+    window.pywebview.api.get_mail_sandbox_message_detail = vi.fn().mockImplementation((id: string) => {
+      if (id === 'mail_1') return firstPromise;
+      return Promise.resolve({ status: 'success', data: secondDetail });
+    });
+
+    renderWithToast(<MailSandboxMain />);
+    await waitFor(() => {
+      expect(screen.getByText('Welcome to VyloServe')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByText('Welcome to VyloServe'));
+    await user.click(screen.getByText('Password Reset'));
+
+    await user.click(screen.getByText(/Plain Text/i));
+    expect(await screen.findByText(/Second email plain text body/i)).toBeInTheDocument();
+
+    resolveFirst({ status: 'success', data: sampleDetail });
+    await waitFor(() => {
+      expect(screen.getByText(/Second email plain text body/i)).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/Welcome to our platform in plain text!/i)).not.toBeInTheDocument();
+  });
 });

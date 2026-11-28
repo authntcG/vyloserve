@@ -75,12 +75,15 @@ export default function WebhookInspectorMain() {
   const [httpBody, setHttpBody] = useState<string>('');
   const [isSendingHttp, setIsSendingHttp] = useState<boolean>(false);
   const [httpResponse, setHttpResponse] = useState<HttpResponseData | null>(null);
+  const isMountedRef = useRef(true);
+  const selectRequestIdRef = useRef(0);
 
   const loadStatus = useCallback(async () => {
     try {
       const api = (window as any).pywebview?.api;
       if (!api?.get_webhook_inspector_status) return;
       const res = await api.get_webhook_inspector_status();
+      if (!isMountedRef.current) return;
       if (res?.status === 'success') {
         setStatus(res);
         setPortInput(res.port || 8787);
@@ -100,6 +103,7 @@ export default function WebhookInspectorMain() {
       const api = (window as any).pywebview?.api;
       if (!api?.get_webhook_history) return;
       const res = await api.get_webhook_history();
+      if (!isMountedRef.current) return;
       if (res?.status === 'success' && Array.isArray(res.data)) {
         setHistory(res.data);
       }
@@ -109,6 +113,7 @@ export default function WebhookInspectorMain() {
   }, []);
 
   useEffect(() => {
+    isMountedRef.current = true;
     loadStatus();
     loadHistory();
 
@@ -119,16 +124,20 @@ export default function WebhookInspectorMain() {
 
     window.addEventListener('vylo_webhook_received', handleWebhookReceived);
     return () => {
+      isMountedRef.current = false;
+      selectRequestIdRef.current += 1;
       window.removeEventListener('vylo_webhook_received', handleWebhookReceived);
     };
   }, [loadStatus, loadHistory]);
 
   const handleSelectWebhook = async (id: string) => {
+    const requestId = ++selectRequestIdRef.current;
     setSelectedId(id);
     try {
       const api = (window as any).pywebview?.api;
       if (!api?.get_webhook_detail) return;
       const res = await api.get_webhook_detail(id);
+      if (!isMountedRef.current || selectRequestIdRef.current !== requestId) return;
       if (res?.status === 'success' && res.data) {
         setSelectedWebhook(res.data);
       } else {
@@ -138,6 +147,7 @@ export default function WebhookInspectorMain() {
         );
       }
     } catch (err: any) {
+      if (!isMountedRef.current || selectRequestIdRef.current !== requestId) return;
       showToastRef.current(err.message || 'Error', 'error');
     }
   };
@@ -242,6 +252,7 @@ export default function WebhookInspectorMain() {
       const res = await api?.clear_webhook_history?.();
       if (res?.status === 'success') {
         showToastRef.current(t(res.message, res.args || {}) as string, 'info');
+        selectRequestIdRef.current += 1;
         setHistory([]);
         setSelectedId(null);
         setSelectedWebhook(null);

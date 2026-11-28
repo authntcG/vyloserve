@@ -371,4 +371,28 @@ describe('AiSettingsModal', () => {
 
         expect(window.pywebview.api.ai_clear_chat_history).toHaveBeenCalled();
     });
+
+    it('handles rejected get_app_settings and save_app_settings calls gracefully without unhandled rejections', async () => {
+        const user = userEvent.setup();
+        const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        try {
+            mockPywebviewApi({
+                get_app_settings: vi.fn().mockRejectedValue(new Error('load settings failed')),
+                save_app_settings: vi.fn().mockRejectedValue(new Error('save settings failed')),
+                ai_get_chat_history: vi.fn().mockResolvedValue({ status: 'success', data: [] }),
+                ai_get_available_models: vi.fn().mockResolvedValue({ status: 'success', data: [] }),
+            });
+
+            renderAiSettingsModal();
+
+            const toggle = await screen.findByRole('checkbox', { name: /settings\.enable_ai|enable ai/i });
+            await user.click(toggle);
+
+            await waitFor(() => {
+                expect(consoleErrorSpy).toHaveBeenCalled();
+            });
+        } finally {
+            consoleErrorSpy.mockRestore();
+        }
+    });
 });

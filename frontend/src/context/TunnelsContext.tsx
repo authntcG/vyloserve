@@ -207,6 +207,8 @@ export function TunnelsProvider({ children, initialTab = 'all' }: { readonly chi
 
     const fetchDataRef = useRef(fetchData);
     fetchDataRef.current = fetchData;
+    const tRef = useRef(t);
+    tRef.current = t;
 
     useEffect(() => {
         fetchDataRef.current();
@@ -235,9 +237,10 @@ export function TunnelsProvider({ children, initialTab = 'all' }: { readonly chi
             }
             if (percent > 0 && percent < SETTLED_PERCENT) setIsInstalling(true);
             setProgress(clampPercent(percent));
-            setProgressText(t(e.detail.text || '', e.detail.args || {}) as string);
+            setProgressText(tRef.current(e.detail.text || '', e.detail.args || {}) as string);
             if (percent >= SETTLED_PERCENT) {
                 hideProgressTimeoutRef.current = window.setTimeout(() => {
+                    hideProgressTimeoutRef.current = null;
                     setProgress(0);
                     setIsInstalling(false);
                     setIsInstallModalOpen(false);
@@ -246,19 +249,29 @@ export function TunnelsProvider({ children, initialTab = 'all' }: { readonly chi
             }
         };
         window.addEventListener('vylo_progress', handleProg);
-        return () => window.removeEventListener('vylo_progress', handleProg);
-    }, [t]);
+        return () => {
+            window.removeEventListener('vylo_progress', handleProg);
+            if (hideProgressTimeoutRef.current !== null) {
+                window.clearTimeout(hideProgressTimeoutRef.current);
+                hideProgressTimeoutRef.current = null;
+            }
+        };
+    }, []);
 
     // Check updates
     useEffect(() => {
+        let cancelled = false;
         const checkUpdates = async () => {
             const api = window.pywebview?.api;
             const zrokVer = await fetchLatestRemoteVersion(zrokStatus, api?.get_available_zrok_versions);
+            if (cancelled) return;
             setZrokUpdateAvailable(zrokVer);
             const cfVer = await fetchLatestRemoteVersion(cfStatus, api?.get_available_cloudflare_versions);
+            if (cancelled) return;
             setCfUpdateAvailable(cfVer);
         };
         checkUpdates();
+        return () => { cancelled = true; };
     }, [zrokStatus?.installed, zrokStatus?.version, cfStatus?.installed, cfStatus?.version]);
 
     // Dropdown outside click & focus
@@ -275,9 +288,10 @@ export function TunnelsProvider({ children, initialTab = 'all' }: { readonly chi
     useEffect(() => {
         if (!isDropdownOpen) {
             setSearchQuery('');
-        } else {
-            setTimeout(() => searchInputRef.current?.focus(), 50);
+            return;
         }
+        const focusTimer = window.setTimeout(() => searchInputRef.current?.focus(), 50);
+        return () => window.clearTimeout(focusTimer);
     }, [isDropdownOpen]);
 
     const actionContext: ZrokActionContext = { t, showToast, onSuccess: fetchData };

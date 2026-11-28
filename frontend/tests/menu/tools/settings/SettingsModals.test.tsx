@@ -509,4 +509,31 @@ describe('SettingsModals', () => {
         );
         dispatchSpy.mockRestore();
     });
+
+    it('handles rejected IPC calls in UpdatesTabContent and prerelease toggle without crashing', async () => {
+        const user = userEvent.setup();
+        const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+        try {
+            mockPywebviewApi({
+                get_app_version: vi.fn().mockRejectedValue(new Error('version failed')),
+                get_app_settings: vi.fn().mockRejectedValue(new Error('settings failed')),
+                get_update_status: vi.fn().mockRejectedValue(new Error('status failed')),
+                save_app_settings: vi.fn().mockRejectedValue(new Error('save failed')),
+            });
+
+            const { unmount } = render(<SettingsModals activeModal="settings" defaultTab="updates" onClose={vi.fn()} />);
+
+            const prereleaseSwitch = await screen.findByRole('switch');
+            expect(prereleaseSwitch).toHaveAttribute('aria-checked', 'false');
+
+            await user.click(prereleaseSwitch);
+            await waitFor(() => {
+                expect(prereleaseSwitch).toHaveAttribute('aria-checked', 'false');
+            });
+
+            unmount();
+        } finally {
+            consoleErrorSpy.mockRestore();
+        }
+    });
 });

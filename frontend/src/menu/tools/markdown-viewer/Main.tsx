@@ -431,6 +431,9 @@ export default function MarkdownViewer() {
     const [tocFilter, setTocFilter] = useState<string>('');
     const [isCopiedDoc, setIsCopiedDoc] = useState<boolean>(false);
     const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
+    const isMountedRef = useRef(true);
+    const fileRequestIdRef = useRef(0);
+    const copiedDocTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     // Escape hotkey to exit fullscreen
     useEffect(() => {
@@ -476,8 +479,20 @@ export default function MarkdownViewer() {
 
     // Peek Drawer state & timers
     const [isPeeking, setIsPeeking] = useState<boolean>(false);
-    const peekEnterTimerRef = useRef<any>(null);
-    const peekLeaveTimerRef = useRef<any>(null);
+    const [peekEnterTimer, peekLeaveTimer] = [useRef<ReturnType<typeof setTimeout> | null>(null), useRef<ReturnType<typeof setTimeout> | null>(null)];
+    const peekEnterTimerRef = peekEnterTimer;
+    const peekLeaveTimerRef = peekLeaveTimer;
+
+    useEffect(() => {
+        isMountedRef.current = true;
+        return () => {
+            isMountedRef.current = false;
+            fileRequestIdRef.current += 1;
+            if (peekEnterTimerRef.current) clearTimeout(peekEnterTimerRef.current);
+            if (peekLeaveTimerRef.current) clearTimeout(peekLeaveTimerRef.current);
+            if (copiedDocTimerRef.current) clearTimeout(copiedDocTimerRef.current);
+        };
+    }, [peekEnterTimerRef, peekLeaveTimerRef]);
 
     // Track dynamic sidebar right edge to keep Edge Arrow flush against app sidebar
     const [sidebarRightEdge, setSidebarRightEdge] = useState<number>(calculateSidebarEdge);
@@ -559,12 +574,13 @@ export default function MarkdownViewer() {
 
     // Fetch AI provider info on mount
     useEffect(() => {
+        let cancelled = false;
         const fetchProvider = async () => {
             try {
                 const api = (window as any).pywebview?.api;
                 if (api?.ai_get_doc_provider_info) {
                     const res = await api.ai_get_doc_provider_info();
-                    if (res?.status === 'success') {
+                    if (!cancelled && res?.status === 'success') {
                         setProviderInfo(res.data);
                     }
                 }
@@ -573,6 +589,7 @@ export default function MarkdownViewer() {
             }
         };
         fetchProvider();
+        return () => { cancelled = true; };
     }, []);
 
     // Recent folders from localStorage
@@ -796,6 +813,7 @@ export default function MarkdownViewer() {
     };
 
     const handleCloseFolder = useCallback(() => {
+        fileRequestIdRef.current += 1;
         setRootPath(null);
         setWorkspaceFolders([]);
         setTreeData([]);
@@ -856,7 +874,8 @@ export default function MarkdownViewer() {
 
     const handleFileClick = useCallback(async (filePath: string) => {
         if (filePath === selectedFile) return;
-        
+
+        const requestId = ++fileRequestIdRef.current;
         setIsFileLoading(true);
         setSelectedFile(filePath);
         setTocFilter('');
@@ -866,6 +885,7 @@ export default function MarkdownViewer() {
             const api = (window as any).pywebview?.api;
             if (!api) return;
             const res = await api.md_read_file(filePath);
+            if (!isMountedRef.current || fileRequestIdRef.current !== requestId) return;
             
             if (res?.status === 'success') {
                 setMdContent(res.data);
@@ -873,10 +893,13 @@ export default function MarkdownViewer() {
                 setMdContent(`**${t('tools.docs_reader.file_load_error')}**\n\n${res?.message || ''}`);
             }
         } catch (err) {
+            if (!isMountedRef.current || fileRequestIdRef.current !== requestId) return;
             console.error('Failed to read file', err);
             setMdContent(`**${t('tools.docs_reader.file_load_error')}**`);
         } finally {
-            setIsFileLoading(false);
+            if (isMountedRef.current && fileRequestIdRef.current === requestId) {
+                setIsFileLoading(false);
+            }
         }
     }, [selectedFile, t]);
 
@@ -909,9 +932,18 @@ export default function MarkdownViewer() {
         if (!mdContent) return;
         try {
             await navigator.clipboard.writeText(mdContent);
+            if (!isMountedRef.current) return;
             setIsCopiedDoc(true);
             showToast(t('tools.docs_reader.copy_success'), 'success');
-            setTimeout(() => setIsCopiedDoc(false), 2000);
+            if (copiedDocTimerRef.current) {
+                clearTimeout(copiedDocTimerRef.current);
+            }
+            copiedDocTimerRef.current = setTimeout(() => {
+                copiedDocTimerRef.current = null;
+                if (isMountedRef.current) {
+                    setIsCopiedDoc(false);
+                }
+            }, 2000);
         } catch (err) {
             console.error('Failed to copy document markdown', err);
         }

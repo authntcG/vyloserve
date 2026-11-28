@@ -249,12 +249,14 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
     const isApacheInitialized = useRef(false);
     const isDbInitialized = useRef(false);
     const isConfigLoaded = useRef(false);
+    const isMountedRef = useRef(true);
 
     const loadDashboardConfig = async () => {
         try {
             const api = window.pywebview?.api;
             if (api && typeof api.get_dashboard_config === 'function') {
                 const res = await api.get_dashboard_config();
+                if (!isMountedRef.current) return;
                 if (res.status === 'success' && res.data) {
                     setIncludedServices({
                         apache: res.data.apache ?? true,
@@ -307,6 +309,7 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
             const api = window.pywebview?.api;
             if (api && typeof api.get_projects === 'function') {
                 const res = await api.get_projects();
+                if (!isMountedRef.current) return;
                 if (res.status === 'success') {
                     const reversed = [...(res.data || [])].reverse();
                     setProjects(reversed.slice(0, 4));
@@ -315,7 +318,7 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
         } catch (error) {
             console.error(error);
         } finally {
-            if (!silent) setIsLoadingProjects(false);
+            if (!silent && isMountedRef.current) setIsLoadingProjects(false);
         }
     };
 
@@ -327,17 +330,20 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
 
             await refreshOverallStatus(
                 api,
-                setStatus,
-                (v) => setCpuHistory(prev => [...prev, v].slice(-20)),
-                (v) => setRamHistory(prev => [...prev, v].slice(-20))
+                (next) => { if (isMountedRef.current) setStatus(next); },
+                (v) => { if (isMountedRef.current) setCpuHistory(prev => [...prev, v].slice(-20)); },
+                (v) => { if (isMountedRef.current) setRamHistory(prev => [...prev, v].slice(-20)); }
             );
-            await refreshApacheStatus(api, isApacheInitialized, setApacheVersions, setSelectedApache);
-            await refreshPhpStatus(api, isPhpInitialized, setPhpInstances, setSelectedPhp);
-            await refreshDatabaseStatus(api, isDbInitialized, setDbInstances, setSelectedDb);
+            if (!isMountedRef.current) return;
+            await refreshApacheStatus(api, isApacheInitialized, (v) => { if (isMountedRef.current) setApacheVersions(v); }, (updater) => { if (isMountedRef.current) setSelectedApache(updater); });
+            if (!isMountedRef.current) return;
+            await refreshPhpStatus(api, isPhpInitialized, (v) => { if (isMountedRef.current) setPhpInstances(v); }, (updater) => { if (isMountedRef.current) setSelectedPhp(updater); });
+            if (!isMountedRef.current) return;
+            await refreshDatabaseStatus(api, isDbInitialized, (v) => { if (isMountedRef.current) setDbInstances(v); }, (updater) => { if (isMountedRef.current) setSelectedDb(updater); });
         } catch (error) {
             console.error(error);
         } finally {
-            if (!silent) setIsGlobalLoading(false);
+            if (!silent && isMountedRef.current) setIsGlobalLoading(false);
         }
     };
 
@@ -348,6 +354,7 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
     fetchRecentProjectsRef.current = fetchRecentProjects;
 
     useEffect(() => {
+        isMountedRef.current = true;
         const initialBootstrap = async () => {
             try {
                 await Promise.allSettled([
@@ -356,16 +363,40 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
                     fetchServicesStatusRef.current(true)
                 ]);
             } finally {
-                setIsGlobalLoading(false);
-                setIsLoadingProjects(false);
+                if (isMountedRef.current) {
+                    setIsGlobalLoading(false);
+                    setIsLoadingProjects(false);
+                }
             }
         };
 
         initialBootstrap();
 
-        const interval = setInterval(() => {
-            fetchServicesStatusRef.current(true);
-        }, 3000);
+        let interval: ReturnType<typeof setInterval> | null = null;
+        const startPolling = () => {
+            if (interval !== null || document.visibilityState !== 'visible') return;
+            interval = setInterval(() => {
+                if (document.visibilityState === 'visible') {
+                    fetchServicesStatusRef.current(true);
+                }
+            }, 3000);
+        };
+        const stopPolling = () => {
+            if (interval !== null) {
+                clearInterval(interval);
+                interval = null;
+            }
+        };
+        const handleVisibilityChange = () => {
+            if (document.visibilityState === 'visible') {
+                fetchServicesStatusRef.current(true);
+                startPolling();
+            } else {
+                stopPolling();
+            }
+        };
+
+        startPolling();
 
         const handleStatusSync = () => {
             fetchServicesStatusRef.current(true);
@@ -374,11 +405,14 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
             fetchRecentProjectsRef.current(true);
         };
 
+        document.addEventListener('visibilitychange', handleVisibilityChange);
         window.addEventListener('service_status_changed', handleStatusSync);
         window.addEventListener('project_list_updated', handleProjectSync);
 
         return () => {
-            clearInterval(interval);
+            isMountedRef.current = false;
+            stopPolling();
+            document.removeEventListener('visibilitychange', handleVisibilityChange);
             window.removeEventListener('service_status_changed', handleStatusSync);
             window.removeEventListener('project_list_updated', handleProjectSync);
         };

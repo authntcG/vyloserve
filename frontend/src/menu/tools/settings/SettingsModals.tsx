@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import Modal from '../../../components/Modal';
 import Button from '../../../components/Button';
@@ -45,6 +45,20 @@ interface SettingsModalsProps {
     readonly onClose: () => void;
 }
 
+async function runGuardedCall<T>(
+    fn: unknown,
+    isCancelled: () => boolean,
+    onSuccess: (val: T) => void
+): Promise<void> {
+    if (typeof fn !== 'function') return;
+    try {
+        const res = await (fn as () => Promise<T>)();
+        if (!isCancelled()) onSuccess(res);
+    } catch (e) {
+        console.error(e);
+    }
+}
+
 function UpdatesTabContent() {
     const { t } = useTranslation();
     const { isOnline } = useNetworkStatus();
@@ -58,20 +72,28 @@ function UpdatesTabContent() {
     const [downloadProgress, setDownloadProgress] = useState<number>(0);
     const [downloadText, setDownloadText] = useState<string>('');
     const [downloadTextArgs, setDownloadTextArgs] = useState<any>({});
+    const isMountedRef = useRef(true);
 
     useEffect(() => {
+        let cancelled = false;
+        isMountedRef.current = true;
         const api = (window as any).pywebview?.api;
-        if (!api) return;
+        if (!api) {
+            return () => {
+                cancelled = true;
+                isMountedRef.current = false;
+            };
+        }
 
-        api.get_app_version().then((ver: string) => setAppVersion(ver));
-
-        api.get_app_settings().then((res: any) => {
+        const isCancelled = () => cancelled;
+        runGuardedCall<string>(api.get_app_version, isCancelled, (ver) => setAppVersion(ver));
+        runGuardedCall<any>(api.get_app_settings, isCancelled, (res) => {
             if (res?.status === 'success') {
                 setReceivePrerelease(res.data?.receive_prerelease_updates ?? false);
             }
         });
-
-        api.get_update_status().then((status: any) => {
+        runGuardedCall<any>(api.get_update_status, isCancelled, (status) => {
+            if (!status) return;
             setUpdateResult(status.result);
             setIsDownloadingUpdate(status.is_downloading);
             setIsReadyToInstall(status.is_ready);
@@ -94,8 +116,8 @@ function UpdatesTabContent() {
         const handleUpdateReady = () => {
             setIsDownloadingUpdate(false);
             setIsReadyToInstall(true);
-            api.get_update_status().then((status: any) => {
-                setUpdateResult(status.result);
+            runGuardedCall<any>(api.get_update_status, isCancelled, (status) => {
+                if (status) setUpdateResult(status.result);
             });
         };
 
@@ -103,6 +125,8 @@ function UpdatesTabContent() {
         window.addEventListener('vylo_update_ready', handleUpdateReady);
 
         return () => {
+            cancelled = true;
+            isMountedRef.current = false;
             window.removeEventListener('vylo_progress', handleProgress);
             window.removeEventListener('vylo_update_ready', handleUpdateReady);
         };
@@ -113,13 +137,22 @@ function UpdatesTabContent() {
         setReceivePrerelease(newVal);
         const api = (window as any).pywebview?.api;
         if (!api) return;
-        const res = await api.get_app_settings();
-        if (res?.status === 'success') {
-            await api.save_app_settings({
-                ...res.data,
-                receive_prerelease_updates: newVal
-            });
-            handleCheckUpdate();
+        try {
+            const res = await api.get_app_settings();
+            if (!isMountedRef.current) return;
+            if (res?.status === 'success') {
+                await api.save_app_settings({
+                    ...res.data,
+                    receive_prerelease_updates: newVal
+                });
+                if (!isMountedRef.current) return;
+                handleCheckUpdate();
+            }
+        } catch (e) {
+            console.error(e);
+            if (isMountedRef.current) {
+                setReceivePrerelease(!newVal);
+            }
         }
     };
 
@@ -347,29 +380,35 @@ export default function SettingsModals({ activeModal, defaultTab = 'general', on
 
     // Load initial settings
     useEffect(() => {
-        if (activeModal === 'settings') {
-            setSelectedLang(i18n.language);
-            const api = (window as any).pywebview?.api;
-            if (api) {
-                api.get_app_version().then((ver: string) => setAppVersion(ver));
-                api.get_app_settings().then((res: any) => {
-                    if (res?.status === 'success') {
-                        setSelectedTheme(res.data?.theme || getCachedTheme());
-                        setEnableDesktopNotifications(res.data?.enable_desktop_notifications ?? true);
-                        setEnableFloatingAi(res.data?.enable_floating_ai ?? true);
-                        setLogLevels(res.data?.system_log_levels ?? ALL_LOG_LEVEL_KEYS);
-                        setLogSources(res.data?.system_log_sources ?? ALL_LOG_SOURCE_KEYS);
-                    }
-                });
+        if (activeModal !== 'settings') return;
+        let cancelled = false;
+        setSelectedLang(i18n.language);
+        const api = (window as any).pywebview?.api;
+        if (!api) return;
+
+        const isCancelled = () => cancelled;
+        runGuardedCall<string>(api.get_app_version, isCancelled, (ver) => setAppVersion(ver));
+        runGuardedCall<any>(api.get_app_settings, isCancelled, (res) => {
+            if (res?.status === 'success') {
+                setSelectedTheme(res.data?.theme || getCachedTheme());
+                setEnableDesktopNotifications(res.data?.enable_desktop_notifications ?? true);
+                setEnableFloatingAi(res.data?.enable_floating_ai ?? true);
+                setLogLevels(res.data?.system_log_levels ?? ALL_LOG_LEVEL_KEYS);
+                setLogSources(res.data?.system_log_sources ?? ALL_LOG_SOURCE_KEYS);
             }
-        }
+        });
+        return () => { cancelled = true; };
     }, [activeModal, i18n.language]);
 
     // Helpers to save settings instantly
     const saveSettingsInstantly = async (updates: any) => {
-        const api = (window as any).pywebview?.api;
-        if (api && typeof api.save_app_settings === 'function') {
-            await api.save_app_settings(updates);
+        try {
+            const api = (window as any).pywebview?.api;
+            if (api && typeof api.save_app_settings === 'function') {
+                await api.save_app_settings(updates);
+            }
+        } catch (e) {
+            console.error(e);
         }
     };
 

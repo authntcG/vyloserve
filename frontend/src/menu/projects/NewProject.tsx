@@ -484,23 +484,35 @@ const NewApacheProject = forwardRef<NewProjectRef, any>((props, ref) => {
         return () => window.removeEventListener('vylo_progress', handleProgress);
     }, [t]);
 
+    const isMountedRef = useRef(true);
+
+    useEffect(() => {
+        isMountedRef.current = true;
+        return () => {
+            isMountedRef.current = false;
+        };
+    }, []);
+
     useEffect(() => {
         if (isCreating && bottomRef.current) {
-            setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), 100);
+            const timer = setTimeout(() => bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }), 100);
+            return () => clearTimeout(timer);
         } else if (!isCreating) {
             setProgress({ percent: 0, text: '' });
         }
     }, [isCreating]);
 
     useEffect(() => {
+        let cancelled = false;
         const api = window.pywebview?.api;
         if (api && typeof api.get_app_settings === 'function') {
             api.get_app_settings().then((res: any) => {
-                if (res?.status === 'success' && res.data?.default_apache_install_location) {
+                if (!cancelled && res?.status === 'success' && res.data?.default_apache_install_location) {
                     setInstallLocation(res.data.default_apache_install_location);
                 }
             }).catch((e: any) => console.error(e));
         }
+        return () => { cancelled = true; };
     }, []);
 
     useEffect(() => {
@@ -533,18 +545,21 @@ const NewApacheProject = forwardRef<NewProjectRef, any>((props, ref) => {
     }, [domainName]);
 
     useEffect(() => {
+        let cancelled = false;
         const fetchRuntimes = async () => {
             setIsLoadingVersions(true);
             try {
                 const api = window.pywebview?.api as any;
                 if (api && typeof api.get_installed_php === 'function') {
                     const versions = await api.get_installed_php();
+                    if (cancelled) return;
                     const list = Array.isArray(versions) ? versions : (versions?.data || []);
                     setPhpVersions(list);
                     if (list.length > 0) setSelectedVersion(list[list.length - 1].version);
                 }
                 if (api && typeof api.get_project_runtimes_info === 'function') {
                     const rtRes = await api.get_project_runtimes_info();
+                    if (cancelled) return;
                     if (rtRes?.status === 'success' && rtRes.data) {
                         setRuntimesInfo({ ...DEFAULT_RUNTIMES_INFO, ...rtRes.data });
                     }
@@ -552,10 +567,11 @@ const NewApacheProject = forwardRef<NewProjectRef, any>((props, ref) => {
             } catch (error) {
                 console.error(error);
             } finally {
-                setIsLoadingVersions(false);
+                if (!cancelled) setIsLoadingVersions(false);
             }
         };
         fetchRuntimes();
+        return () => { cancelled = true; };
     }, []);
 
     const activeRuntimeVersion = projectType === 'php' ? selectedVersion : (runtimesInfo[projectType]?.version || '');
@@ -610,14 +626,19 @@ const NewApacheProject = forwardRef<NewProjectRef, any>((props, ref) => {
 
     const handleInstallLocChange = (val: string) => {
         setInstallLocation(val);
-        window.pywebview?.api?.save_app_settings?.({ default_apache_install_location: val });
+        Promise.resolve(window.pywebview?.api?.save_app_settings?.({ default_apache_install_location: val })).catch((e) => console.error(e));
     };
 
     const handleBrowseFolder = async () => {
-        const api = window.pywebview?.api;
-        if (api && typeof api.browse_directory === 'function') {
-            const path = await api.browse_directory();
-            if (path) handleInstallLocChange(path);
+        try {
+            const api = window.pywebview?.api;
+            if (api && typeof api.browse_directory === 'function') {
+                const path = await api.browse_directory();
+                if (!isMountedRef.current) return;
+                if (path) handleInstallLocChange(path);
+            }
+        } catch (err) {
+            console.error(err);
         }
     };
 
@@ -625,26 +646,34 @@ const NewApacheProject = forwardRef<NewProjectRef, any>((props, ref) => {
         const api = window.pywebview?.api;
         if (!api || typeof api.browse_directory !== 'function') return;
 
-        const selectedPath = await api.browse_directory();
-        if (!selectedPath) return;
+        try {
+            const selectedPath = await api.browse_directory();
+            if (!isMountedRef.current || !selectedPath) return;
 
-        setDocumentRoot(selectedPath);
-        setIsDetecting(true);
+            setDocumentRoot(selectedPath);
+            setIsDetecting(true);
 
-        const detected = await detectFrameworkForPath(api, selectedPath);
-        if (detected) {
-            setDocumentRoot(detected.finalPath);
-            setDetectedFramework(detected.framework);
-            if (detected.framework && ENGINE_BY_DETECTED_FRAMEWORK[detected.framework]) {
-                const detEngine = ENGINE_BY_DETECTED_FRAMEWORK[detected.framework];
-                setProjectType(detEngine);
-                setFrameworkToInstall(detected.framework);
-                if (DEFAULT_PORT_BY_FRAMEWORK[detected.framework]) {
-                    setProxyPort(DEFAULT_PORT_BY_FRAMEWORK[detected.framework]);
+            const detected = await detectFrameworkForPath(api, selectedPath);
+            if (!isMountedRef.current) return;
+            if (detected) {
+                setDocumentRoot(detected.finalPath);
+                setDetectedFramework(detected.framework);
+                if (detected.framework && ENGINE_BY_DETECTED_FRAMEWORK[detected.framework]) {
+                    const detEngine = ENGINE_BY_DETECTED_FRAMEWORK[detected.framework];
+                    setProjectType(detEngine);
+                    setFrameworkToInstall(detected.framework);
+                    if (DEFAULT_PORT_BY_FRAMEWORK[detected.framework]) {
+                        setProxyPort(DEFAULT_PORT_BY_FRAMEWORK[detected.framework]);
+                    }
                 }
             }
+        } catch (err) {
+            console.error(err);
+        } finally {
+            if (isMountedRef.current) {
+                setIsDetecting(false);
+            }
         }
-        setIsDetecting(false);
     };
 
     const validateSubmission = (): boolean => {

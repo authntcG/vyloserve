@@ -1,7 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { screen, waitFor, fireEvent } from '../../../test-utils';
 import { renderWithToast } from '../../../test-utils';
 import userEvent from '@testing-library/user-event';
+import * as jsonStudioUtils from '../../../../src/utils/jsonStudio';
 import JsonStudioMain from '../../../../src/menu/utilities/json-studio/Main';
 
 describe('JsonStudioMain Component', () => {
@@ -149,6 +150,25 @@ describe('JsonStudioMain Component', () => {
     const sampleBtns = screen.getAllByRole('button', { name: 'Sample' });
     for (const btn of sampleBtns) {
       await user.click(btn);
+    }
+  });
+
+  it('does not compute JSON or line diffs until switching to the JSON Diff tab', async () => {
+    const user = userEvent.setup();
+    const jsonDiffSpy = vi.spyOn(jsonStudioUtils, 'computeJsonDiff');
+    const lineDiffSpy = vi.spyOn(jsonStudioUtils, 'computeLineDiff');
+
+    try {
+      renderWithToast(<JsonStudioMain />);
+      expect(jsonDiffSpy).not.toHaveBeenCalled();
+      expect(lineDiffSpy).not.toHaveBeenCalled();
+
+      await user.click(screen.getByText('JSON Diff'));
+      expect(jsonDiffSpy).toHaveBeenCalled();
+      expect(lineDiffSpy).toHaveBeenCalled();
+    } finally {
+      jsonDiffSpy.mockRestore();
+      lineDiffSpy.mockRestore();
     }
   });
 });

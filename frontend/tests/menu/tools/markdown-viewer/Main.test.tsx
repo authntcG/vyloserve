@@ -896,4 +896,87 @@ describe('MarkdownViewer Main', () => {
             document.body.removeChild(fakeNav);
         }
     });
+
+    it('ignores stale response from earlier slow file click when a newer file is selected rapidly', async () => {
+        const user = userEvent.setup();
+        let resolveSlow!: (val: { status: string; data: string }) => void;
+        const slowPromise = new Promise<{ status: string; data: string }>((resolve) => {
+            resolveSlow = resolve;
+        });
+
+        window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+            status: 'success',
+            data: 'C:\\docs',
+        });
+        window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+            status: 'success',
+            data: [
+                { name: 'slow.md', path: 'C:\\docs\\slow.md', type: 'file' },
+                { name: 'fast.md', path: 'C:\\docs\\fast.md', type: 'file' },
+            ],
+        });
+        window.pywebview.api.md_read_file = vi.fn().mockImplementation((path: string) => {
+            if (path.endsWith('slow.md')) return slowPromise;
+            return Promise.resolve({ status: 'success', data: '# Fast Document' });
+        });
+
+        renderWithToast(<MarkdownViewer />);
+        await user.click(screen.getByRole('button', { name: 'tools.docs_reader.btn_select' }));
+        expect(await screen.findByText('slow.md')).toBeInTheDocument();
+
+        await user.click(screen.getByText('slow.md'));
+        await user.click(screen.getByText('fast.md'));
+
+        expect(await screen.findByText('Fast Document')).toBeInTheDocument();
+
+        resolveSlow({ status: 'success', data: '# Slow Stale Document' });
+        await waitFor(() => {
+            expect(screen.getByText('Fast Document')).toBeInTheDocument();
+        });
+        expect(screen.queryByText('Slow Stale Document')).not.toBeInTheDocument();
+    });
+
+    it('clears pending copy reset timer on unmount', async () => {
+        const user = userEvent.setup();
+        Object.defineProperty(navigator, 'clipboard', {
+            value: { writeText: vi.fn().mockResolvedValue(undefined) },
+            configurable: true,
+        });
+        window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+            status: 'success',
+            data: 'C:\\docs',
+        });
+        window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+            status: 'success',
+            data: [{ name: 'README.md', path: 'C:\\docs\\README.md', type: 'file' }],
+        });
+        window.pywebview.api.md_read_file = vi.fn().mockResolvedValue({
+            status: 'success',
+            data: '# Copy Timer Doc',
+        });
+
+        const copyTimers: ReturnType<typeof setTimeout>[] = [];
+        const origSetTimeout = globalThis.setTimeout;
+        const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: TimerHandler, delay?: number, ...args: unknown[]) => {
+            const handle = origSetTimeout(fn, delay, ...args);
+            if (delay === 2000) copyTimers.push(handle);
+            return handle;
+        }) as typeof setTimeout);
+        const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout');
+
+        try {
+            const { unmount } = renderWithToast(<MarkdownViewer />);
+            await user.click(screen.getByRole('button', { name: 'tools.docs_reader.btn_select' }));
+            expect(await screen.findByText('Copy Timer Doc')).toBeInTheDocument();
+
+            await user.click(screen.getByRole('button', { name: 'tools.docs_reader.copy_markdown' }));
+            expect(copyTimers).toHaveLength(1);
+
+            unmount();
+            expect(clearTimeoutSpy).toHaveBeenCalledWith(copyTimers[0]);
+        } finally {
+            setTimeoutSpy.mockRestore();
+            clearTimeoutSpy.mockRestore();
+        }
+    });
 });

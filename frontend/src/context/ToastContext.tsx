@@ -59,6 +59,20 @@ export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
     isBackgroundedRef.current = isBackgrounded;
     const desktopNotificationsEnabledRef = useRef(desktopNotificationsEnabled);
     desktopNotificationsEnabledRef.current = desktopNotificationsEnabled;
+    const nextToastIdRef = useRef(0);
+    const autoDismissTimersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
+    const closeTimersRef = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
+
+    useEffect(() => {
+        const autoTimers = autoDismissTimersRef.current;
+        const closeTimers = closeTimersRef.current;
+        return () => {
+            autoTimers.forEach((timer) => clearTimeout(timer));
+            autoTimers.clear();
+            closeTimers.forEach((timer) => clearTimeout(timer));
+            closeTimers.clear();
+        };
+    }, []);
 
     useEffect(() => {
         // SENGAJA TIDAK memanggil api.get_app_settings() sendiri di sini -- App.tsx sudah
@@ -79,8 +93,24 @@ export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
         return () => window.removeEventListener('vylo_desktop_notifications_changed', handleSettingChanged);
     }, []);
 
+    const removeToast = useCallback((id: number) => {
+        const autoTimer = autoDismissTimersRef.current.get(id);
+        if (autoTimer !== undefined) {
+            clearTimeout(autoTimer);
+            autoDismissTimersRef.current.delete(id);
+        }
+        if (closeTimersRef.current.has(id)) return;
+        setToasts((prev) => prev.map(t => t.id === id ? { ...t, isClosing: true } : t));
+        const closeTimer = setTimeout(() => {
+            closeTimersRef.current.delete(id);
+            setToasts((prev) => prev.filter((toast) => toast.id !== id));
+        }, 300);
+        closeTimersRef.current.set(id, closeTimer);
+    }, []);
+
     const showToast = useCallback((message: string, type: ToastType) => {
-        const id = Date.now();
+        nextToastIdRef.current += 1;
+        const id = nextToastIdRef.current;
         setToasts((prev) => [...prev, { id, message, type }]);
 
         // Entri histori direkam saat alert TERJADI, bukan saat toast in-app
@@ -98,17 +128,12 @@ export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
             }
         }
 
-        setTimeout(() => {
+        const autoTimer = setTimeout(() => {
+            autoDismissTimersRef.current.delete(id);
             removeToast(id);
         }, 4000);
-    }, []);
-
-    const removeToast = (id: number) => {
-        setToasts((prev) => prev.map(t => t.id === id ? { ...t, isClosing: true } : t));
-        setTimeout(() => {
-            setToasts((prev) => prev.filter((toast) => toast.id !== id));
-        }, 300);
-    };
+        autoDismissTimersRef.current.set(id, autoTimer);
+    }, [removeToast]);
 
     const clearHistory = useCallback(() => {
         setHistory([]);

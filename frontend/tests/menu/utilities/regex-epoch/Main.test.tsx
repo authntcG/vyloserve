@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { screen, waitFor } from '../../../test-utils';
+import { describe, it, expect, vi } from 'vitest';
+import { act, screen, waitFor } from '../../../test-utils';
 import { renderWithToast } from '../../../test-utils';
 import userEvent from '@testing-library/user-event';
 import RegexEpochMain from '../../../../src/menu/utilities/regex-epoch/Main';
@@ -126,5 +126,52 @@ describe('RegexEpochMain Component', () => {
     const ignoreCaseCheckbox = screen.getByLabelText(/case-insensitive/i);
     await user.click(ignoreCaseCheckbox);
     expect(ignoreCaseCheckbox).toBeChecked();
+  });
+
+  it('stops 1s live clock interval when switching away from epoch tab or when document is hidden', async () => {
+    const user = userEvent.setup();
+    const origVisibilityDescriptor = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+    let visibilityState: DocumentVisibilityState = 'visible';
+    Object.defineProperty(document, 'visibilityState', {
+      configurable: true,
+      get: () => visibilityState,
+    });
+
+    const clockIntervals: ReturnType<typeof setInterval>[] = [];
+    const origSetInterval = globalThis.setInterval;
+    const setIntervalSpy = vi.spyOn(globalThis, 'setInterval').mockImplementation(((fn: TimerHandler, delay?: number, ...args: unknown[]) => {
+      const handle = origSetInterval(fn, delay, ...args);
+      if (delay === 1000) clockIntervals.push(handle);
+      return handle;
+    }) as typeof setInterval);
+    const clearIntervalSpy = vi.spyOn(globalThis, 'clearInterval');
+
+    try {
+      renderWithToast(<RegexEpochMain />);
+      expect(clockIntervals).toHaveLength(1);
+
+      act(() => {
+        visibilityState = 'hidden';
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      expect(clearIntervalSpy).toHaveBeenCalledWith(clockIntervals[0]);
+
+      act(() => {
+        visibilityState = 'visible';
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      expect(clockIntervals).toHaveLength(2);
+
+      await user.click(screen.getByRole('button', { name: /regex tester/i }));
+      expect(clearIntervalSpy).toHaveBeenCalledWith(clockIntervals[1]);
+    } finally {
+      setIntervalSpy.mockRestore();
+      clearIntervalSpy.mockRestore();
+      if (origVisibilityDescriptor) {
+        Object.defineProperty(document, 'visibilityState', origVisibilityDescriptor);
+      } else {
+        delete (document as unknown as { visibilityState?: DocumentVisibilityState }).visibilityState;
+      }
+    }
   });
 });

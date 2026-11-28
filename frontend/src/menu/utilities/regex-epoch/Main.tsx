@@ -95,14 +95,38 @@ export default function RegexEpochMain() {
     { value: 'regex', label: t('utilities.regex_epoch.tab_regex', 'Regex Tester') },
   ];
 
-  // Live Clock Tick
+  // Live Clock Tick (only when Epoch tab is active and document is visible)
   useEffect(() => {
-    if (isLiveClockPaused) return;
-    const interval = setInterval(() => {
-      setCurrentNowMs(Date.now());
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [isLiveClockPaused]);
+    const syncClock = () => setCurrentNowMs(Date.now());
+    const isClockActive = () =>
+      !isLiveClockPaused && activeTab === 'epoch' && document.visibilityState === 'visible';
+
+    let interval: ReturnType<typeof setInterval> | null = null;
+    const updateInterval = () => {
+      if (isClockActive()) {
+        if (interval === null) {
+          interval = setInterval(syncClock, 1000);
+        }
+      } else if (interval !== null) {
+        clearInterval(interval);
+        interval = null;
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (isClockActive()) {
+        syncClock();
+      }
+      updateInterval();
+    };
+
+    updateInterval();
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      if (interval !== null) clearInterval(interval);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+    };
+  }, [isLiveClockPaused, activeTab]);
 
   const handleCopy = (text: string) => {
     if (!text) return;

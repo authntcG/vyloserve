@@ -355,4 +355,55 @@ describe('DashboardMain', () => {
         const loadingStatuses = screen.getAllByRole('status');
         expect(loadingStatuses.some(el => el.getAttribute('aria-busy') === 'true')).toBe(true);
     });
+
+    it('pauses 3s polling interval when document becomes hidden and resumes when visible', async () => {
+        const getStatus = vi.fn().mockResolvedValue(allStopped);
+        mockPywebviewApi(dashboardApi({ get_all_services_status: getStatus }));
+
+        const origVisibilityDescriptor = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+        let visibilityState: DocumentVisibilityState = 'visible';
+        Object.defineProperty(document, 'visibilityState', {
+            configurable: true,
+            get: () => visibilityState,
+        });
+
+        const pollIntervals: ReturnType<typeof setInterval>[] = [];
+        const origSetInterval = globalThis.setInterval;
+        const setIntervalSpy = vi.spyOn(globalThis, 'setInterval').mockImplementation(((fn: TimerHandler, delay?: number, ...args: unknown[]) => {
+            const handle = origSetInterval(fn, delay, ...args);
+            if (delay === 3000) pollIntervals.push(handle);
+            return handle;
+        }) as typeof setInterval);
+        const clearIntervalSpy = vi.spyOn(globalThis, 'clearInterval');
+
+        try {
+            const { unmount } = renderWithToast(<DashboardMain />);
+            await waitFor(() => expect(getStatus).toHaveBeenCalledTimes(1));
+            expect(pollIntervals).toHaveLength(1);
+
+            act(() => {
+                visibilityState = 'hidden';
+                document.dispatchEvent(new Event('visibilitychange'));
+            });
+            expect(clearIntervalSpy).toHaveBeenCalledWith(pollIntervals[0]);
+
+            act(() => {
+                visibilityState = 'visible';
+                document.dispatchEvent(new Event('visibilitychange'));
+            });
+            await waitFor(() => expect(getStatus).toHaveBeenCalledTimes(2));
+            expect(pollIntervals).toHaveLength(2);
+
+            unmount();
+            expect(clearIntervalSpy).toHaveBeenCalledWith(pollIntervals[1]);
+        } finally {
+            setIntervalSpy.mockRestore();
+            clearIntervalSpy.mockRestore();
+            if (origVisibilityDescriptor) {
+                Object.defineProperty(document, 'visibilityState', origVisibilityDescriptor);
+            } else {
+                delete (document as unknown as { visibilityState?: DocumentVisibilityState }).visibilityState;
+            }
+        }
+    });
 });

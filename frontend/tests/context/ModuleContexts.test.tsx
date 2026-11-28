@@ -326,6 +326,36 @@ describe('Module Contexts error boundaries and initialization', () => {
             expect(result.current.activeTab).toBe('all');
             expect(result.current.shareMode).toBe('project');
         });
+
+        it('clears pending hide-progress timeout when TunnelsProvider unmounts', () => {
+            const hideTimers: number[] = [];
+            const origSetTimeout = window.setTimeout;
+            const setTimeoutSpy = vi.spyOn(window, 'setTimeout').mockImplementation(((fn: TimerHandler, delay?: number, ...args: unknown[]) => {
+                const handle = origSetTimeout(fn, delay, ...args);
+                if (delay === 3000) hideTimers.push(handle);
+                return handle;
+            }) as typeof window.setTimeout);
+            const clearTimeoutSpy = vi.spyOn(window, 'clearTimeout');
+
+            try {
+                const { unmount } = renderHook(() => useTunnels(), {
+                    wrapper: ({ children }) => wrapper({ children: <TunnelsProvider>{children}</TunnelsProvider> })
+                });
+
+                act(() => {
+                    window.dispatchEvent(new CustomEvent('vylo_progress', {
+                        detail: { percent: 100, text: 'Done' }
+                    }));
+                });
+
+                expect(hideTimers).toHaveLength(1);
+                unmount();
+                expect(clearTimeoutSpy).toHaveBeenCalledWith(hideTimers[0]);
+            } finally {
+                setTimeoutSpy.mockRestore();
+                clearTimeoutSpy.mockRestore();
+            }
+        });
     });
 
     describe('GitContext', () => {

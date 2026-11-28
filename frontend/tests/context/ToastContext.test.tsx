@@ -225,6 +225,70 @@ describe('ToastContext', () => {
 
         expect(screen.getByTestId('history-count')).toHaveTextContent('100');
     });
+
+    it('assigns unique monotonic IDs even when showToast is called multiple times within the same millisecond', () => {
+        const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(1700000000000);
+        try {
+            let capturedIds: number[] = [];
+            function Probe() {
+                const { showToast, history } = useToast();
+                useEffect(() => {
+                    showToast('first', 'info');
+                    showToast('second', 'success');
+                    showToast('third', 'error');
+                    // eslint-disable-next-line react-hooks/exhaustive-deps
+                }, []);
+                capturedIds = history.map((entry) => entry.id);
+                return <span data-testid="history-count">{history.length}</span>;
+            }
+            render(
+                <ToastProvider>
+                    <Probe />
+                </ToastProvider>
+            );
+
+            expect(capturedIds).toHaveLength(3);
+            expect(new Set(capturedIds).size).toBe(3);
+            expect(capturedIds[0]).toBeLessThan(capturedIds[1]);
+            expect(capturedIds[1]).toBeLessThan(capturedIds[2]);
+        } finally {
+            nowSpy.mockRestore();
+        }
+    });
+
+    it('clears all pending auto-dismiss and closing timers when unmounted', async () => {
+        const scheduledTimers: ReturnType<typeof setTimeout>[] = [];
+        const origSetTimeout = globalThis.setTimeout;
+        const setTimeoutSpy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((fn: TimerHandler, delay?: number, ...args: unknown[]) => {
+            const handle = origSetTimeout(fn, delay, ...args);
+            if (delay === 4000 || delay === 300) {
+                scheduledTimers.push(handle);
+            }
+            return handle;
+        }) as typeof setTimeout);
+        const clearTimeoutSpy = vi.spyOn(globalThis, 'clearTimeout');
+
+        try {
+            const user = userEvent.setup();
+            const { unmount } = render(
+                <ToastProvider>
+                    <ToastTrigger message="cleanup check" type="info" />
+                </ToastProvider>
+            );
+
+            await user.click(screen.getByText('close'));
+            expect(scheduledTimers.length).toBeGreaterThanOrEqual(2);
+
+            unmount();
+
+            for (const timerId of scheduledTimers) {
+                expect(clearTimeoutSpy).toHaveBeenCalledWith(timerId);
+            }
+        } finally {
+            setTimeoutSpy.mockRestore();
+            clearTimeoutSpy.mockRestore();
+        }
+    });
 });
 
 describe('ToastContext native notification integration', () => {

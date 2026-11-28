@@ -390,4 +390,42 @@ describe('WebhookInspectorMain Component', () => {
     await user.click(screen.getByRole('button', { name: /Copy Body/i }));
     expect(writeTextSpy).toHaveBeenCalled();
   });
+
+  it('ignores stale webhook detail response when selecting another webhook rapidly', async () => {
+    const user = userEvent.setup();
+    let resolveFirst!: (val: { status: string; data: typeof sampleDetail }) => void;
+    const firstPromise = new Promise<{ status: string; data: typeof sampleDetail }>((resolve) => {
+      resolveFirst = resolve;
+    });
+    const secondDetail = {
+      ...sampleHistory[1],
+      headers: { 'X-WH': 'health' },
+      query_params: {},
+      body: '{"health":"ok"}',
+      json_data: { health: 'ok' },
+    };
+
+    window.pywebview.api.get_webhook_detail = vi.fn().mockImplementation((id: string) => {
+      if (id === 'wh_1') return firstPromise;
+      return Promise.resolve({ status: 'success', data: secondDetail });
+    });
+
+    renderWithToast(<WebhookInspectorMain />);
+    await waitFor(() => {
+      expect(screen.getByText('/api/v1/orders')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByText('/api/v1/orders'));
+    await user.click(screen.getByText('/api/v1/health'));
+
+    await waitFor(() => {
+      expect(screen.getByText(/"health"/)).toBeInTheDocument();
+    });
+
+    resolveFirst({ status: 'success', data: sampleDetail });
+    await waitFor(() => {
+      expect(screen.getByText(/"health"/)).toBeInTheDocument();
+    });
+    expect(screen.queryByText(/250000/)).not.toBeInTheDocument();
+  });
 });

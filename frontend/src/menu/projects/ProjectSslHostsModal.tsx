@@ -121,20 +121,35 @@ export default function ProjectSslHostsModal({ isOpen, onClose }: ProjectSslHost
     const [isReinstallingCa, setIsReinstallingCa] = useState(false);
     const [isSyncingHosts, setIsSyncingHosts] = useState(false);
     const [overview, setOverview] = useState<SslHostsData | null>(null);
+    const isMountedRef = useRef(true);
+    const overviewRequestIdRef = useRef(0);
+
+    useEffect(() => {
+        isMountedRef.current = true;
+        return () => {
+            isMountedRef.current = false;
+            overviewRequestIdRef.current += 1;
+        };
+    }, []);
 
     const fetchOverview = useCallback(async () => {
+        const requestId = ++overviewRequestIdRef.current;
         setIsLoading(true);
         try {
             const api = (window as any).pywebview?.api;
             if (!api?.get_ssl_hosts_overview) return;
             const res = await api.get_ssl_hosts_overview();
+            if (!isMountedRef.current || overviewRequestIdRef.current !== requestId) return;
             if (res?.status === 'success') {
                 setOverview(res);
             }
         } catch {
+            if (!isMountedRef.current || overviewRequestIdRef.current !== requestId) return;
             showToastRef.current(tRef.current('projects.fetch_projects_error', 'Failed to load SSL & hosts data.'), 'error');
         } finally {
-            setIsLoading(false);
+            if (isMountedRef.current && overviewRequestIdRef.current === requestId) {
+                setIsLoading(false);
+            }
         }
     }, []);
 
@@ -142,6 +157,9 @@ export default function ProjectSslHostsModal({ isOpen, onClose }: ProjectSslHost
         if (isOpen) {
             fetchOverview();
         }
+        return () => {
+            overviewRequestIdRef.current += 1;
+        };
     }, [isOpen, fetchOverview]);
 
     const handleTrustCa = async () => {
@@ -150,13 +168,17 @@ export default function ProjectSslHostsModal({ isOpen, onClose }: ProjectSslHost
             const api = (window as any).pywebview?.api;
             if (!api?.reinstall_root_ca) return;
             const res = await api.reinstall_root_ca();
+            if (!isMountedRef.current) return;
             const isSuccess = res?.status === 'success';
             showToast(t(res?.message || (isSuccess ? 'backend.ssl.ca_trusted_success' : 'backend.ssl.ca_uac_denied'), res?.args || {}) as string, isSuccess ? 'success' : 'error');
             await fetchOverview();
         } catch (e: any) {
+            if (!isMountedRef.current) return;
             showToast(e?.message || 'Failed to install Root CA', 'error');
         } finally {
-            setIsReinstallingCa(false);
+            if (isMountedRef.current) {
+                setIsReinstallingCa(false);
+            }
         }
     };
 
@@ -166,13 +188,17 @@ export default function ProjectSslHostsModal({ isOpen, onClose }: ProjectSslHost
             const api = (window as any).pywebview?.api;
             if (!api?.sync_all_hosts) return;
             const res = await api.sync_all_hosts();
+            if (!isMountedRef.current) return;
             const isSuccess = res?.status === 'success';
             showToast(t(res?.message || 'backend.project.hosts_all_synced', res?.args || {}) as string, isSuccess ? 'success' : 'error');
             await fetchOverview();
         } catch (e: any) {
+            if (!isMountedRef.current) return;
             showToast(e?.message || 'Failed to sync hosts file', 'error');
         } finally {
-            setIsSyncingHosts(false);
+            if (isMountedRef.current) {
+                setIsSyncingHosts(false);
+            }
         }
     };
 

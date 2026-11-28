@@ -45,6 +45,8 @@ export default function MailSandboxMain() {
   const [isSendingTest, setIsSendingTest] = useState<boolean>(false);
   const [showSnippetsModal, setShowSnippetsModal] = useState<boolean>(false);
   const [showClearConfirmModal, setShowClearConfirmModal] = useState<boolean>(false);
+  const isMountedRef = useRef(true);
+  const selectRequestIdRef = useRef(0);
 
   // Fetch initial status and emails
   const loadStatus = useCallback(async () => {
@@ -52,6 +54,7 @@ export default function MailSandboxMain() {
       const api = (window as any).pywebview?.api;
       if (!api?.get_mail_sandbox_status) return;
       const res = await api.get_mail_sandbox_status();
+      if (!isMountedRef.current) return;
       if (res?.status === 'success') {
         setStatus(res);
         setPortInput(res.port || 1025);
@@ -66,6 +69,7 @@ export default function MailSandboxMain() {
       const api = (window as any).pywebview?.api;
       if (!api?.get_mail_sandbox_messages) return;
       const res = await api.get_mail_sandbox_messages();
+      if (!isMountedRef.current) return;
       if (res?.status === 'success' && Array.isArray(res.data)) {
         setMessages(res.data);
       }
@@ -75,6 +79,7 @@ export default function MailSandboxMain() {
   }, []);
 
   useEffect(() => {
+    isMountedRef.current = true;
     loadStatus();
     loadMessages();
 
@@ -85,18 +90,22 @@ export default function MailSandboxMain() {
 
     window.addEventListener('vylo_mail_received', handleMailReceived);
     return () => {
+      isMountedRef.current = false;
+      selectRequestIdRef.current += 1;
       window.removeEventListener('vylo_mail_received', handleMailReceived);
     };
   }, [loadStatus, loadMessages]);
 
   // Load message detail when selecting
   const handleSelectMessage = async (id: string) => {
+    const requestId = ++selectRequestIdRef.current;
     setSelectedId(id);
     setIsLoadingDetail(true);
     try {
       const api = (window as any).pywebview?.api;
       if (!api?.get_mail_sandbox_message_detail) return;
       const res = await api.get_mail_sandbox_message_detail(id);
+      if (!isMountedRef.current || selectRequestIdRef.current !== requestId) return;
       if (res?.status === 'success' && res.data) {
         setSelectedEmail(res.data);
         // Mark locally as read
@@ -110,9 +119,12 @@ export default function MailSandboxMain() {
         );
       }
     } catch (err: any) {
+      if (!isMountedRef.current || selectRequestIdRef.current !== requestId) return;
       showToastRef.current(err.message || 'Error', 'error');
     } finally {
-      setIsLoadingDetail(false);
+      if (isMountedRef.current && selectRequestIdRef.current === requestId) {
+        setIsLoadingDetail(false);
+      }
     }
   };
 
@@ -180,6 +192,7 @@ export default function MailSandboxMain() {
         showToastRef.current(t(res.message, res.args || {}) as string, 'success');
         setMessages((prev) => prev.filter((m) => m.id !== id));
         if (selectedId === id) {
+          selectRequestIdRef.current += 1;
           setSelectedId(null);
           setSelectedEmail(null);
         }
@@ -196,6 +209,7 @@ export default function MailSandboxMain() {
       const res = await api?.clear_mail_sandbox_messages?.();
       if (res?.status === 'success') {
         showToastRef.current(t(res.message, res.args || {}) as string, 'info');
+        selectRequestIdRef.current += 1;
         setMessages([]);
         setSelectedId(null);
         setSelectedEmail(null);
