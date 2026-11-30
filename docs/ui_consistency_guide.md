@@ -453,7 +453,7 @@ Komponen zona seret-lepas berkas (*drag-and-drop*) universal dan ringkas:
 - **Dua Mode Presentasi:** Mode standar (vertikal dengan padding lega untuk dual-input Base64) dan mode kompak (`compact={true}` dengan layout horizontal satu baris untuk penyisipan Logo QR).
 - **Attached File State:** Secara otomatis berubah menjadi badge file terlampir saat berkas terpilih, menampilkan ikon jenis berkas (gambar vs dokumen), nama file, ukuran, tipe MIME, dan tombol hapus silang (X).
 - **Asosiasi Form Aksesibel:** Mendukung prop `id` yang terhubung langsung dengan `<FieldLabel htmlFor="...">` (memenuhi Aturan 6).
-- **Dipakai di:** Base64 Encode/Decode (`menu/tools/base64-encode-decode/Main.tsx`) dan Custom QR Generator (`menu/tools/qr-generator/Main.tsx`).
+- **Dipakai di:** Base64 Encode/Decode (`menu/tools/base64-encode-decode/Main.tsx`) (sebelumnya juga dipakai di `qr-generator/Main.tsx` sebelum di-takeout pada audit fitur).
 
 ## 3. Status Migrasi & Fase 2/3/4
 

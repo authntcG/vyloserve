@@ -33,3 +33,5 @@ venv/
 .roo/
 .aider*
 .github/
+.superpowers/
+docs/superpowers/

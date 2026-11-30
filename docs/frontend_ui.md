@@ -112,7 +112,6 @@ frontend/src/
 │       ├── markdown-viewer/Main.tsx, FolderTreeView.tsx, MarkdownRenderer.tsx # Penampil Markdown lokal — lihat §14
 │       ├── base64-encode-decode/Main.tsx
 │       ├── url-encode-decode/Main.tsx
-│       ├── qr-generator/Main.tsx
 │       └── settings/SettingsModals.tsx # Modal settings terpusat — lihat §14
 ├── utils/                        # Helper murni (BUKAN komponen React), tidak punya state/hook sendiri
 │   ├── a11y.ts                  # onEnterOrSpace(handler) — keyboard support (Enter/Space) utk elemen non-native
@@ -862,8 +861,7 @@ Penampil berkas dokumentasi Markdown interaktif (`Main.tsx`, `FolderTreeView.tsx
 ### Base64 & URL Encode/Decode (`menu/tools/base64-encode-decode/`, `url-encode-decode/`)
 **100% client-side** — tidak ada pemanggilan `window.pywebview.api` sama sekali kecuali clipboard/toast. Base64: `TextEncoder`/`TextDecoder` + `btoa`/`atob` (UTF-8 safe), mendukung mode file (drag-drop → `FileReader.readAsDataURL`, deteksi otomatis preview image dari data-URI). URL: decoding/encoding komponen atau URI penuh dengan editor tabel query parameters dua arah.
 
-### Custom QR Generator (`menu/tools/qr-generator/`)
-Generator QR code responsif (7:5 grid) untuk URL, teks biasa, email, vCard kontak digital, SMS, dan konfigurasi WiFi dengan kustomisasi logo dan error correction.
+*(Catatan: Modul standalone `qr-generator/` telah dihapus dalam rangka audit keselarasan fitur; kapabilitas QR Code kini terintegrasi secara kontekstual di `menu/tools/tunnels/TunnelQrModal.tsx` untuk memindai URL tunnel aktif dari perangkat mobile.)*
 
 ---
 

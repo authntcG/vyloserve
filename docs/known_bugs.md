@@ -1698,3 +1698,208 @@ untimes, dan git.
   2. Memperbarui `core/utils/splash_window.py` dengan helper `get_resource_path()` yang secara transparan mencari berkas locale di `sys._MEIPASS` saat `sys.frozen` aktif, dengan fallback ke direktori proyek saat development.
   3. Memperbaiki logika `_check_glab()` di `core/services/health_manager.py`: membedakan kondisi "belum terpasang" (`installed = False` pada konfigurasi) dari kondisi "rusak" (tercatat terinstal namun biner `glab.exe` hilang secara fisik). Jika modul belum diinstal pengguna, health check menandainya sebagai non-fatal/skipped tanpa menaikkan error report ke layar.
   4. Menambahkan test suite komprehensif di `tests/test_utils/test_splash_window.py` dan `tests/test_services/test_health_manager.py` yang memverifikasi skenario `sys.frozen`, pemuatan translasi bilingual, dan penanganan status uninstalled glab.
+
+### 113. Deadlock Kredensial Usang Windows Vault & Pesan Error Paradoksal pada Login GitHub Mode GCM — SUDAH DIPERBAIKI
+- **Lokasi:**
+  - `core/services/git_manager.py` (`_authenticate_via_gcm_interactive()`, `_verify_github_account_on_save()`, `_resolve_gcm_and_github_token()`, `_delete_git_credential()`, `_store_git_credential()`)
+  - `frontend/src/menu/tools/git/GitAccountModal.tsx`
+  - `frontend/src/locales/en/translation.json` & `frontend/src/locales/id/translation.json` (`tools.git.gcm_browser_hint`)
+  - `tests/test_services/test_git_manager.py`
+- **Masalah:**
+  1. *Deadlock Kredensial Stale dari Windows Credential Vault:* Saat pengguna memilih mode autentikasi *Git Credential Manager (GCM)* untuk menghubungkan akun GitHub, VyloServe mengeksekusi `git-credential-manager.exe get`. Jika di Windows Credential Manager mesin host sudah ada entri kredensial lama/kedaluwarsa atau dummy sisa pengujian (misal target `git:https://github.com` dengan user `octocat`), perintah `get` GCM tidak memunculkan jendela browser melainkan langsung mengembalikan kredensial basi tersebut.
+  2. *Pesan Error Paradoksal:* Ketika kredensial tersebut diverifikasi ke API GitHub (`https://api.github.com/user`), GitHub merespons HTTP 401 Unauthorized. Backend awalnya selalu mengembalikan error key generik `"backend.git.github_pat_required"` yang berbunyi *"Autentikasi gagal untuk github.com. GitHub tidak lagi menerima password akun biasa—silakan masukkan Personal Access Token yang valid (ghp_... dengan scope 'repo') atau gunakan Login Browser GCM"*. Pesan ini secara paradoksal menyuruh pengguna menggunakan "Login Browser GCM" padahal pengguna sedang berada di mode GCM.
+  3. *Tidak Ada Pembersihan Otomatis:* Karena VyloServe tidak menghapus kredensial yang ditolak tersebut dari GCM helper, kredensial basi tetap mengendap di vault selamanya, membuat pengguna terjebak dalam kegagalan berulang tanpa pernah bisa memicu login browser interaktif.
+- **Solusi:**
+  1. *Self-Healing Credential Vault:* Memperbarui `_resolve_gcm_and_github_token()` sehingga jika token yang diperoleh dari GCM ditolak oleh GitHub API, backend secara otomatis memanggil `_delete_git_credential()` untuk mereject dan membersihkan entri invalid dari Git Credential Helper, lalu secara otomatis mencoba memicu pemanggilan `_authenticate_via_gcm_interactive()` sekali lagi dengan vault yang sudah bersih (sehingga browser OAuth interaktif benar-benar terbuka).
+  2. *Spesifikasi Translation Key Mode GCM:* Memperbarui `_verify_github_account_on_save()` agar saat `auth_mode == 'gcm'`, error yang dikembalikan adalah `"backend.git.gcm_auth_failed"` (bukan `"backend.git.github_pat_required"`).
+  3. *Pencocokan Preferred Username pada Payload GCM:* Mengirimkan parameter `username` pada payload stdin GCM jika pengguna telah memasukkannya di form modal, mencegah GCM memilih sembarang akun dari vault.
+  4. *Panduan Visual UI:* Menambahkan komponen `InfoBox` informatif di `GitAccountModal.tsx` yang menerangkan cara kerja GCM dan alur penyegaran otomatis kredensial saat menekan Simpan Akun.
+  5. *Unit Testing & Isolasi:* Menambahkan unit test `test_gcm_self_healing_cleans_stale_vault_and_retries` dan `test_gcm_auth_failed_returns_gcm_error_not_pat_required` di `tests/test_services/test_git_manager.py`.
+
+### 114. Mismatch Signature API `get_gitlab_status` yang Menyebabkan Status GitLab CLI di UI Tetap 'Belum Terpasang' Setelah Instalasi Sukses — SUDAH DIPERBAIKI
+- **Lokasi:**
+  - `core/api.py` (`get_gitlab_status()`)
+  - `core/services/gitlab_manager.py` (`get_glab_status()`)
+  - `frontend/src/context/GitLabContext.tsx` (`fetchStatus()`)
+  - `tests/test_services/test_api.py` (`test_gitlab_endpoints`)
+- **Masalah:**
+  1. *Ketidaksesuaian Jumlah Argumen (Arity Mismatch):* Di frontend React (`GitLabContext.tsx:220`), fungsi dipanggil sebagai `await api.get_gitlab_status(true)` (mengirimkan argumen boolean `silent`). Sementara di backend Python (`core/api.py:1114`), fungsi didefinisikan sebagai `def get_gitlab_status(self):` tanpa menerima argumen apa pun.
+  2. *Exception Tertelan di Runtime Pywebview:* Di lingkungan desktop nyata, Pywebview meneruskan argumen dari JavaScript ke fungsi Python. Python melempar `TypeError: Api.get_gitlab_status() takes 1 positional argument but 2 were given`. Di `GitLabContext.tsx`, exception ini tertelan oleh blok `catch` kosong (`// Best effort fetch`).
+  3. *Dampak UI:* Pemanggilan `setStatusData(res)` tidak pernah dieksekusi. Meskipun biner `glab.exe` telah berhasil diunduh dan diekstrak ke `bin/glab/` (ditandai dengan toast hijau "Instalasi berhasil"), state React tetap bernilai default `{ installed: false }`. Akibatnya, tab GitLab terus menampilkan *EmptyState* meminta instalasi dan tombol di header tetap bertuliskan "Pasang CLI".
+- **Solusi:**
+  1. Memperbarui signature `get_gitlab_status(self, silent: bool = False, *args, **kwargs)` di `core/api.py` dan `get_glab_status(self, silent: bool = False, *args, **kwargs)` di `core/services/gitlab_manager.py` agar kompatibel penuh dengan berbagai pola pemanggilan.
+  2. Memperbarui `frontend/src/context/GitLabContext.tsx` agar memanggil `api.get_gitlab_status(silent)` dan menambahkan error logging `console.error('Failed to fetch GitLab status', error)` di blok `catch` agar tidak ada exception yang tertelan tanpa jejak di konsol devtools.
+  3. Menambahkan unit test komprehensif di `tests/test_services/test_api.py` yang memvalidasi pemanggilan `api.get_gitlab_status()` tanpa argumen, dengan argumen boolean positional, dan dengan keyword arguments.
+
+### 115. MD Viewer Doc AI Copilot Respon Hening / Macet dan Bubble Loading Tidak Muncul — SUDAH DIPERBAIKI
+- **Lokasi:**
+  - `frontend/src/menu/tools/markdown-viewer/DocAiDrawer.tsx`
+  - `frontend/tests/menu/tools/markdown-viewer/DocAiCopilot.test.tsx`
+- **Masalah:**
+  1. *Pesan Error Hilang Saat Stream Gagal di Awal:* Di `handleQaChunk`, logika pengecekan error hanya memeriksa `if (last?.role === 'assistant')`. Jika backend menembakkan `detail.error` pada chunk pertama (sebelum ada teks chunk yang masuk), pesan terakhir di array riwayat adalah pesan pengguna (`role: 'user'`). Akibatnya blok penanganan error di-skip total, `isQaGenerating` dimatikan tanpa menambahkan bubble respon apa pun ke UI.
+  2. *Ketiadaan Indikator Loading Nyata:* Berbeda dari AI Assistant utama yang menampilkan `<SkeletonChatMessage />`, tab Q&A Doc AI Copilot tidak menampilkan bubble loading apapun saat menunggu chunk pertama. Pengguna mengira proses chat macet atau tidak merespons.
+  3. *Ketiadaan Failsafe Timeout:* Jika proses query AI di backend mengalami hang tanpa callback atau pemutusan koneksi, UI berada dalam status `isQaGenerating` selamanya.
+- **Solusi:**
+  1. Mengimpor dan mengintegrasikan `<SkeletonChatMessage />` di `DocQaTabView` saat `isQaGenerating` bernilai aktif dan belum ada balasan dari assistant.
+  2. Mengupdate `handleQaChunk` sehingga bila `detail.error` hadir sebelum ada teks chunk assistant, pesan error otomatis di-append sebagai bubble balasan baru (`role: 'assistant'`) dengan pesan error yang diterjemahkan.
+  3. Menambahkan failsafe timeout timer (45 detik) pada `handleSendQa` yang otomatis membatalkan proses dan memunculkan notifikasi timeout ramah jika stream tidak kunjung tiba.
+  4. Menambahkan skeleton loading beranimasi pada `DocSummaryTabView` saat summary sedang digenerate dari kondisi kosong.
+
+### 116. Transisi Kasar Saat Hover Treeview dalam Mode Lipat pada MD Viewer — SUDAH DIPERBAIKI
+- **Lokasi:**
+  - `frontend/src/menu/tools/markdown-viewer/Main.tsx`
+  - `frontend/tests/menu/tools/markdown-viewer/Main.test.tsx`
+- **Masalah:**
+  1. *Unmount Instan Tanpa Exit Animation:* Peek drawer treeview di-mount/unmount secara instan menggunakan ekspresi kondisional `{isPeeking && isSidebarCollapsed && ...}`. Saat kursor mouse keluar, elemen langsung dicabut dari DOM sehingga animasi transisi penutupan tidak berjalan dan terasa kasar/patah-patah bagi pengguna.
+- **Solusi:**
+  1. Menerapkan transisi **Modern Floating Glass Peek**: Drawer dikendalikan oleh kombinasi state `isPeeking` (visibilitas & transformasi CSS) dan `isPeekMounted` (siklus hidup DOM dengan exit animation 300ms).
+  2. Menggunakan transisi CSS halus: `transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)]` dengan perubahan `opacity-0 -translate-x-4 scale-[0.98] pointer-events-none` menuju `opacity-100 translate-x-0 scale-100 pointer-events-auto`, dilengkapi efek `backdrop-blur-md` dan material tema modern.
+  3. Mengatur timer hover intent: 100ms mouse enter debounce dan 250ms mouse leave debounce untuk mencegah flickering.
+
+### 117. Modul Database Fisik di Folder `bin/` Tidak Dikenali oleh Aplikasi Saat `databases.json` Tidak Sinkron — SUDAH DIPERBAIKI
+- **Lokasi:**
+  - `core/services/database.py` (`discover_orphan_databases()`, `_detect_db_engine_and_exe()`, `_extract_db_version_from_binary()`)
+  - `core/services/health_manager.py` (`_check_and_heal_databases()`)
+  - `core/api.py` (`discover_orphan_databases()`)
+  - `frontend/src/locales/en/translation.json`, `frontend/src/locales/id/translation.json` (`backend.health.recovered_orphan_database`)
+  - `tests/test_services/test_database.py`, `tests/test_services/test_health_manager.py`, `tests/test_services/test_api.py`
+- **Masalah:**
+  1. *Ketiadaan Pengecekan Folder Fisik Database:* Berbeda dari Apache, PHP, dan Runtimes yang memindai folder fisik di `bin/`, `HealthManager` dan `DatabaseManager` hanya memeriksa entri yang sudah tercatat di `data/databases.json`.
+  2. *Modul Fisik Menjadi Yatim (Orphan):* Jika folder fisik database (seperti `bin/database/mysql_13_1_1` atau `bin/database/redis_5_0_14_1`) terpasang tetapi `databases.json` hilang, ter-reset, atau instalasi berasal dari migrasi direktori/legacy, aplikasi tidak mengenali database tersebut dan modul tidak pernah muncul di UI.
+- **Solusi:**
+  1. Mengimplementasikan `discover_orphan_databases()` pada `DatabaseManager` untuk memindai subfolder di `bin/database/` serta subfolder ber-prefix database di root `bin/` (`mysql*`, `mariadb*`, `redis*`, `postgres*`).
+  2. Memvalidasi keberadaan berkas biner utama (`mysqld.exe`, `redis-server.exe`, `postgres.exe`), menjalankan flag `--version` secara silent untuk mendapatkan engine dan versi presisi, serta memverifikasi direktori data dan konfigurasi (`ensure_instance_config`).
+  3. Mencegah konflik alokasi port dengan mencari port bebas berikutnya jika port default sudah terpakai oleh database lain.
+  4. Mengintegrasikan penemuan orphan ini ke dalam tahap health check startup `HealthManager._check_and_heal_databases` dengan tipe pemulihan `"orphan_adopted"` dan pesan notifikasi translasi bilingual `backend.health.recovered_orphan_database`.
+  5. Menambahkan rangkaian unit test backend komprehensif di `test_database.py`, `test_health_manager.py`, dan `test_api.py`.
+
+### 118. Status Root CA Selalu "Not Trusted" di Modul Projects Karena Panggilan UAC Bersifat Asinkron (Fire-and-Forget) — SUDAH DIPERBAIKI
+- **Lokasi:**
+  - `core/services/ssl_manager.py` (`_trust_ca_in_system_store()`, `install_ca_cert()`)
+  - `frontend/src/menu/projects/ProjectSslHostsModal.tsx` (`handleTrustCa()`)
+  - `tests/test_services/test_ssl_manager.py`, `tests/test_services/test_ssl_hosts_overview.py`
+- **Masalah:**
+  1. *Eksekusi Asinkron ShellExecuteW:* Di `_trust_ca_in_system_store()`, instalasi sertifikat elevated menggunakan `ctypes.windll.shell32.ShellExecuteW(None, "runas", "cmd.exe", ...)`. Pemanggilan ini bersifat asinkron fire-and-forget; proses Python langsung mengembalikan status sukses sebelum `certutil -addstore` selesai dieksekusi oleh OS.
+  2. *False Negative Status Pengecekan Frontend:* Frontend langsung memicu `fetchOverview()` sesaat setelah menerima response, sehingga `certutil -store root` mendeteksi sertifikat belum ada di root store. Status badge di UI tetap "Not Trusted" walau pengguna telah menyetujui prompt UAC.
+- **Solusi:**
+  1. Mengganti `ShellExecuteW` dengan eksekusi PowerShell tersinkronisasi menggunakan flag `-Wait`: `Start-Process certutil.exe -ArgumentList '-addstore', '-f', 'Root', '...' -Verb RunAs -Wait -WindowStyle Hidden` melalui `run_silent_command`.
+  2. Memverifikasi secara langsung keberadaan sertifikat di root certificate store OS via `self.is_ca_installed()` sebelum mengembalikan status hasil operasi.
+  3. Menambahkan short polling failsafe di frontend pada `handleTrustCa` untuk mengantisipasi potensi jeda sinkronisasi cache certutil OS.
+
+### 119. Pemetaan Domain Hosts Projek Kosong dan Kurang Edukatif Bagi Pengguna — SUDAH DIPERBAIKI
+- **Lokasi:**
+  - `core/services/project.py` (`_extract_managed_hosts_domains()`, `_build_domain_host_entries()`, `get_ssl_hosts_overview()`)
+  - `frontend/src/menu/projects/ProjectSslHostsModal.tsx` (Educational EmptyState & status file hosts)
+  - `frontend/src/menu/projects/Main.tsx` (`onOpenNewProject` integration)
+  - `frontend/tests/menu/projects/ProjectSslHostsModal.test.tsx`, `tests/test_services/test_ssl_hosts_overview.py`
+- **Masalah:**
+  1. *Empty State Pasif & Membingungkan:* Saat belum ada projek atau saat `projects.json` kosong, tabel pemetaan domain hanya menampilkan pesan statis tanpa arahan aksi, membuat pengguna ragu apakah fitur domain mapping ke hosts OS berjalan.
+  2. *Domain Aktif di Hosts OS Tidak Terdeteksi Jika File Projek Kosong:* Entri hanya di-generate dari `self.get_projects()`. Jika file hosts sistem sudah memuat blok `# --- BEGIN VYLOSERVE HOSTS ---` dari konfigurasi sebelumnya, domain-domain aktif tersebut tidak dimunculkan di UI.
+- **Solusi:**
+  1. Mengimplementasikan `_extract_managed_hosts_domains()` pada `ProjectManager` untuk mengekstrak seluruh domain yang aktif dipetakan dalam blok managed hosts OS, sehingga domain tetap tampil di daftar hosts inspector sekalipun list projek lokal belum ter-load.
+  2. Menghadirkan **Educational Empty State** lengkap dengan ikon `dns`, judul edukatif, panduan alur kerja pemetaan otomatis 127.0.0.1 + SSL, dan tombol aksi `[+ Tambah Projek Baru]` yang langsung terhubung ke modal pembuatan projek.
+  3. Menampilkan status keterbacaan file hosts OS (`Terbaca` & info proteksi Administrator) secara transparan pada inspector.
+
+### 120. Potensi Kehilangan Data Konfigurasi Projek & Riwayat MD Viewer Pasca-Update Aplikasi — SUDAH DIPERBAIKI
+- **Lokasi:**
+  - `core/utils/system_utils.py` (`get_backup_dir()`)
+  - `core/services/updater.py` (`_create_pre_update_backup()`, `_prune_old_backups()`, `install_update()`)
+  - `core/services/health_manager.py` (`_check_and_heal_data_retention()`, `run_startup_health_check()`)
+  - `frontend/src/menu/tools/markdown-viewer/Main.tsx` (Dual-Persistence localStorage & backend settings)
+  - `tests/test_utils/test_system_utils.py`, `tests/test_services/test_updater.py`, `tests/test_services/test_health_manager.py`, `frontend/tests/menu/tools/markdown-viewer/Main.test.tsx`
+- **Masalah:**
+  1. *Pemberian Data Default Saat Update:* Pada mode production, installer update menjalankan instalasi yang dapat menimpa isi direktori `data/` dengan template awal yang kosong, menyebabkan riwayat projek, database, dan webview storage hilang pasca-update.
+  2. *Single Storage di MD Viewer:* Riwayat folder/dokumen MD Viewer sebelumnya hanya disimpan di `localStorage` webview browser. Ketika webview storage ter-flush atau ter-reset oleh update, riwayat last opened folder/file langsung musnah.
+- **Solusi:**
+  1. **Direktori Persisten Cadangan Mandiri:** Mengimplementasikan `get_backup_dir()` yang mengarahkan ke `%APPDATA%/VyloServe/backups/` (Windows) atau `~/.config/vyloserve/backups/` (Linux), terisolasi total dari folder instalasi aplikasi.
+  2. **Pre-Update Safe Snapshot:** Pada `UpdaterManager.install_update()`, sebelum installer dieksekusi, dibuat snapshot arsip `.zip` dari seluruh direktori `data/` (termasuk konfigurasi JSON, ssl, dan webview storage) ke direktori backup persisten dengan rotasi otomatis 5 snapshot terbaru.
+  3. **Startup Auto-Restoration:** Menambahkan tahap evaluasi retensi data pada `HealthManager.run_startup_health_check()`. Jika berkas data utama kosong pasca-update, sistem otomatis memulihkannya dari snapshot pre-update dengan proteksi path-traversal (anti Zip Slip) dan mencatatnya ke hasil health check.
+  4. **Dual-Persistence MD Viewer:** Riwayat recent folders di MD Viewer disimpan ke `localStorage` DAN disinkronkan ke backend `data/settings.json` via `api.save_app_settings()`, serta di-hydrate secara mulus saat komponen dimuat.
+
+### 121. Status SSL Root CA Menunjukkan "Not Trusted" Invalid & Kurangnya Diagnostik Rinci pada Tabel Local Hosts — SUDAH DIPERBAIKI
+- **Lokasi:**
+  - `core/services/ssl_manager.py` (`is_ca_installed()`, `_trust_ca_in_system_store()`, `_run_elevated_certutil_windows()`)
+  - `core/services/project.py` (`_build_domain_host_entries()`, `get_ssl_hosts_overview()`)
+  - `frontend/src/menu/projects/ProjectSslHostsModal.tsx`
+  - `frontend/src/menu/projects/Main.tsx`
+  - `frontend/src/locales/en/translation.json`, `frontend/src/locales/id/translation.json`
+  - `tests/test_services/test_ssl_manager.py`, `tests/test_services/test_ssl_hosts_overview.py`, `frontend/tests/menu/projects/ProjectSslHostsModal.test.tsx`
+- **Masalah:**
+  1. *False Negative Root CA Status:* Pengecekan `is_ca_installed()` di Windows hanya menjalankan `certutil -store root ...` yang secara default hanya memeriksa store `LocalMachine\Root`. Jika Root CA dipasang atau diimpor di store `CurrentUser\Root` (atau dipercaya via trust chain lokal), browser dapat memverifikasi sertifikat HTTPS lokal tanpa warning, namun fungsi backend mengembalikan status "Not Trusted" yang salah (false negative).
+  2. *Kegagalan Elevasi UAC di Background Process:* Pemanggilan `powershell.exe -Verb RunAs` dari proses Python yang dijalankan dengan flag `CREATE_NO_WINDOW` gagal dengan error `The request is not supported` saat mencoba meminta izin UAC admin untuk instalasi CA ke store mesin.
+  3. *Tabel Localhost Domain Minim Informasi:* Modal localhost domain sebelumnya hanya menampilkan kolom dasar (nama projek, target IP, status pemetaan) yang informasinya redundan dengan kartu di halaman utama projek, serta menyertakan tombol aksi "Create New Project" yang tidak relevan untuk modal diagnostik/inspeksi teknis.
+- **Solusi:**
+  1. **Multi-Store & Chain Verification:** Mengupgrade `is_ca_installed()` untuk memeriksa store `LocalMachine\Root`, store `CurrentUser\Root`, serta memverifikasi rantai sertifikat menggunakan `certutil -verify "{self.ca_crt}"`. Jika salah satu store mengenali sertifikat atau verifikasi rantai berhasil (status 0), Root CA dinyatakan valid dan terpercaya.
+  2. **Native Win32 ShellExecuteEx Elevasi:** Mengganti pemanggilan PowerShell dengan `ctypes.windll.shell32.ShellExecuteExW` ber-flag `SEE_MASK_NOCLOSEPROCESS` (0x00000040) dan `WaitForSingleObject` untuk eksekusi elevasi `certutil.exe` yang stabil, sinkron, dan andal langsung dari subsistem Windows OS.
+  3. **Dual-Store CA Trust Registration:** Pada `_trust_ca_in_system_store()`, Root CA didaftarkan ke store `CurrentUser\Root` (tanpa butuh UAC) sekaligus dicoba ke `LocalMachine\Root` via elevated `certutil`, menjamin sertifikat dikenali oleh seluruh software dan browser pengguna.
+  4. **Payload Diagnostik Teknis Projek:** `_build_domain_host_entries()` diperkaya dengan metadata `project_type`, `proxy_port`, `php_version`, `ssl_ready`, dan `cert_path`.
+  5. **Transformasi UI Modal ke Diagnostics Dashboard:**
+     - Menghapus tombol "Create New Project" dari empty state modal.
+     - Mentransformasi tabel menjadi 4 kolom teknis: `Domain & Project` (dengan runtime chip & port binding), `Local DNS (Hosts)` (target IP & pill status), `SSL Certificate` (badge `HTTPS Ready`, `CA Untrusted`, `Cert Missing`), dan `Actions` (tombol launch browser HTTPS langsung & copy entri hosts file).
+     - Menambahkan paritas bilingual 100% simetris untuk `en` dan `id`.
+
+### 122. Data Konfigurasi Projek & Modul Ter-Flush Pasca Update Akibat InnoSetup Packaging `data/` dan Kerapuhan Backup Retention — SUDAH DIPERBAIKI
+- **Lokasi:**
+  - `D:\Projects\InnoSetup\Vyloserve.iss` (`[Files]`, `[Code]` Pascal Script `CurStepChanged`)
+  - `main.spec` (Pre-build cleanup `dist/data`, `dist/bin`, `dist/temp`)
+  - `core/services/updater.py` (`_create_pre_update_backup()`)
+  - `core/services/health_manager.py` (`_check_and_heal_data_retention()`, `_is_config_file_empty()`, `_find_valid_backup_zip()`, `_heal_projects_fallback()`)
+  - `tests/test_services/test_updater.py` (Mock `_create_pre_update_backup` / `get_backup_dir` isolasi total)
+  - `tests/test_services/test_health_manager.py`
+- **Masalah:**
+  1. *Wildcard InnoSetup Tanpa Excludes:* Baris `Source: "..\Python\vyloserve\dist\*"` memaketkan folder `dist\data` yang dibuat otomatis saat `dist\main.exe` dites. Folder ini berisi file template kosong 2-byte (`projects.json` = `[]`, dll). Saat installer dijalankan ke `{app}`, InnoSetup menimpa seluruh file konfigurasi asli pengguna dengan file kosong 2-byte.
+  2. *Update Manual Melewati Python Updater:* Jika installer dijalankan manual (di luar in-app updater), `_create_pre_update_backup` di Python tidak berjalan.
+  3. *Test Runner Leaking Meracuni Backup Nyata:* Pada `test_updater.py`, pemanggilan `install_update()` tidak mem-mock `get_backup_dir()`, menulis zip kosong 22-byte ke `%APPDATA%\VyloServe\backups\latest_pre_update.zip`.
+  4. *Short-Circuit & Kurang Granular di HealthManager:* `_check_and_heal_data_retention()` sebelumnya hanya memeriksa `projects.json` dan `databases.json`, mengabaikan 13 file konfigurasi lainnya jika file di disk sudah ada (meskipun berukuran 2 bytes kosong).
+- **Solusi:**
+  1. **Eksklusi Mutlak `data/` di InnoSetup:** Menambahkan `Excludes: "data,data\*,bin,bin\*,temp,temp\*,*.log"` pada `[Files]` di `Vyloserve.iss` sehingga installer tidak akan pernah memaketkan maupun menimpa folder data pengguna.
+  2. **Pre-Install Backup di Pascal Script InnoSetup:** Menambahkan fungsi backup otomatis di `CurStepChanged(ssInstall)` yang menyalin `{app}\data` ke `%APPDATA%\VyloServe\backups\installer_pre_update_{timestamp}` sebelum proses ekstraksi dimulai.
+  3. **Pembersihan Bersih di `main.spec`:** Memastikan direktori `dist` bersih dari residu `data/`, `bin/`, `temp/`.
+  4. **Fortifikasi Backup di `updater.py` & Mock Pytest:** `_create_pre_update_backup()` menghapus zip jika 0 file (<= 22 bytes). Semua test di `test_updater.py` di-mock terisolasi total tanpa kebocoran ke `%APPDATA%`.
+  5. **Granular Self-Healing 15 File Konfigurasi:** `HealthManager` memvalidasi zip yang benar-benar memiliki konten, dan mengecek ke-15 file JSON: jika file di disk kosong (`<= 4 bytes` atau `[]`/`{}`) dan di backup ada data, dipulihkan secara otomatis. Disertai fallback rekonsiliasi projek.
+
+### 123. File Lock Kernel Windows & Zombie Process Saat Update Manual Ketika VyloServe Sedang Berjalan — SUDAH DIPERBAIKI
+- **Lokasi:**
+  - `main.py` (`send_ipc_command()`, `start_ipc_server()`, `main()`)
+  - `D:\Projects\InnoSetup\Vyloserve.iss` (`[Setup]` Mutex flags, `[Code]` `CloseRunningVyloServe()`, `PrepareToInstall()`)
+  - `tests/test_main.py` (`test_send_ipc_command_success`, `test_send_ipc_command_failure`, `test_start_ipc_server_dispatch_quit_command`, `test_main_cli_quit_flag_sends_ipc_quit_and_exits`, `test_main_cli_quit_flag_when_no_instance_running`)
+- **Masalah:**
+  1. *File Lock Kernel Windows (`ERROR_SHARING_VIOLATION`):* Ketika pengguna menjalankan update manual menggunakan file installer (`VyloServe_Setup.exe`) saat aplikasi VyloServe sedang terbuka, InnoSetup gagal menimpa `main.exe` karena Windows kernel mengunci executable yang sedang aktif di memori dengan hak akses eksklusif (`FILE_SHARE_READ` tanpa hak write/delete). Upaya instalasi memicu error dialog Windows `Error opening file for writing` atau `An error occurred while trying to replace the existing file`.
+  2. *Zombie Processes & Port Conflict Menetap:* Jika pengguna membunuh aplikasi secara paksa lewat Task Manager tanpa melalui proses cleanup graceful `perform_exit()`, proses anak (`httpd.exe`, `mysqld.exe`, `postgres.exe`, `redis-server.exe`, `php-cgi.exe`) menjadi zombie processes yang tetap menahan port 80, 443, 3306, 5432, 6379, dan 9000. Pasca-update, VyloServe baru tidak dapat memulai web server atau database karena konflik port.
+  3. *InnoSetup Tanpa Mutex Checking:* Skrip installer `Vyloserve.iss` sebelumnya tidak mendefinisikan direktif `AppMutex` dan tidak memiliki hook `PrepareToInstall`, sehingga wizard installer membiarkan pengguna melanjutkan sampai halaman "Installing" sebelum akhirnya crash/gagal di tengah proses penggantian file.
+- **Solusi:**
+  1. **IPC Signal 'QUIT' & Threaded Graceful Exit di `main.py`:**
+     - Menambahkan fungsi publik `send_ipc_command(command, is_production)` berbasis Windows Named Pipe IPC (`\\.\pipe\VyloServe_IPC_v1`).
+     - Memperluas worker IPC server di `start_ipc_server()` untuk mendengarkan pesan `'QUIT'`. Saat diterima, worker memicu pemanggilan `threading.Thread(target=lifecycle.perform_exit, daemon=True).start()` sehingga proses pematian service (`stop_server()`, `stop_all()`), cleanup child processes (`psutil`), penghapusan tray, dan penutupan window dieksekusi secara bersih dan tuntas.
+  2. **Dukungan Flag CLI `--quit` / `--close` / `--exit` di `main.py`:**
+     - Pada awal fungsi `main()`, jika terdeteksi argumen CLI penutupan, dicek apakah ada instance VyloServe yang sedang berjalan via `check_single_instance()`.
+     - Jika ada, sinyal IPC `'QUIT'` dikirimkan ke instance utama, diikuti jeda singkat agar cleanup selesai, lalu keluar dengan kode `sys.exit(0)`.
+  3. **Proteksi Mutex & Pre-Install Graceful Shutdown di InnoSetup (`Vyloserve.iss`):**
+     - Menambahkan direktif `AppMutex=VyloServe_App_Mutex_v1`, `CloseApplications=yes`, dan `RestartApplications=no` pada bagian `[Setup]`.
+     - Mengimplementasikan fungsi Pascal `CloseRunningVyloServe()` di hook `PrepareToInstall`:
+       - Mendeteksi mutex `VyloServe_App_Mutex_v1`.
+       - Jika terdeteksi, memanggil `{app}\main.exe --quit` dan melakukan polling pelepasan mutex selama hingga 5 detik.
+       - Jika aplikasi belum tertutup (misal dialog konfirmasi tertahan), menampilkan dialog konfirmasi kepada pengguna dengan opsi menghentikan seluruh service secara otomatis atau membatalkan instalasi secara aman tanpa merusak instalasi lama.
+  4. **Komprehensif Unit Tests:**
+     - Menguji fungsi `send_ipc_command` pada kondisi sukses maupun kegagalan koneksi pipe.
+     - Menguji pemrosesan dispatch sinyal `'QUIT'` pada server IPC.
+     - Menguji penanganan CLI flag `--quit` dan `--close` baik ketika instance sedang berjalan maupun ketika tidak ada instance aktif.
+
+### 124. Status SSL Root CA Menunjukkan "Not Trusted" & Tabel Local Hosts Kosong Akibat AttributeError Tipe Data Proyek dan Blocking Subprocess Dialog — SUDAH DIPERBAIKI
+- **Lokasi:**
+  - `core/services/project.py` (`get_ssl_hosts_overview()`, `_build_domain_host_entries()`)
+  - `core/services/ssl_manager.py` (`_trust_ca_in_system_store()`, `is_ca_installed()`)
+  - `frontend/src/menu/projects/ProjectSslHostsModal.tsx` (`fetchOverview()`)
+  - `tests/test_services/test_ssl_hosts_overview.py`
+  - `frontend/tests/menu/projects/ProjectSslHostsModal.test.tsx`
+- **Masalah:**
+  1. *Crash `AttributeError: 'str' object has no attribute 'get'` di Backend:* `ProjectManager.get_projects()` mengembalikan dictionary `{"status": "success", "data": [...]}`. Pada `get_ssl_hosts_overview()`, variabel `projects` dioper langsung ke `_build_domain_host_entries(projects)` tanpa mengekstrak key `"data"`. Perulangan `for p in projects` menghasilkan key string pertama (`p = 'status'`), dan pemanggilan `p.get('domain')` melempar `AttributeError`. Exception ini ditangkap oleh handler umum yang mengembalikan `{"status": "error"}`.
+  2. *Status Badge "Not Trusted" & Tabel Kosong Permanen di UI:* Di `ProjectSslHostsModal.tsx`, frontend hanya meng-update state `overview` jika `res?.status === 'success'`. Karena endpoint selalu mengembalikan error, state `overview` selalu `null`. Evaluasi `isCaInstalled = Boolean(overview?.ca?.installed)` selalu bernilai `false` (badge "Not Trusted"), dan daftar entri selalu kosong (tabel menampilkan empty state).
+  3. *Hanging Subprocess Modal pada `certutil -user -addstore`:* Windows CryptoAPI melarang injeksi root certificate ke `CurrentUser\Root` tanpa konfirmasi pengguna dan memunculkan dialog modal Win32 Security Warning. Ketika dijalankan via `run_silent_command` (`CREATE_NO_WINDOW`), dialog ini memblokir thread Python hingga timeout/hang.
+  4. *False Negative Risk Windows Non-English:* `is_ca_installed()` sebelumnya memeriksa substring `'completed successfully'` pada output `certutil -verify`, yang dapat gagal di paket bahasa OS Windows non-Inggris.
+- **Solusi:**
+  1. **Unboxing Defensif Data Proyek di `project.py`:** Memperbarui `get_ssl_hosts_overview()` untuk mengekstrak list proyek dari dictionary `"data"`, list mentah, atau `_read_projects()` dengan verifikasi `isinstance(projects, list)`. Di `_build_domain_host_entries()`, ditambahkan proteksi `if not isinstance(p, dict): continue`.
+  2. **Eliminasi Hanging Modal di `ssl_manager.py`:** Menghapus pemanggilan un-elevated `certutil -user -addstore` yang memicu hanging modal dialog, dan mengandalkan instalasi sinkron elevated ke `LocalMachine\Root` via UAC yang mencakup seluruh mesin, browser, dan service tanpa dialog CryptoAPI. Memperbaiki `certutil -verify` agar memeriksa `returncode == 0` tanpa ketergantungan teks bahasa Inggris.
+  3. **Penanganan Error Responsif di `ProjectSslHostsModal.tsx`:** Menambahkan toast feedback error jika `get_ssl_hosts_overview` mengembalikan error, mencegah silent swallow.
+  4. **Pengujian Komprehensif:** Menguji respon format dictionary produksi, format list, dan elemen data rusak pada unit test backend, serta verifikasi penanganan toast error pada vitest frontend.
+

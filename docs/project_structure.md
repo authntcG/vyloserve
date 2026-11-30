@@ -54,7 +54,7 @@ vyloserve/
 │   │   │   ├── database/       # Main.tsx, DatabaseTable.tsx, DatabaseSchemaModal.tsx, RedisStatsWidget.tsx, NewInstance.tsx, Settings.tsx, ChangePassword.tsx
 │   │   │   ├── projects/       # Projects Hub: ProjectsTable.tsx, ProjectCards.tsx, NewProjectModal.tsx, ProjectSettingsModal.tsx, ProjectAppLogsModal.tsx, ProjectEnvModal.tsx, ProjectSslHostsModal.tsx
 │   │   │   ├── runtimes/       # RuntimeEnginePanel.tsx, RuntimePathHub.tsx, RuntimeTable.tsx, InstallNode.tsx, InstallPython.tsx, InstallJava.tsx, InstallGo.tsx
-│   │   │   ├── tools/          # ai-assistant/, git/ (GitLabIntegrationTab.tsx, GitAccountModal.tsx), qr-generator/, base64-encode-decode/, url-encode-decode/, tunnels/, markdown-viewer/, mail-sandbox/, webhook-inspector/, port-manager/, settings/
+│   │   │   ├── tools/          # ai-assistant/, git/ (GitLabIntegrationTab.tsx, GitAccountModal.tsx), base64-encode-decode/, url-encode-decode/, tunnels/ (Main.tsx, TunnelsComponents.tsx, TunnelQrModal.tsx, InstallTunnel.tsx, TunnelsInstallModal.tsx, TunnelsUninstallModal.tsx), markdown-viewer/ (Main.tsx, MarkdownRenderer.tsx, DocAiDrawer.tsx, DocAiModelSelector.tsx, DocAiInput.tsx, PrivacyConsentModal.tsx), mail-sandbox/, webhook-inspector/, port-manager/, settings/
 │   │   │   │   └── terminal/   # Developer Terminal: TerminalTabBar.tsx, TerminalToolbar.tsx, TerminalInstance.tsx, TerminalSettingsModal.tsx, TerminalEnvModal.tsx, TerminalPresetsMenu.tsx
 │   │   │   └── utilities/      # Developer Utilities: crypto-generator/, data-converter/, json-studio/, jwt-debugger/, regex-epoch/
 │   │   ├── utils/               # Helper murni lintas-halaman (BUKAN komponen React)

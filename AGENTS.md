@@ -25,7 +25,7 @@ vyloserve/
 │   │   ├── context/        # React Context lintas-aplikasi & modul (Alert, Toast, Ai, Apache, Php, Database, Dashboard, Project, Runtimes, Tunnels, Git, GitLab)
 │   │   ├── locales/        # File terjemahan JSON (en & id)
 │   │   ├── menu/           # Halaman/Menu utama berdasarkan modul (apache, php, database, projects, runtimes, tools, utilities)
-│   │   │   ├── tools/      # Developer tools (ai-assistant, git, terminal, tunnels, markdown-viewer, mail-sandbox, webhook-inspector, port-manager, qr-generator, base64, url, settings)
+│   │   │   ├── tools/      # Developer tools (ai-assistant, git, terminal, tunnels, markdown-viewer, mail-sandbox, webhook-inspector, port-manager, base64, url, settings)
 │   │   │   └── utilities/  # Developer utilities (json-studio, jwt-debugger, crypto-generator, regex-epoch, data-converter)
 │   │   ├── hooks/          # Custom hooks lintas-komponen (useWindowPresence.ts, dll)
 │   │   ├── utils/          # Helper murni non-komponen (a11y.ts, progress.ts, theme.ts, version.ts, clipboard.ts)
@@ -259,6 +259,25 @@ VyloServe punya 15 preset tema (`vyloserve-dark`/`-light`, Darcula, Solarized Da
     - Periksa juga modul pihak ketiga yang di-import secara dinamis atau via C-extension/interop (`clr`, `win11toast`, `pystray._win32`, plugin Pillow) — wajib didaftarkan ke `hiddenimports` di `main.spec`.
 
 ---
+## 🧭 Product Fit Gate, Analisa Request Fitur Baru & Feature Freeze Guardrails
+
+VyloServe adalah **pengelola local development server & developer workspace** (Apache, PHP, Database, Runtimes, Projects, Git, Tunnels, Logs, & dev tooling kontekstual) — **bukan** aplikasi konsumen serba ada (*general utility / password manager / note-taking app*). Untuk mencegah *feature bloat* dan *identity drift*, terapkan dua pagar berikut:
+
+### 1. Product Fit Gate (Wajib untuk Setiap Ide / Request Fitur Baru)
+Sebelum merancang (`/plan`) atau menerima ide fitur baru, evaluasi menggunakan **3 Pertanyaan Filter** berikut:
+1. *Apakah fitur ini membantu developer menjalankan, mengonfigurasi, menguji, atau men-debug proyek lokal di komputer ini?*
+2. *Apakah fitur ini terhubung langsung dengan minimal satu modul inti VyloServe (`Projects`, `Apache`, `PHP`, `Database`, `Runtimes`, `Tunnels`, `Logs`)?*
+3. *Apakah VyloServe punya keunggulan nyata dibanding tool khusus yang sudah umum dipakai developer (browser, IDE, Bitwarden/1Password, dsb.)?*
+
+- **Keputusan:** Jika **kurang dari 2 dari 3** dijawab **"Ya"**, AI **WAJIB** bersikap jujur (tidak asal mengiyakan) dan menyampaikan hasil analisa menggunakan framework multi-dimensi (*Product Context Fit*, UI/UX & IMK / Hick's Law, simulasi *Usability Test*, *Security Surface*, serta *Engineering ROI*), merekomendasikan penolakan/pembatalan fitur, atau menawarkan alternatif kontekstual yang menyatu dengan modul yang sudah ada (seperti memindahkan fungsi QR hanya ke URL aktif di `Tunnels`, alih-alih mempertahankan menu standalone `QR Generator`).
+
+### 2. Feature Freeze Guardrails (Zona Risiko Bloat)
+Modul berikut sudah mencukupi kebutuhan saat ini dan memiliki beban maintenance/bundle tinggi — **DILARANG** memperluas *scope*-nya tanpa alasan krusial:
+- **`Markdown Viewer`:** Cukup sebagai pembaca dokumentasi proyek lokal + AI Doc Copilot. **Jangan** dikembangkan menjadi editor Markdown atau aplikasi pencatat (*note-taking* / Obsidian clone).
+- **`GitLab CLI`:** Fokus pada stabilitas fitur yang ada. **Jangan** diperluas menjadi full Git/GitLab/GitHub desktop client.
+- **`AI Assistant`:** Fokus pada keunggulan unik VyloServe (*Server Diagnostics*, *Log Analysis*, & *HITL Service Control*), **bukan** mengejar paritas fitur dengan aplikasi chat AI umum.
+
+---
 *File ini adalah sumber rujukan utama lintas-vendor untuk AI Assistant (Claude Code, OpenAI Codex CLI, Cursor, Amp, Jules, Gemini, dan tool lain yang mendukung standar terbuka [agents.md](https://agents.md)) agar bisa langsung memahami ekosistem VyloServe tanpa perlu menganalisa ulang seluruh repositori secara manual dari awal setiap memulai percakapan atau sesi baru.*
 
 ## 📖 Dokumentasi Ekstensif & Urutan Bacaan untuk AI
@@ -284,3 +303,4 @@ Untuk orientasi cepat dan pengembangan yang efektif, ikuti **urutan bacaan** ber
 7. **WAJIB** menerapkan prinsip Clean Code dan DRY (Don't Repeat Yourself) pada setiap *development* kode baru maupun modifikasi. Perhatikan ketat aturan SonarQube: DILARANG membuat kode yang memicu temuan baru (Code Smells, Bugs, Vulnerabilities, atau Duplications) pada hasil *scan* (Zero-Tolerance untuk temuan baru). Kode yang dihasilkan harus memiliki standar keandalan tinggi, minim bug, dan berkinerja optimal.
 8. **DILARANG** menjalankan `git checkout -- <file>`, `git restore <file>`, atau `git reset --hard` pada file manapun yang berstatus `M` (modified, belum di-commit) hanya untuk membatalkan satu eksperimen/typo kecil. Perintah-perintah ini mengembalikan file ke versi commit TERAKHIR, menghapus **SELURUH** perubahan working-tree yang belum pernah di-commit pada file itu — bukan cuma eksperimen yang baru saja dijalankan. Kejadian nyata: upaya membatalkan satu kesalahan `json.dump` (reformat indentasi tak disengaja) malah menghapus 89 key terjemahan Indonesia yang sudah ada di working tree sejak sesi-sesi sebelumnya namun belum pernah di-commit (lihat `docs/known_bugs.md`). Untuk membatalkan kesalahan sendiri pada file yang statusnya `M`, **WAJIB** salah satu dari: (a) `git diff <file>` dulu untuk memastikan ukuran dampak sebelum memutuskan cara membatalkan, (b) backup manual isi file (copy ke file lain) sebelum bereksperimen dengan operasi yang me-rewrite seluruh isi file (mis. `json.dump`, `write()` penuh), atau (c) perbaikan bertarget lewat Edit/text-replace pada bagian yang salah saja, bukan menimpa ulang seluruh file.
 9. **WAJIB** menerapkan **Framework Analisis Multi-Dimensi** (UI/UX & HCI/IMK, Usability Testing & Heuristik, Security Testing & Defensive Engineering, serta Clean Code/DRY/Reusable Components) pada setiap tahap perencanaan (`/plan`), review arsitektur, dan perbaikan masalah. Dilarang merancang atau mengubah alur secara parsial tanpa mengevaluasi implikasi ergonomis, ketahanan error, proteksi keamanan, dan kebersihan arsitekturalnya secara holistik.
+10. **WAJIB** menjalankan **Product Fit Gate** (lihat seksi *Product Fit Gate, Analisa Request Fitur Baru & Feature Freeze Guardrails*) setiap kali pengguna mengajukan ide fitur baru: evaluasi keselarasan terhadap domain *local dev server*, cek apakah melanggar *Feature Freeze Guardrails*, dan berikan rekomendasi jujur apabila fitur tersebut *out-of-context*.

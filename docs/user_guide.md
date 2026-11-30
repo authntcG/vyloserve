@@ -584,13 +584,14 @@ Fitur Tunnels memungkinkan website lokal di komputer Anda diakses oleh klien, re
    - Backend mengeksekusi `zrok.exe share public http://localhost:<port> --headless`.
    - URL publik aman berformat `https://<id>.shares.zrok.io` muncul di antarmuka.
 
-#### D. Menghentikan Tunnel
-- Seluruh tunnel yang sedang aktif tercantum pada daftar **Active Tunnels**.
+#### D. Berbagi via QR Code & Menghentikan Tunnel
+- Seluruh tunnel yang sedang aktif tercantum pada daftar **Active Shares**.
+- Gunakan tombol **Copy URL** untuk menyalin tautan publik, atau klik ikon **QR Code** untuk menampilkan modal QR (`TunnelQrModal`) yang dapat dipindai langsung dari kamera perangkat mobile untuk pengujian responsif (tersedia juga tombol *Copy Image* dan *Download PNG*).
 - Cukup klik tombol merah **Stop** untuk menutup tunnel dan mematikan akses publik seketika.
 
 ---
 
-<!-- section: dev-tools, module: tools, tags: [qr-code, base64, url-encode, markdown-viewer, documentation, utilities, tutorial-tools, vcard, wifi-qr, email-qr, sms-qr, logo-embed] -->
+<!-- section: dev-tools, module: tools, tags: [base64, url-encode, markdown-viewer, documentation, utilities, tutorial-tools] -->
 ### 3.8 Utilitas Pengembang (Developer Tools)
 
 VyloServe menyediakan alat-alat bantu produktivitas harian yang berjalan instan di komputer lokal Anda:
@@ -598,26 +599,16 @@ VyloServe menyediakan alat-alat bantu produktivitas harian yang berjalan instan 
    - Arahkan ke folder dokumentasi proyek Anda untuk menjelajahi file `.md` dalam bentuk hierarki pohon (*tree view*).
    - Menyaring direktori yang tidak relevan secara cerdas (mengabaikan `node_modules`, `.git`, `.venv`).
    - Render GFM lengkap: tabel, task list checkbox, syntax highlighting kode, badge, serta konversi gambar lokal ke base64 agar tampil sempurna tanpa server web eksternal.
-2. **QR Code Generator Komprehensif**:
-   - **5 Mode Konten Spesifik**:
-     - *URL / Free Text*: Tautan web atau teks biasa apapun.
-     - *Wi-Fi Network*: Mengisi SSID, tipe keamanan (WPA/WPA2, WEP, Open), password, dan checkbox jaringan tersembunyi (*hidden SSID*) sehingga perangkat mobile dapat langsung terhubung dengan sekali pindai.
-     - *vCard Digital Contact*: Kartu nama elektronik lengkap (Nama Depan, Nama Belakang, Nomor Telepon, Email, Organisasi, dan Jabatan).
-     - *Email Draft*: Template surat elektronik otomatis berisi alamat penerima, subjek, dan draft pesan.
-     - *SMS Dispatch*: Nomor telepon tujuan dan template isi pesan teks instan.
-   - **Kustomisasi Visual & Logo**:
-     - Pengaturan *Error Correction Level*: `Low (7%)`, `Medium (15%)`, `Quartile (25%)`, dan `High (30%)`.
-     - *Color Picker*: Warna titik QR (*foreground*) dan warna latar belakang (*background*).
-     - *Logo Embedding*: Upload file gambar logo (.png, .jpg, .svg) untuk disematkan di titik tengah QR code secara proporsional.
-   - **Ekspor Fleksibel**: Unduh hasil dalam format vektor tajam **SVG** (cocok untuk cetak/desain) atau raster resolusi tinggi **PNG**, serta tombol salin instan (*Copy to Clipboard*).
-3. **Base64 Converter**:
+   - **Sinkronisasi Direktori & Auto-Reload**: Gunakan *Refresh Directory* pada sidebar untuk menyegarkan pohon direktori sekaligus memuat ulang isi berkas `.md` dan gambar lokal dokumen yang sedang dibuka secara otomatis tanpa kehilangan posisi gulir.
+   - **AI Doc Copilot & Penggantian Model**: Di dalam laci AI Doc Copilot, Anda dapat memilih atau menyegarkan model AI khusus untuk Markdown Viewer tanpa mengubah model global di Pengaturan AI, serta mengakses Pengaturan AI secara langsung lewat ikon roda gigi di header laci.
+2. **Base64 Converter**:
    - **Mode Teks**: Konversi string teks ke Base64 dan sebaliknya dengan penanganan enkripsi UTF-8 yang kebal terhadap karakter aksen/emoji.
    - **Mode File**: Drag-and-drop file gambar, dokumen PDF, audio, atau arsip untuk mengubahnya menjadi Base64 Data URI siap pakai untuk CSS/HTML.
    - **Line Wrapping**: Pilihan format pemecahan baris output (tanpa wrap, 64 karakter standar RFC 2045 MIME, atau 76 karakter RFC 4880 PGP).
    - **Binary Download**: Mengunduh ulang hasil decode binary secara langsung ke file lokal via backend dialog atau fallback browser blob.
-4. **URL Encoder / Decoder**:
+3. **URL Encoder / Decoder**:
    - Melakukan encoding/decoding karakter URL khusus (`%20`, `%2F`, dll.) dan membedah komponen URL (protokol, host, pathname, query parameters).
-5. **Mail Sandbox (Server Pengujian Email Lokal / Catch-All SMTP)**:
+4. **Mail Sandbox (Server Pengujian Email Lokal / Catch-All SMTP)**:
    - Server daemon SMTP internal (*in-process async daemon*) yang mendengarkan pada port default `1025` tanpa memerlukan dependensi aplikasi pihak ketiga (seperti MailHog atau Mailpit eksternal).
    - Menangkap seluruh email keluar dari aplikasi web lokal (Laravel, Symfony, WordPress, Node.js) dengan menyetel konfigurasi SMTP aplikasi ke `host: 127.0.0.1` dan `port: 1025`. Tidak ada satu pun email yang akan terkirim ke internet sungguhan, menjamin keamanan privasi testing.
    - **Antarmuka Pratinjau Lengkap**:

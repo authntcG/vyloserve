@@ -167,6 +167,8 @@
 | `md_get_tree(path)` | `md_get_tree()` | `markdown_viewer.get_markdown_tree()` |
 | `md_read_file(path)` | `md_read_file()` | `markdown_viewer.read_markdown_file()` |
 | `md_get_media(path)` | `md_get_media()` | `markdown_viewer.get_local_media_base64()` |
+| `ai_get_doc_info()` | `ai_get_doc_info()` | `ai_assistant.get_doc_ai_info()` (mengembalikan `provider`, `global_model`, `doc_model`, `model`, `is_local`, `is_configured`) |
+| `ai_doc_query(prompt, doc_content, query_type, model_override, provider_override, doc_path, folder_path)` | `ai_doc_query()` | `ai_assistant.doc_query()` |
 
 > **Catatan:** `Api.start_log_watcher()`/`stop_log_watcher()` **bukan** endpoint yang dipanggil dari JS — ini method internal yang dipanggil sekali oleh `main.py` saat window dibuat/ditutup untuk menjalankan thread background yang menyalurkan file log Apache/Database ke System Logs. Detail: `docs/backend_services.md` §11.2.
 >
@@ -317,7 +319,7 @@ Fitur *public tunnel* — expose project lokal/`localhost:port` apa pun ke inter
 | `core/services/updater.py` | ~242 baris | Auto-Updater: cek/unduh/pasang rilis baru dari GitHub Releases |
 | `core/services/ssl_manager.py` | ~101 baris | Root CA generation via OpenSSL |
 | `core/services/markdown_viewer.py` | ~96 baris | Scanner hierarki folder rekursif, filter direktori berkas markdown, reader isi teks `.md`, dan converter media lokal ke Base64 data URI |
-| `core/services/settings.py` | ~76 baris | CRUD preferensi aplikasi (`language`, `theme`, `ai_*`, `receive_prerelease_updates`, `enable_desktop_notifications`, `default_apache_install_location`, `system_log_levels`/`system_log_sources`) |
+| `core/services/settings.py` | ~85 baris | CRUD preferensi aplikasi (`language`, `theme`, `ai_*` termasuk `ai_doc_model`, `receive_prerelease_updates`, `enable_desktop_notifications`, `default_apache_install_location`, `system_log_levels`/`system_log_sources`) |
 | `core/services/dashboard.py` | ~64 baris | CRUD konfigurasi dashboard (JSON) |
 | `core/utils/splash_window.py` | ~440 baris | Native Tkinter splash screen bootstrapper OS-level frameless, thread worker queue polling, localized progress |
 | `core/utils/file_utils.py` | ~291 baris | JSON I/O, download multi-part, ekstraksi ZIP/TAR, `read_log_tail()`/`read_new_lines()` untuk System Logs |
