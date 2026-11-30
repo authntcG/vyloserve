@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import React from 'react';
 import { ToastProvider } from '../../../../src/context/ToastContext';
@@ -439,6 +439,49 @@ describe('DocAiCopilot & Privacy Guard Suite', () => {
 
             await user.click(chip1!);
             expect(onOpenFile).toHaveBeenCalledWith('/test/ref_folder/specs/oauth.md');
+        });
+
+        it('dynamically updates MarkdownRenderer theme inside DocAiDrawer when document theme class changes', async () => {
+            document.documentElement.classList.remove('dark');
+            localStorage.setItem(
+                'vylo_docs_ai_history_/test/theme_folder',
+                JSON.stringify({
+                    qaMessages: [],
+                    summary: '# Dynamic Theme Summary',
+                })
+            );
+
+            const { container } = renderWithToast(
+                <DocAiDrawer
+                    isOpen={true}
+                    onClose={vi.fn()}
+                    docContent={'# Doc'}
+                    docPath="/test/theme_folder/doc.md"
+                    folderPath="/test/theme_folder"
+                    isAiEnabled={true}
+                    onOpenPrivacyModal={vi.fn()}
+                />
+            );
+
+            const prose = container.querySelector('.prose');
+            expect(prose).toHaveClass('prose-slate');
+            expect(prose).not.toHaveClass('prose-invert');
+
+            act(() => {
+                document.documentElement.classList.add('dark');
+            });
+
+            await waitFor(() => {
+                expect(container.querySelector('.prose')).toHaveClass('prose-invert');
+            });
+
+            act(() => {
+                document.documentElement.classList.remove('dark');
+            });
+
+            await waitFor(() => {
+                expect(container.querySelector('.prose')).toHaveClass('prose-slate');
+            });
         });
     });
 });

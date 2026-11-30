@@ -1,4 +1,4 @@
-import { useEffect, useState, useContext, createContext, useMemo, isValidElement, Children, memo, type ReactNode } from 'react';
+import { useEffect, useState, useContext, createContext, useMemo, useRef, isValidElement, Children, memo, type ReactNode } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import mermaid from 'mermaid';
@@ -6,11 +6,10 @@ import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
 import { useTranslation } from 'react-i18next';
 import { copyToClipboard } from '../../../utils/clipboard';
 
-mermaid.initialize({
+const MERMAID_BASE_CONFIG = {
     startOnLoad: false,
-    theme: document.documentElement.classList.contains('dark') ? 'dark' : 'default',
-    securityLevel: 'loose',
-    logLevel: 5,
+    securityLevel: 'loose' as const,
+    logLevel: 5 as const,
     fontFamily: 'inherit',
     flowchart: { useMaxWidth: false },
     sequence: { useMaxWidth: false },
@@ -18,8 +17,19 @@ mermaid.initialize({
     gantt: { useMaxWidth: false },
     er: { useMaxWidth: false },
     pie: { useMaxWidth: false },
-    state: { useMaxWidth: false }
-});
+    state: { useMaxWidth: false },
+};
+
+function initMermaidForTheme(readerTheme: 'light' | 'dark'): void {
+    mermaid.initialize({
+        ...MERMAID_BASE_CONFIG,
+        theme: readerTheme === 'dark' ? 'dark' : 'default',
+    });
+}
+
+initMermaidForTheme(
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark') ? 'dark' : 'light'
+);
 
 interface MarkdownRendererProps {
     readonly content: string;
@@ -322,6 +332,8 @@ let mermaidCounter = 0;
 
 const MermaidBlock = memo(function MermaidBlock({ code, readerTheme }: MermaidBlockProps) {
     const { t } = useTranslation();
+    const tRef = useRef(t);
+    tRef.current = t;
     const [svg, setSvg] = useState<string>('');
 
     useEffect(() => {
@@ -330,17 +342,19 @@ const MermaidBlock = memo(function MermaidBlock({ code, readerTheme }: MermaidBl
             mermaidCounter += 1;
             const id = `mermaid-svg-${mermaidCounter}`;
             try {
+                // Re-apply full Mermaid config right before rendering so child blocks never use a stale theme
+                initMermaidForTheme(readerTheme);
                 const { svg } = await mermaid.render(id, code);
                 const fixedSvg = svg.replace('<svg ', '<svg style="max-width: none; height: auto;" ');
                 if (isMounted) setSvg(fixedSvg);
             } catch (err) {
                 console.error('Mermaid render error:', err);
-                if (isMounted) setSvg(`<div class="text-red-500 bg-red-100 p-2 rounded">${t('tools.docs_reader.render_error')}</div>`);
+                if (isMounted) setSvg(`<div class="text-red-500 bg-red-100 p-2 rounded">${tRef.current('tools.docs_reader.render_error')}</div>`);
             }
         };
         renderMermaid();
         return () => { isMounted = false; };
-    }, [code, readerTheme, t]);
+    }, [code, readerTheme]);
 
     const isDark = readerTheme === 'dark';
 
@@ -691,20 +705,6 @@ const MARKDOWN_COMPONENTS = {
 const REMARK_PLUGINS = [remarkGfm];
 
 const MarkdownRenderer = memo(function MarkdownRenderer({ content, rootPath, readerTheme, onLinkClick, isCompact }: MarkdownRendererProps) {
-    // Initialize mermaid theme based on readerTheme
-    useEffect(() => {
-        mermaid.initialize({
-            theme: readerTheme === 'dark' ? 'dark' : 'default',
-            flowchart: { useMaxWidth: false },
-            sequence: { useMaxWidth: false },
-            journey: { useMaxWidth: false },
-            gantt: { useMaxWidth: false },
-            er: { useMaxWidth: false },
-            pie: { useMaxWidth: false },
-            state: { useMaxWidth: false }
-        });
-    }, [readerTheme]);
-
     const contextValue = useMemo<MarkdownContextValue>(
         () => ({ rootPath, readerTheme, onLinkClick, isCompact }),
         [rootPath, readerTheme, onLinkClick, isCompact]

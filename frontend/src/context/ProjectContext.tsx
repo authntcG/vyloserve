@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useToast } from './ToastContext';
 import { useAlert } from './AlertContext';
 import { clampPercent } from '../utils/progress';
+import { resolveApacheProtocol } from '../utils/protocol';
 import type { NewProjectRef } from '../menu/projects/NewProject';
 
 export interface ProjectData {
@@ -97,22 +98,6 @@ export interface ProjectContextValue {
 }
 
 const ProjectContext = createContext<ProjectContextValue | undefined>(undefined);
-
-async function resolveApacheProtocol(api: any): Promise<'http' | 'https'> {
-    if (!api?.get_apache_ports_status) return 'https';
-    try {
-        const portsRes = await api.get_apache_ports_status();
-        if (portsRes?.status === 'success' && portsRes.data?.https?.status === 'listening') {
-            return 'https';
-        }
-        if (portsRes?.status === 'success' && portsRes.data?.http?.status === 'listening') {
-            return 'http';
-        }
-        return 'https';
-    } catch {
-        return 'https';
-    }
-}
 
 export function ProjectProvider({ children }: { readonly children: React.ReactNode }) {
     const { t } = useTranslation();

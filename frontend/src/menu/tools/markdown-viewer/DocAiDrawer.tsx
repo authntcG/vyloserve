@@ -6,6 +6,7 @@ import DocAiInput from './DocAiInput';
 import Button from '../../../components/Button';
 import MarkdownRenderer from './MarkdownRenderer';
 import { copyToClipboard } from '../../../utils/clipboard';
+import { useDocumentTheme } from '../../../hooks/useDocumentTheme';
 
 interface ProviderInfo {
     readonly provider: string;
@@ -598,7 +599,7 @@ const DocAiDrawer = memo(function DocAiDrawer({
     }, [showToast, t]);
 
     const isLocal = Boolean(providerInfo?.is_local);
-    const readerTheme: 'light' | 'dark' = document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+    const readerTheme = useDocumentTheme();
 
     if (!isOpen) return null;
 

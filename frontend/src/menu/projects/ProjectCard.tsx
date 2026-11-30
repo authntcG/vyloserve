@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import Card from '../../components/Card';
 import InfoBox from '../../components/InfoBox';
+import NonPhpServerStatusBadge from './NonPhpServerStatusBadge';
 import type { ProjectData, RunningServerInfo } from '../../context/ProjectContext';
 
 export interface ProjectCardProps {
@@ -263,31 +264,6 @@ export default function ProjectCard({
         );
     };
 
-    const getServerStatusBadge = () => {
-        if (serverInfo?.starting) {
-            return (
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-600 dark:text-amber-400">
-                    <span className="w-2 h-2 rounded-full bg-amber-500 animate-ping" />
-                    {t('projects.server_starting')}
-                </span>
-            );
-        }
-        if (serverInfo?.running) {
-            return (
-                <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-                    {t('projects.server_running')} <span className="text-slate-400 font-mono text-[11px]">(PID: {serverInfo.pid})</span>
-                </span>
-            );
-        }
-        return (
-            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-400 dark:text-slate-500">
-                <span className="w-2 h-2 rounded-full bg-slate-400 dark:bg-slate-600" />
-                {t('projects.server_stopped')}
-            </span>
-        );
-    };
-
     return (
         <Card
             title={project.name || t('apache.untitled_project')}
@@ -335,7 +311,7 @@ export default function ProjectCard({
                             <span className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                                 {t('projects.dev_server_status')}
                             </span>
-                            {getServerStatusBadge()}
+                            <NonPhpServerStatusBadge serverInfo={serverInfo} size="md" />
                         </div>
                     )}
                     <div className="flex flex-col gap-1 col-span-2">

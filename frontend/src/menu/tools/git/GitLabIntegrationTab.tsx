@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import Card from '../../../components/Card';
@@ -6,14 +6,11 @@ import EmptyState from '../../../components/EmptyState';
 import Modal from '../../../components/Modal';
 import ToggleSwitch from '../../../components/ToggleSwitch';
 import SkeletonCard from '../../../components/skeleton/SkeletonCard';
-import Button from '../../../components/Button';
 import InfoBox from '../../../components/InfoBox';
-import FilterChips, { type FilterChipItem } from '../../../components/FilterChips';
-import Select, { type SelectOption } from '../../../components/Select';
-import { useGitLab, type GitLabStatusData, type GitLabIssueItem, type GitLabProjectItem } from '../../../context/GitLabContext';
-import { useToast } from '../../../context/ToastContext';
+import type { SelectOption } from '../../../components/Select';
+import { useGitLab, type GitLabStatusData, type GitLabIssueItem } from '../../../context/GitLabContext';
 import GitLabAccountModal from './GitLabAccountModal';
-import { copyToClipboard } from '../../../utils/clipboard';
+import { SharedAccountsCard, SharedAssignedProjectsCard, VpnBlockedInfoBox, type SharedAccountCardItem } from './SharedGitCards';
 
 interface GitLabIntegrationTabProps {
     readonly onStatusLoaded?: (status: GitLabStatusData) => void;
@@ -45,18 +42,7 @@ function GitLabIssuesContent({
     const { t } = useTranslation();
 
     if (vpnBlocked) {
-        return (
-            <InfoBox tone="warning" icon="vpn_lock" title={t('tools.git.vpn_unreachable_title')}>
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <p className="leading-relaxed">
-                        {t('tools.git.vpn_unreachable_desc', { host: vpnHost })}
-                    </p>
-                    <Button variant="secondary" size="sm" icon="refresh" onClick={onRetry} disabled={isLoading}>
-                        {t('tools.git.vpn_retry_btn')}
-                    </Button>
-                </div>
-            </InfoBox>
-        );
+        return <VpnBlockedInfoBox vpnHost={vpnHost} isLoading={isLoading} onRetry={onRetry} />;
     }
 
     if (!isAuthenticated) {
@@ -93,118 +79,8 @@ function GitLabIssuesContent({
     );
 }
 
-interface GitLabProjectsContentProps {
-    readonly isLoading: boolean;
-    readonly projects: GitLabProjectItem[];
-    readonly onOpenInBrowser: (url: string) => void;
-    readonly onCopyUrl: (url: string) => void;
-}
-
-function GitLabProjectsContent({
-    isLoading,
-    projects,
-    onOpenInBrowser,
-    onCopyUrl,
-}: GitLabProjectsContentProps) {
-    const { t } = useTranslation();
-
-    if (isLoading) {
-        return (
-            <div className="py-8 flex flex-col items-center justify-center gap-2 text-slate-400">
-                <span className="material-symbols-outlined text-[28px] animate-spin">progress_activity</span>
-                <span className="text-xs">{t('common.loading', 'Loading...')}</span>
-            </div>
-        );
-    }
-
-    if (projects.length === 0) {
-        return (
-            <div className="py-6 text-center flex flex-col items-center justify-center gap-2 text-slate-500">
-                <span className="material-symbols-outlined text-[32px] opacity-40 select-none">folder_open</span>
-                <p className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('tools.gitlab.no_projects')}</p>
-                <p className="text-xs text-slate-500 max-w-2xl mx-auto">{t('tools.gitlab.no_projects_desc')}</p>
-            </div>
-        );
-    }
-
-    return (
-        <div className="divide-y divide-slate-100 dark:divide-slate-800">
-            {projects.map((p) => (
-                <div key={p.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div className="flex items-start gap-3 min-w-0">
-                        <div className="w-8 h-8 rounded-lg bg-orange-500/10 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0 mt-0.5 overflow-hidden select-none">
-                            <span className="material-symbols-outlined text-[18px] leading-none">
-                                {p.source === 'local' ? 'folder_open' : 'folder'}
-                            </span>
-                        </div>
-                        <div className="flex flex-col min-w-0">
-                            <div className="flex items-center gap-2 flex-wrap">
-                                <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                                    {p.full_name}
-                                </span>
-                                {p.visibility === 'private' && (
-                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20 flex items-center gap-1">
-                                        <span className="material-symbols-outlined text-[12px]">lock</span>
-                                        {t('tools.git.visibility_private')}
-                                    </span>
-                                )}
-                                {p.visibility === 'public' && (
-                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
-                                        <span className="material-symbols-outlined text-[12px]">public</span>
-                                        {t('tools.git.visibility_public')}
-                                    </span>
-                                )}
-                                {p.visibility === 'internal' && (
-                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 flex items-center gap-1">
-                                        <span className="material-symbols-outlined text-[12px]">shield</span>
-                                        {t('tools.git.visibility_internal')}
-                                    </span>
-                                )}
-                                {p.source === 'local' && (
-                                    <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                                        {t('tools.git.source_local', 'Local')}
-                                    </span>
-                                )}
-                            </div>
-                            <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5 truncate">
-                                <span>{p.host}</span>
-                                {p.default_branch && (
-                                    <>
-                                        <span>&bull;</span>
-                                        <span>{p.default_branch}</span>
-                                    </>
-                                )}
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
-                        <Button
-                            variant="secondary"
-                            size="sm"
-                            icon="open_in_new"
-                            onClick={() => onOpenInBrowser(p.web_url)}
-                        >
-                            {t('tools.git.open_repo')}
-                        </Button>
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            icon="content_copy"
-                            onClick={() => onCopyUrl(p.http_url || p.ssh_url || p.web_url)}
-                            title={t('tools.git.copy_clone_url')}
-                            aria-label={t('tools.git.copy_clone_url')}
-                        />
-                    </div>
-                </div>
-            ))}
-        </div>
-    );
-}
-
 export default function GitLabIntegrationTab({ onStatusLoaded }: GitLabIntegrationTabProps) {
     const { t } = useTranslation();
-    const { showToast } = useToast();
 
     const {
         statusData,
@@ -239,18 +115,9 @@ export default function GitLabIntegrationTab({ onStatusLoaded }: GitLabIntegrati
         isProcessing,
     } = useGitLab();
 
-    const [visibilityFilter, setVisibilityFilter] = useState<'all' | 'private' | 'public' | 'internal'>('all');
-
     useEffect(() => {
         onStatusLoaded?.(statusData);
     }, [statusData, onStatusLoaded]);
-
-    const handleCopyUrl = async (url: string) => {
-        if (!url) return;
-        if (await copyToClipboard(url)) {
-            showToast(t('tools.git.copied'), 'success');
-        }
-    };
 
     const accountOptions: ReadonlyArray<SelectOption<string>> = useMemo(() => {
         return accounts.map((acc) => ({
@@ -260,25 +127,31 @@ export default function GitLabIntegrationTab({ onStatusLoaded }: GitLabIntegrati
         }));
     }, [accounts, t]);
 
-    const filteredProjects = useMemo(() => {
-        if (visibilityFilter === 'all') return projects;
-        return projects.filter((p) => p.visibility === visibilityFilter);
-    }, [projects, visibilityFilter]);
+    const accountItems: ReadonlyArray<SharedAccountCardItem> = useMemo(
+        () =>
+            accounts.map((acc) => ({
+                id: acc.id,
+                title: `@${acc.username}`,
+                secondaryTitle: acc.git_name && acc.git_name !== acc.username ? `(${acc.git_name})` : undefined,
+                isDefault: acc.is_default,
+                isPushActive: acc.is_push_active,
+                requiresVpn: acc.requires_vpn,
+                vpnReachable: acc.vpn_reachable,
+                subtitleParts: [acc.host, acc.git_email].filter(Boolean) as string[],
+                protocolChip: acc.git_protocol,
+                authChip: acc.auth_type,
+                isSsh: acc.git_protocol === 'ssh',
+                showSyncPushIdentity: acc.is_default && !acc.is_push_active,
+            })),
+        [accounts]
+    );
 
-    const visibilityChips: ReadonlyArray<FilterChipItem<'all' | 'private' | 'public' | 'internal'>> = useMemo(() => {
-        const counts = {
-            all: projects.length,
-            private: projects.filter((p) => p.visibility === 'private').length,
-            public: projects.filter((p) => p.visibility === 'public').length,
-            internal: projects.filter((p) => p.visibility === 'internal').length,
-        };
-        return [
-            { id: 'all', label: t('tools.gitlab.filter_all'), count: counts.all },
-            { id: 'private', label: t('tools.gitlab.filter_private'), count: counts.private, icon: 'lock' },
-            { id: 'public', label: t('tools.gitlab.filter_public'), count: counts.public, icon: 'public' },
-            { id: 'internal', label: t('tools.gitlab.filter_internal'), count: counts.internal, icon: 'shield' },
-        ];
-    }, [projects, t]);
+    const projectFilterLabels = useMemo(() => ({
+        all: t('tools.gitlab.filter_all'),
+        private: t('tools.gitlab.filter_private'),
+        public: t('tools.gitlab.filter_public'),
+        internal: t('tools.gitlab.filter_internal'),
+    }), [t]);
 
     // 1. Loading State (Golden Standard)
     if (isLoadingStatus) {
@@ -429,239 +302,61 @@ export default function GitLabIntegrationTab({ onStatusLoaded }: GitLabIntegrati
             </div>
 
             {/* Card 3: Connected GitLab Accounts Directory */}
-            <Card
+            <SharedAccountsCard
                 title={t('tools.gitlab.accounts_card_title')}
-                status={accounts.length > 0 ? t('tools.git.accounts_count', '{{count}} Accounts', { count: accounts.length }) : null}
-                gridCols="grid-cols-1"
-                dropdownActions={
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setEditingAccount(null);
-                            setIsAccountModalOpen(true);
-                        }}
-                        className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-primary hover:bg-primary/10 transition-colors font-medium"
-                    >
-                        <span className="material-symbols-outlined text-[16px]">add_circle</span>
-                        <span className="truncate">{t('tools.gitlab.add_account')}</span>
-                    </button>
-                }
-            >
-                <div className="flex flex-col gap-3">
-                    <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                            {t('tools.gitlab.accounts_card_desc')}
-                        </p>
-                        <Button
-                            variant="primary"
-                            size="sm"
-                            icon="add"
-                            onClick={() => {
-                                setEditingAccount(null);
-                                setIsAccountModalOpen(true);
-                            }}
-                        >
-                            {t('tools.gitlab.add_account')}
-                        </Button>
-                    </div>
-
-                    {accounts.length === 0 ? (
-                        <div className="py-6 text-center flex flex-col items-center justify-center gap-2 text-slate-500">
-                            <span className="material-symbols-outlined text-[32px] opacity-40">hub</span>
-                            <p className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('tools.gitlab.no_accounts')}</p>
-                            <p className="text-xs text-slate-500 max-w-2xl mx-auto">{t('tools.gitlab.account_not_connected_desc')}</p>
-                        </div>
-                    ) : (
-                        <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                            {accounts.map((acc) => (
-                                <div key={acc.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                    <div className="flex items-start gap-3 min-w-0">
-                                        <div className="w-8 h-8 rounded-lg bg-orange-500/10 text-orange-600 dark:text-orange-400 flex items-center justify-center shrink-0 mt-0.5">
-                                            <span className="material-symbols-outlined text-[18px]">
-                                                {acc.git_protocol === 'ssh' ? 'key' : 'account_tree'}
-                                            </span>
-                                        </div>
-                                        <div className="flex flex-col min-w-0">
-                                            <div className="flex items-center gap-2 flex-wrap">
-                                                <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                                                    @{acc.username}
-                                                </span>
-                                                {acc.git_name && acc.git_name !== acc.username && (
-                                                    <span className="text-xs text-slate-500 truncate">
-                                                        ({acc.git_name})
-                                                    </span>
-                                                )}
-                                                {acc.is_default && (
-                                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                                                        {t('tools.gitlab.default_badge')}
-                                                    </span>
-                                                )}
-                                                {acc.is_push_active && (
-                                                    <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                                                        {t('tools.gitlab.active_push_badge')}
-                                                    </span>
-                                                )}
-                                                {acc.requires_vpn && (
-                                                    <span
-                                                        className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border flex items-center gap-1 ${
-                                                            acc.vpn_reachable
-                                                                ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
-                                                                : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
-                                                        }`}
-                                                    >
-                                                        <span className="material-symbols-outlined text-[12px]">vpn_lock</span>
-                                                        {acc.vpn_reachable ? t('tools.git.vpn_badge') : t('tools.git.vpn_disconnected_badge')}
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5 truncate">
-                                                <span>{acc.host}</span>
-                                                {acc.git_email && (
-                                                    <>
-                                                        <span>&bull;</span>
-                                                        <span className="truncate">{acc.git_email}</span>
-                                                    </>
-                                                )}
-                                            </div>
-                                            <div className="flex items-center gap-2 mt-1.5">
-                                                <span className="px-1.5 py-0.5 rounded text-[10px] uppercase font-mono bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                                                    {acc.git_protocol}
-                                                </span>
-                                                <span className="px-1.5 py-0.5 rounded text-[10px] uppercase font-mono bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                                                    {acc.auth_type}
-                                                </span>
-                                            </div>
-                                        </div>
-                                    </div>
-
-                                    <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
-                                        {!acc.is_default && (
-                                            <Button
-                                                variant="secondary"
-                                                size="sm"
-                                                onClick={() => handleSetDefaultAccount(acc.id, true)}
-                                                disabled={isProcessing}
-                                                title={t('tools.gitlab.set_default')}
-                                            >
-                                                {t('tools.gitlab.set_default')}
-                                            </Button>
-                                        )}
-                                        {acc.is_default && !acc.is_push_active && (
-                                            <Button
-                                                variant="secondary"
-                                                size="sm"
-                                                onClick={() => handleSetDefaultAccount(acc.id, true)}
-                                                disabled={isProcessing}
-                                                title={t('tools.gitlab.sync_push_identity')}
-                                            >
-                                                {t('tools.gitlab.sync_push_identity')}
-                                            </Button>
-                                        )}
-                                        <Button
-                                            variant="ghost"
-                                            size="icon"
-                                            icon="edit"
-                                            onClick={() => {
-                                                setEditingAccount(acc);
-                                                setIsAccountModalOpen(true);
-                                            }}
-                                            disabled={isProcessing}
-                                            title={t('tools.gitlab.edit_account')}
-                                            aria-label={t('tools.gitlab.edit_account')}
-                                        />
-                                        <Button
-                                            variant="danger-ghost"
-                                            size="icon"
-                                            icon="delete"
-                                            onClick={() => handleRemoveAccount(acc.id)}
-                                            disabled={isProcessing}
-                                            title={t('tools.gitlab.delete_account')}
-                                            aria-label={t('tools.gitlab.delete_account')}
-                                        />
-                                    </div>
-                                </div>
-                            ))}
-                        </div>
-                    )}
-                </div>
-            </Card>
+                description={t('tools.gitlab.accounts_card_desc')}
+                addAccountLabel={t('tools.gitlab.add_account')}
+                emptyIcon="hub"
+                emptyTitle={t('tools.gitlab.no_accounts')}
+                emptyDescription={t('tools.gitlab.account_not_connected_desc')}
+                defaultBadgeLabel={t('tools.gitlab.default_badge')}
+                activePushBadgeLabel={t('tools.gitlab.active_push_badge')}
+                setDefaultLabel={t('tools.gitlab.set_default')}
+                syncPushIdentityLabel={t('tools.gitlab.sync_push_identity')}
+                editLabel={t('tools.gitlab.edit_account')}
+                deleteLabel={t('tools.gitlab.delete_account')}
+                iconAccentClass="bg-orange-500/10 text-orange-600 dark:text-orange-400"
+                defaultNonSshIcon="account_tree"
+                items={accountItems}
+                isProcessing={isProcessing}
+                onAddAccount={() => {
+                    setEditingAccount(null);
+                    setIsAccountModalOpen(true);
+                }}
+                onSetDefault={(id) => handleSetDefaultAccount(id, true)}
+                onSyncPushIdentity={(id) => handleSetDefaultAccount(id, true)}
+                onEditAccount={(id) => {
+                    const target = accounts.find((a) => a.id === id) || null;
+                    setEditingAccount(target);
+                    setIsAccountModalOpen(true);
+                }}
+                onDeleteAccount={handleRemoveAccount}
+            />
 
             {/* Card 4: Assigned Projects & Repositories Card */}
-            <Card
+            <SharedAssignedProjectsCard
                 title={t('tools.gitlab.projects_card_title')}
-                status={projects.length > 0 ? t('tools.git.projects_count', '{{count}} Projects', { count: filteredProjects.length }) : null}
-                gridCols="grid-cols-1"
-                dropdownActions={
-                    <button
-                        type="button"
-                        onClick={() => fetchProjects(selectedAccountId)}
-                        disabled={isLoadingProjects}
-                        className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 transition-colors"
-                    >
-                        <span className="material-symbols-outlined text-[16px] text-primary shrink-0">refresh</span>
-                        <span className="truncate">{t('tools.gitlab.refresh_projects')}</span>
-                    </button>
-                }
-            >
-                <div className="flex flex-col gap-4">
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
-                        <p className="text-xs text-slate-500 dark:text-slate-400">
-                            {t('tools.gitlab.projects_card_desc')}
-                        </p>
-                        {accounts.length > 1 && (
-                            <div className="w-full sm:w-64 shrink-0">
-                                <Select
-                                    size="sm"
-                                    options={accountOptions}
-                                    value={selectedAccountId || (accounts[0]?.id ?? null)}
-                                    onChange={(newId) => {
-                                        setSelectedAccountId(newId);
-                                        fetchProjects(newId);
-                                    }}
-                                    searchable={false}
-                                />
-                            </div>
-                        )}
-                    </div>
-
-                    {projectsVpnBlocked && (
-                        <InfoBox
-                            tone="warning"
-                            icon="vpn_lock"
-                            title={t('tools.git.vpn_unreachable_title')}
-                        >
-                            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                                <p className="leading-relaxed">
-                                    {t('tools.git.vpn_unreachable_desc', { host: projectsVpnHost })}
-                                </p>
-                                <Button
-                                    variant="secondary"
-                                    size="sm"
-                                    icon="refresh"
-                                    onClick={() => fetchProjects(selectedAccountId)}
-                                    disabled={isLoadingProjects}
-                                >
-                                    {t('tools.git.vpn_retry_btn')}
-                                </Button>
-                            </div>
-                        </InfoBox>
-                    )}
-
-                    <FilterChips
-                        items={visibilityChips}
-                        selectedId={visibilityFilter}
-                        onChange={setVisibilityFilter}
-                        ariaLabel={t('tools.gitlab.filter_visibility_aria', 'Filter GitLab projects by visibility')}
-                    />
-
-                    <GitLabProjectsContent
-                        isLoading={isLoadingProjects}
-                        projects={filteredProjects}
-                        onOpenInBrowser={handleOpenProjectInBrowser}
-                        onCopyUrl={handleCopyUrl}
-                    />
-                </div>
-            </Card>
+                description={t('tools.gitlab.projects_card_desc')}
+                refreshLabel={t('tools.gitlab.refresh_projects')}
+                accountOptions={accountOptions}
+                selectedAccountValue={selectedAccountId || (accounts[0]?.id ?? null)}
+                showAccountSelector={accounts.length > 1}
+                onSelectAccount={(newId) => {
+                    setSelectedAccountId(newId);
+                    fetchProjects(newId);
+                }}
+                onRefresh={() => fetchProjects(selectedAccountId)}
+                vpnBlocked={projectsVpnBlocked}
+                vpnHost={projectsVpnHost}
+                projects={projects}
+                isLoading={isLoadingProjects}
+                filterLabels={projectFilterLabels}
+                filterAriaLabel={t('tools.gitlab.filter_visibility_aria', 'Filter GitLab projects by visibility')}
+                emptyTitle={t('tools.gitlab.no_projects')}
+                emptyDescription={t('tools.gitlab.no_projects_desc')}
+                iconAccentClass="bg-orange-500/10 text-orange-600 dark:text-orange-400"
+                onOpenInBrowser={handleOpenProjectInBrowser}
+            />
 
             {/* GitLab Account Multi-Mode Modal */}
             <GitLabAccountModal

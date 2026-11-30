@@ -6,7 +6,11 @@ import TableActionMenu, {
     tableActionItemDangerClass,
     tableActionDividerClass,
 } from '../../components/TableActionMenu';
+import NonPhpServerStatusBadge from './NonPhpServerStatusBadge';
 import type { ProjectData, RunningServerInfo } from '../../context/ProjectContext';
+
+const tableActionItemWarningClass =
+    'w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer';
 
 export interface ProjectTableProps {
     readonly projects: ProjectData[];
@@ -34,6 +38,7 @@ interface ProjectTableActionMenuProps {
     readonly onOpenEnv?: (id: string) => void;
     readonly onViewAppLogs?: (project: ProjectData) => void;
     readonly onViewLogs?: (id: string) => void;
+    readonly onSyncHost: (id: string) => void;
     readonly onDeleteClick: (id: string) => void;
     readonly t: any;
 }
@@ -46,10 +51,12 @@ function ProjectTableActionMenu({
     onOpenEnv,
     onViewAppLogs,
     onViewLogs,
+    onSyncHost,
     onDeleteClick,
     t,
 }: ProjectTableActionMenuProps) {
-    const estimatedHeight = isNonPhp ? 290 : 255;
+    const baseHeight = isNonPhp ? 290 : 255;
+    const estimatedHeight = baseHeight + (project.host_synced === false ? 35 : 0);
 
     return (
         <TableActionMenu estimatedHeight={estimatedHeight}>
@@ -113,6 +120,17 @@ function ProjectTableActionMenu({
                     <span className="truncate">{t('projects.view_server_logs')}</span>
                 </button>
             )}
+            {project.host_synced === false && (
+                <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => onSyncHost(project.id)}
+                    className={tableActionItemWarningClass}
+                >
+                    <span className="material-symbols-outlined text-[16px] text-amber-500 shrink-0">sync</span>
+                    <span className="truncate">{t('apache.retry_host_sync')}</span>
+                </button>
+            )}
             <div className={tableActionDividerClass} />
             <button
                 type="button"
@@ -173,32 +191,6 @@ export default function ProjectTable({
                 const isNonPhp = project.project_type && project.project_type !== 'php';
                 const serverInfo = serverInfoMap[project.id];
 
-                const renderServerStatusBadge = () => {
-                    if (serverInfo?.starting) {
-                        return (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                                <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
-                                <span>{t('projects.server_starting')}</span>
-                            </span>
-                        );
-                    }
-                    if (serverInfo?.running) {
-                        return (
-                            <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-600 dark:text-emerald-400">
-                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                <span>{t('projects.server_running')}</span>
-                                <span className="text-slate-400 font-mono text-[10px]">({serverInfo.pid})</span>
-                            </span>
-                        );
-                    }
-                    return (
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400 dark:text-slate-500">
-                            <span className="w-1.5 h-1.5 rounded-full bg-slate-400 dark:bg-slate-600" />
-                            <span>{t('projects.server_stopped')}</span>
-                        </span>
-                    );
-                };
-
                 return (
                     <div className="flex flex-col gap-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
@@ -229,7 +221,7 @@ export default function ProjectTable({
 
                         {isNonPhp && (
                             <div className="mt-0.5 flex items-center gap-1.5">
-                                {renderServerStatusBadge()}
+                                <NonPhpServerStatusBadge serverInfo={serverInfo} size="sm" />
                             </div>
                         )}
                     </div>
@@ -352,6 +344,7 @@ export default function ProjectTable({
                             onOpenEnv={onOpenEnv}
                             onViewAppLogs={onViewAppLogs}
                             onViewLogs={onViewLogs}
+                            onSyncHost={onSyncHost}
                             onDeleteClick={onDeleteClick}
                             t={t}
                         />

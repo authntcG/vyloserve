@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import Card from '../../../components/Card';
 import ToggleSwitch from '../../../components/ToggleSwitch';
@@ -6,11 +6,9 @@ import FieldLabel from '../../../components/FieldLabel';
 import Button from '../../../components/Button';
 import InstalledBadge from '../../../components/InstalledBadge';
 import InfoBox from '../../../components/InfoBox';
-import FilterChips, { type FilterChipItem } from '../../../components/FilterChips';
-import Select, { type SelectOption } from '../../../components/Select';
+import type { SelectOption } from '../../../components/Select';
 import { useGit } from '../../../context/GitContext';
-import { useToast } from '../../../context/ToastContext';
-import { copyToClipboard } from '../../../utils/clipboard';
+import { SharedAccountsCard, SharedAssignedProjectsCard, type SharedAccountCardItem } from './SharedGitCards';
 
 export function GitInstallButton({
     installed,
@@ -288,151 +286,57 @@ export function GitAccountsCard() {
         isProcessing
     } = useGit();
 
+    const accountItems: ReadonlyArray<SharedAccountCardItem> = useMemo(
+        () =>
+            accounts.map((acc) => ({
+                id: acc.id,
+                title: acc.label || acc.username,
+                isDefault: acc.is_default,
+                isPushActive: acc.is_push_active,
+                requiresVpn: acc.requires_vpn,
+                vpnReachable: acc.vpn_reachable,
+                subtitleParts: [acc.username, acc.email, acc.endpoint].filter(Boolean),
+                protocolChip: acc.protocol,
+                authChip: acc.auth_mode,
+                isSsh: acc.protocol === 'ssh',
+            })),
+        [accounts]
+    );
+
     return (
-        <Card
+        <SharedAccountsCard
             title={t('tools.git.accounts_card_title')}
-            status={accounts.length > 0 ? t('tools.git.accounts_count', '{{count}} Accounts', { count: accounts.length }) : null}
-            gridCols="grid-cols-1"
-            dropdownActions={
-                <button
-                    type="button"
-                    onClick={() => {
-                        setEditingAccount(null);
-                        setIsAccountModalOpen(true);
-                    }}
-                    className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-primary hover:bg-primary/10 transition-colors font-medium"
-                >
-                    <span className="material-symbols-outlined text-[16px]">add_circle</span>
-                    <span className="truncate">{t('tools.git.add_account')}</span>
-                </button>
-            }
-        >
-            <div className="flex flex-col gap-3">
-                <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {t('tools.git.accounts_card_desc')}
-                    </p>
-                    <Button
-                        variant="primary"
-                        size="sm"
-                        icon="add"
-                        onClick={() => {
-                            setEditingAccount(null);
-                            setIsAccountModalOpen(true);
-                        }}
-                    >
-                        {t('tools.git.add_account')}
-                    </Button>
-                </div>
-
-                {accounts.length === 0 ? (
-                    <div className="py-6 text-center flex flex-col items-center justify-center gap-2 text-slate-500">
-                        <span className="material-symbols-outlined text-[32px] opacity-40">manage_accounts</span>
-                        <p className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('tools.git.no_accounts')}</p>
-                        <p className="text-xs text-slate-500 max-w-2xl mx-auto">{t('tools.git.no_accounts_desc')}</p>
-                    </div>
-                ) : (
-                    <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {accounts.map((acc) => (
-                            <div key={acc.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                <div className="flex items-start gap-3 min-w-0">
-                                    <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 shrink-0 mt-0.5">
-                                        <span className="material-symbols-outlined text-[18px]">
-                                            {acc.protocol === 'ssh' ? 'key' : 'code'}
-                                        </span>
-                                    </div>
-                                    <div className="flex flex-col min-w-0">
-                                        <div className="flex items-center gap-2 flex-wrap">
-                                            <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                                                {acc.label || acc.username}
-                                            </span>
-                                            {acc.is_default && (
-                                                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                                                    {t('tools.git.default_badge')}
-                                                </span>
-                                            )}
-                                            {acc.is_push_active && (
-                                                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                                                    {t('tools.git.active_push_badge')}
-                                                </span>
-                                            )}
-                                            {acc.requires_vpn && (
-                                                <span
-                                                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border flex items-center gap-1 ${
-                                                        acc.vpn_reachable
-                                                            ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
-                                                            : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
-                                                    }`}
-                                                >
-                                                    <span className="material-symbols-outlined text-[12px]">vpn_lock</span>
-                                                    {acc.vpn_reachable ? t('tools.git.vpn_badge') : t('tools.git.vpn_disconnected_badge')}
-                                                </span>
-                                            )}
-                                        </div>
-                                        <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5 truncate">
-                                            <span>{acc.username}</span>
-                                            <span>&bull;</span>
-                                            <span className="truncate">{acc.email}</span>
-                                            <span>&bull;</span>
-                                            <span className="text-slate-400">{acc.endpoint}</span>
-                                        </div>
-                                        <div className="flex items-center gap-2 mt-1.5">
-                                            <span className="px-1.5 py-0.5 rounded text-[10px] uppercase font-mono bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                                                {acc.protocol}
-                                            </span>
-                                            <span className="px-1.5 py-0.5 rounded text-[10px] uppercase font-mono bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
-                                                {acc.auth_mode}
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
-                                    {!acc.is_default && (
-                                        <Button
-                                            variant="secondary"
-                                            size="sm"
-                                            onClick={() => handleSetDefaultAccount(acc.id)}
-                                            disabled={isProcessing}
-                                            title={t('tools.git.set_default')}
-                                        >
-                                            {t('tools.git.set_default')}
-                                        </Button>
-                                    )}
-                                    <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        icon="edit"
-                                        onClick={() => {
-                                            setEditingAccount(acc);
-                                            setIsAccountModalOpen(true);
-                                        }}
-                                        disabled={isProcessing}
-                                        title={t('tools.git.edit_account')}
-                                        aria-label={t('tools.git.edit_account')}
-                                    />
-                                    <Button
-                                        variant="danger-ghost"
-                                        size="icon"
-                                        icon="delete"
-                                        onClick={() => handleDeleteAccount(acc.id)}
-                                        disabled={isProcessing}
-                                        title={t('tools.git.delete_account')}
-                                        aria-label={t('tools.git.delete_account')}
-                                    />
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                )}
-            </div>
-        </Card>
+            description={t('tools.git.accounts_card_desc')}
+            addAccountLabel={t('tools.git.add_account')}
+            emptyIcon="manage_accounts"
+            emptyTitle={t('tools.git.no_accounts')}
+            emptyDescription={t('tools.git.no_accounts_desc')}
+            defaultBadgeLabel={t('tools.git.default_badge')}
+            activePushBadgeLabel={t('tools.git.active_push_badge')}
+            setDefaultLabel={t('tools.git.set_default')}
+            editLabel={t('tools.git.edit_account')}
+            deleteLabel={t('tools.git.delete_account')}
+            iconAccentClass="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+            defaultNonSshIcon="code"
+            items={accountItems}
+            isProcessing={isProcessing}
+            onAddAccount={() => {
+                setEditingAccount(null);
+                setIsAccountModalOpen(true);
+            }}
+            onSetDefault={handleSetDefaultAccount}
+            onEditAccount={(id) => {
+                const target = accounts.find((a) => a.id === id) || null;
+                setEditingAccount(target);
+                setIsAccountModalOpen(true);
+            }}
+            onDeleteAccount={handleDeleteAccount}
+        />
     );
 }
 
 export function GitAssignedProjectsCard() {
     const { t } = useTranslation();
-    const { showToast } = useToast();
     const {
         accounts,
         projects,
@@ -448,15 +352,6 @@ export function GitAssignedProjectsCard() {
         setIsAccountModalOpen,
     } = useGit();
 
-    const [visibilityFilter, setVisibilityFilter] = useState<'all' | 'private' | 'public' | 'internal'>('all');
-
-    const handleCopyUrl = async (url: string) => {
-        if (!url) return;
-        if (await copyToClipboard(url)) {
-            showToast(t('tools.git.copied'), 'success');
-        }
-    };
-
     const accountOptions: ReadonlyArray<SelectOption<string>> = useMemo(() => {
         return accounts.map((acc) => ({
             value: acc.id,
@@ -465,209 +360,57 @@ export function GitAssignedProjectsCard() {
         }));
     }, [accounts, t]);
 
-    const filteredProjects = useMemo(() => {
-        if (visibilityFilter === 'all') return projects;
-        return projects.filter((p) => p.visibility === visibilityFilter);
-    }, [projects, visibilityFilter]);
+    const filterLabels = useMemo(() => ({
+        all: t('tools.git.filter_all'),
+        private: t('tools.git.filter_private'),
+        public: t('tools.git.filter_public'),
+        internal: t('tools.git.filter_internal'),
+    }), [t]);
 
-    const visibilityChips: ReadonlyArray<FilterChipItem<'all' | 'private' | 'public' | 'internal'>> = useMemo(() => {
-        const counts = {
-            all: projects.length,
-            private: projects.filter((p) => p.visibility === 'private').length,
-            public: projects.filter((p) => p.visibility === 'public').length,
-            internal: projects.filter((p) => p.visibility === 'internal').length,
-        };
-        return [
-            { id: 'all', label: t('tools.git.filter_all'), count: counts.all },
-            { id: 'private', label: t('tools.git.filter_private'), count: counts.private, icon: 'lock' },
-            { id: 'public', label: t('tools.git.filter_public'), count: counts.public, icon: 'public' },
-            { id: 'internal', label: t('tools.git.filter_internal'), count: counts.internal, icon: 'shield' },
-        ];
-    }, [projects, t]);
+    const authWarningSlot = projectsAuthWarning ? (
+        <InfoBox tone="warning" icon="warning" title={t('tools.git.github_auth_warning_title')}>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <p className="leading-relaxed">{t('tools.git.github_auth_warning_desc')}</p>
+                <Button
+                    variant="secondary"
+                    size="sm"
+                    icon="key"
+                    onClick={() => {
+                        const activeAcc = accounts.find((a) => a.id === selectedAccountId) || accounts[0] || null;
+                        setEditingAccount(activeAcc);
+                        setIsAccountModalOpen(true);
+                    }}
+                >
+                    {t('tools.git.update_token_btn')}
+                </Button>
+            </div>
+        </InfoBox>
+    ) : null;
 
     return (
-        <Card
+        <SharedAssignedProjectsCard
             title={t('tools.git.projects_card_title')}
-            status={projects.length > 0 ? t('tools.git.projects_count', '{{count}} Projects', { count: filteredProjects.length }) : null}
-            gridCols="grid-cols-1"
-            dropdownActions={
-                <button
-                    type="button"
-                    onClick={() => fetchProjects(selectedAccountId)}
-                    disabled={isLoadingProjects}
-                    className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700 disabled:opacity-50 transition-colors"
-                >
-                    <span className="material-symbols-outlined text-[16px] text-primary shrink-0">refresh</span>
-                    <span className="truncate">{t('tools.git.refresh_projects')}</span>
-                </button>
-            }
-        >
-            <div className="flex flex-col gap-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
-                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                        {t('tools.git.projects_card_desc')}
-                    </p>
-                    {accounts.length > 1 && (
-                        <div className="w-full sm:w-64 shrink-0">
-                            <Select
-                                size="sm"
-                                options={accountOptions}
-                                value={selectedAccountId || (accounts[0]?.id ?? null)}
-                                onChange={(newId) => {
-                                    setSelectedAccountId(newId);
-                                    fetchProjects(newId);
-                                }}
-                                searchable={false}
-                            />
-                        </div>
-                    )}
-                </div>
-
-                {projectsAuthWarning && (
-                    <InfoBox
-                        tone="warning"
-                        icon="warning"
-                        title={t('tools.git.github_auth_warning_title')}
-                    >
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                            <p className="leading-relaxed">
-                                {t('tools.git.github_auth_warning_desc')}
-                            </p>
-                            <Button
-                                variant="secondary"
-                                size="sm"
-                                icon="key"
-                                onClick={() => {
-                                    const activeAcc = accounts.find((a) => a.id === selectedAccountId) || accounts[0] || null;
-                                    setEditingAccount(activeAcc);
-                                    setIsAccountModalOpen(true);
-                                }}
-                            >
-                                {t('tools.git.update_token_btn')}
-                            </Button>
-                        </div>
-                    </InfoBox>
-                )}
-
-                {projectsVpnBlocked && (
-                    <InfoBox
-                        tone="warning"
-                        icon="vpn_lock"
-                        title={t('tools.git.vpn_unreachable_title')}
-                    >
-                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                            <p className="leading-relaxed">
-                                {t('tools.git.vpn_unreachable_desc', { host: projectsVpnHost })}
-                            </p>
-                            <Button
-                                variant="secondary"
-                                size="sm"
-                                icon="refresh"
-                                onClick={() => fetchProjects(selectedAccountId)}
-                                disabled={isLoadingProjects}
-                            >
-                                {t('tools.git.vpn_retry_btn')}
-                            </Button>
-                        </div>
-                    </InfoBox>
-                )}
-
-                <FilterChips
-                    items={visibilityChips}
-                    selectedId={visibilityFilter}
-                    onChange={setVisibilityFilter}
-                    ariaLabel={t('tools.git.filter_visibility_aria', 'Filter Git repositories by visibility')}
-                />
-
-                {isLoadingProjects && (
-                    <div className="py-8 flex flex-col items-center justify-center gap-2 text-slate-400">
-                        <span className="material-symbols-outlined text-[28px] animate-spin">progress_activity</span>
-                        <span className="text-xs">{t('common.loading', 'Loading...')}</span>
-                    </div>
-                )}
-
-                {!isLoadingProjects && filteredProjects.length === 0 && (
-                    <div className="py-6 text-center flex flex-col items-center justify-center gap-2 text-slate-500">
-                        <span className="material-symbols-outlined text-[32px] opacity-40 select-none">folder_open</span>
-                        <p className="text-sm font-medium text-slate-700 dark:text-slate-300">{t('tools.git.no_projects')}</p>
-                        <p className="text-xs text-slate-500 max-w-2xl mx-auto">{t('tools.git.no_projects_desc')}</p>
-                    </div>
-                )}
-
-                {!isLoadingProjects && filteredProjects.length > 0 && (
-                    <div className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {filteredProjects.map((p) => (
-                            <div key={p.id} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                                <div className="flex items-start gap-3 min-w-0">
-                                    <div className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-600 dark:text-slate-300 shrink-0 mt-0.5 overflow-hidden select-none">
-                                        <span className="material-symbols-outlined text-[18px] leading-none">
-                                            {p.source === 'local' ? 'folder_open' : 'folder'}
-                                        </span>
-                                    </div>
-                                    <div className="flex flex-col min-w-0">
-                                        <div className="flex items-center gap-2 flex-wrap">
-                                            <span className="text-sm font-semibold text-slate-900 dark:text-slate-100 truncate">
-                                                {p.full_name}
-                                            </span>
-                                            {p.visibility === 'private' && (
-                                                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20 flex items-center gap-1">
-                                                    <span className="material-symbols-outlined text-[12px]">lock</span>
-                                                    {t('tools.git.visibility_private')}
-                                                </span>
-                                            )}
-                                            {p.visibility === 'public' && (
-                                                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
-                                                    <span className="material-symbols-outlined text-[12px]">public</span>
-                                                    {t('tools.git.visibility_public')}
-                                                </span>
-                                            )}
-                                            {p.visibility === 'internal' && (
-                                                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 flex items-center gap-1">
-                                                    <span className="material-symbols-outlined text-[12px]">shield</span>
-                                                    {t('tools.git.visibility_internal')}
-                                                </span>
-                                            )}
-                                            {p.source === 'local' && (
-                                                <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                                                    {t('tools.git.source_local', 'Local')}
-                                                </span>
-                                            )}
-                                        </div>
-                                        <div className="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400 font-mono mt-0.5 truncate">
-                                            <span>{p.host}</span>
-                                            {p.default_branch && (
-                                                <>
-                                                    <span>&bull;</span>
-                                                    <span>{p.default_branch}</span>
-                                                </>
-                                            )}
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
-                                    <Button
-                                        variant="secondary"
-                                        size="sm"
-                                        icon="open_in_new"
-                                        onClick={() => handleOpenProjectInBrowser(p.web_url)}
-                                    >
-                                        {t('tools.git.open_repo')}
-                                    </Button>
-                                    <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        icon="content_copy"
-                                        onClick={() => handleCopyUrl(p.http_url || p.ssh_url || p.web_url)}
-                                        title={t('tools.git.copy_clone_url')}
-                                        aria-label={t('tools.git.copy_clone_url')}
-                                    />
-                                </div>
-                            </div>
-                        ))}
-                    </div>
-                )}
-            </div>
-        </Card>
+            description={t('tools.git.projects_card_desc')}
+            refreshLabel={t('tools.git.refresh_projects')}
+            accountOptions={accountOptions}
+            selectedAccountValue={selectedAccountId || (accounts[0]?.id ?? null)}
+            showAccountSelector={accounts.length > 1}
+            onSelectAccount={(newId) => {
+                setSelectedAccountId(newId);
+                fetchProjects(newId);
+            }}
+            onRefresh={() => fetchProjects(selectedAccountId)}
+            authWarningSlot={authWarningSlot}
+            vpnBlocked={projectsVpnBlocked}
+            vpnHost={projectsVpnHost}
+            projects={projects}
+            isLoading={isLoadingProjects}
+            filterLabels={filterLabels}
+            filterAriaLabel={t('tools.git.filter_visibility_aria', 'Filter Git repositories by visibility')}
+            emptyTitle={t('tools.git.no_projects')}
+            emptyDescription={t('tools.git.no_projects_desc')}
+            iconAccentClass="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+            onOpenInBrowser={handleOpenProjectInBrowser}
+        />
     );
 }

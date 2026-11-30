@@ -341,4 +341,43 @@ y = 20
         expect(proseDiv).toHaveClass('prose-sm');
         expect(proseDiv).toHaveClass('text-xs');
     });
+
+    it('re-initializes mermaid with full config and matching theme right before rendering when readerTheme changes', async () => {
+        const mermaidModule = await import('mermaid');
+        const initSpy = vi.mocked(mermaidModule.default.initialize);
+        const renderSpy = vi.mocked(mermaidModule.default.render);
+        initSpy.mockClear();
+        renderSpy.mockClear();
+
+        const content = '```mermaid\ngraph TD\nA --> B\n```';
+        const { rerender } = render(
+            <MarkdownRenderer content={content} rootPath="/test/root" readerTheme="light" />
+        );
+
+        await waitFor(() => {
+            expect(renderSpy).toHaveBeenCalledTimes(1);
+        });
+        expect(initSpy).toHaveBeenCalledWith(expect.objectContaining({
+            startOnLoad: false,
+            securityLevel: 'loose',
+            theme: 'default',
+        }));
+
+        initSpy.mockClear();
+        renderSpy.mockClear();
+
+        rerender(
+            <MarkdownRenderer content={content} rootPath="/test/root" readerTheme="dark" />
+        );
+
+        await waitFor(() => {
+            expect(renderSpy).toHaveBeenCalledTimes(1);
+        });
+        expect(initSpy).toHaveBeenCalledWith(expect.objectContaining({
+            startOnLoad: false,
+            securityLevel: 'loose',
+            theme: 'dark',
+        }));
+        expect(initSpy.mock.invocationCallOrder[0]).toBeLessThan(renderSpy.mock.invocationCallOrder[0]);
+    });
 });

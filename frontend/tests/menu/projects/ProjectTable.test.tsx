@@ -209,4 +209,50 @@ describe('ProjectTable & ProjectTableActionMenu', () => {
         const topStyle = parseInt(menu.style.top, 10);
         expect(topStyle).toBeLessThan(680);
     });
+
+    it('renders Retry Host Sync action in ProjectTableActionMenu only when project.host_synced is false', async () => {
+        const user = userEvent.setup();
+        const onSyncHost = vi.fn();
+        const projectsWithUnsynced: ProjectData[] = [
+            ...mockProjects,
+            {
+                id: 'proj_unsynced',
+                name: 'Unsynced App',
+                domain: 'unsynced.local',
+                path: 'C:/www/unsynced-app',
+                php_version: '8.3',
+                php_port: 9003,
+                framework: 'laravel',
+                project_type: 'php',
+                host_synced: false,
+            },
+        ];
+
+        renderWithToast(
+            <ProjectTable
+                projects={projectsWithUnsynced}
+                onOpenDocumentRoot={vi.fn()}
+                onOpenSettings={vi.fn()}
+                onSyncHost={onSyncHost}
+                onDeleteClick={vi.fn()}
+                onOpenBrowser={vi.fn()}
+            />
+        );
+
+        const actionButtons = screen.getAllByRole('button', { name: /actions/i });
+
+        // First project (host_synced: true) should not show retry_host_sync in menu
+        await user.click(actionButtons[0]);
+        expect(screen.queryByRole('menuitem', { name: /apache\.retry_host_sync/i })).not.toBeInTheDocument();
+        fireEvent.keyDown(window, { key: 'Escape' });
+
+        // Third project (host_synced: false) should show retry_host_sync in menu and trigger onSyncHost
+        await user.click(actionButtons[2]);
+        const syncMenuItem = screen.getByRole('menuitem', { name: /apache\.retry_host_sync/i });
+        expect(syncMenuItem).toBeInTheDocument();
+
+        await user.click(syncMenuItem);
+        expect(onSyncHost).toHaveBeenCalledWith('proj_unsynced');
+        expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    });
 });

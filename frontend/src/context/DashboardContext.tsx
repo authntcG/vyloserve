@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState, useEffect, useRef, useMemo, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useToast } from './ToastContext';
+import { resolveApacheProtocol } from '../utils/protocol';
 
 export interface ProjectData {
     id: string;
@@ -204,22 +205,6 @@ interface DashboardContextType {
 }
 
 const DashboardContext = createContext<DashboardContextType | undefined>(undefined);
-
-async function resolveApacheProtocol(api: any): Promise<'http' | 'https'> {
-    if (!api?.get_apache_ports_status) return 'https';
-    try {
-        const portsRes = await api.get_apache_ports_status();
-        if (portsRes?.status === 'success' && portsRes.data?.https?.status === 'listening') {
-            return 'https';
-        }
-        if (portsRes?.status === 'success' && portsRes.data?.http?.status === 'listening') {
-            return 'http';
-        }
-        return 'https';
-    } catch {
-        return 'https';
-    }
-}
 
 export function DashboardProvider({ children }: { readonly children: ReactNode }) {
     const { t } = useTranslation();
