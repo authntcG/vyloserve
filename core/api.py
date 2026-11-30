@@ -46,6 +46,17 @@ NOTIFICATION_ICON_MAP = {
     "info": "notify-info.png",
 }
 
+CANCELLING_MODULE_KEYS = {
+    "apache": "backend.apache.cancelling",
+    "php": "backend.php.cancelling",
+    "database": "backend.database.cancelling",
+    "runtimes": "backend.runtimes.cancelling",
+    "git": "backend.git.cancelling",
+    "tunnels": "backend.tunnels.cancelling",
+    "updater": "backend.updater.cancelling",
+    "project": "backend.project.cancelling",
+}
+
 
 class Api:
     """
@@ -660,7 +671,7 @@ class Api:
     # FILE / DIRECTORY DIALOG
     # ==========================================
     def save_base64_file(self, filename: str, base64_data: str, file_types: tuple = (FILTER_ALL_FILES,)):
-        if not self._window: return {"status": "error", "message": UNEXPECTED_ERROR_MSG, "args": {"e": "No window"}}
+        if not self._window: return {"status": "error", "message": "backend.api.no_window"}
         result = self._window.create_file_dialog(
             webview.SAVE_DIALOG, 
             save_filename=filename,
@@ -793,8 +804,7 @@ class Api:
         Membatalkan proses instalasi atau update yang sedang aktif pada modul yang diminta.
         Validasi batas input (Rule 11) memeriksa bahwa modul termasuk dalam daftar yang diizinkan.
         """
-        valid_modules = {"apache", "php", "database", "runtimes", "git", "tunnels", "updater", "project"}
-        if not isinstance(module, str) or module not in valid_modules:
+        if not isinstance(module, str) or module not in CANCELLING_MODULE_KEYS:
             return {"status": "error", "message": "backend.error.invalid_input"}
         
         if module == "project":
@@ -803,7 +813,7 @@ class Api:
         from core.utils.cancellation import InstallationManager
         cancelled = InstallationManager.cancel(module)
         if cancelled:
-            return {"status": "success", "message": f"backend.{module}.cancelling"}
+            return {"status": "success", "message": CANCELLING_MODULE_KEYS[module]}
         return {"status": "error", "message": "backend.common.no_active_installation"}
 
     def start_project_server(self, project_id: str):
@@ -1404,7 +1414,7 @@ class Api:
 
     def reinstall_root_ca(self) -> dict:
         if not hasattr(self, 'ssl') or not self.ssl:
-            return {"status": "error", "message": "backend.ssl.ca_setup_error", "args": {"e": "SSL Manager not available"}}
+            return {"status": "error", "message": "backend.ssl.manager_unavailable"}
         return self.ssl.install_ca_cert()
 
     def sync_all_hosts(self) -> dict:

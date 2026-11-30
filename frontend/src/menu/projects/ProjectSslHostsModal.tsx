@@ -174,7 +174,7 @@ export default function ProjectSslHostsModal({ isOpen, onClose }: ProjectSslHost
             await fetchOverview();
         } catch (e: any) {
             if (!isMountedRef.current) return;
-            showToast(e?.message || 'Failed to install Root CA', 'error');
+            showToast(e?.message || t('projects.ssl_hosts.install_ca_failed', 'Failed to install Root CA'), 'error');
         } finally {
             if (isMountedRef.current) {
                 setIsReinstallingCa(false);
@@ -194,7 +194,7 @@ export default function ProjectSslHostsModal({ isOpen, onClose }: ProjectSslHost
             await fetchOverview();
         } catch (e: any) {
             if (!isMountedRef.current) return;
-            showToast(e?.message || 'Failed to sync hosts file', 'error');
+            showToast(e?.message || t('projects.ssl_hosts.sync_hosts_failed', 'Failed to sync hosts file'), 'error');
         } finally {
             if (isMountedRef.current) {
                 setIsSyncingHosts(false);

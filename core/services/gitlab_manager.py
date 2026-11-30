@@ -440,8 +440,7 @@ class GitLabManager(BaseService):
             if not download_url:
                 return {
                     "status": "error",
-                    "message": MSG_GLAB_INSTALL_FAILED,
-                    "args": {"e": "Failed to resolve download URL"},
+                    "message": "backend.gitlab.resolve_url_failed",
                 }
 
             self._ensure_not_cancelled(token, "during resolve")
@@ -883,16 +882,22 @@ class GitLabManager(BaseService):
             )
             if res.returncode != 0:
                 err_out = f"{res.stdout}\n{res.stderr}".strip()
+                if err_out:
+                    return None, user_name_profile, user_email_profile, {
+                        "status": "error",
+                        "message": MSG_GLAB_AUTH_FAILED,
+                        "args": {"host": clean_host, "e": err_out},
+                    }
                 return None, user_name_profile, user_email_profile, {
                     "status": "error",
-                    "message": MSG_GLAB_AUTH_FAILED,
-                    "args": {"host": clean_host, "e": err_out or "OAuth browser login cancelled"},
+                    "message": "backend.gitlab.oauth_cancelled",
+                    "args": {"host": clean_host},
                 }
         except subprocess.TimeoutExpired:
             return None, user_name_profile, user_email_profile, {
                 "status": "error",
-                "message": MSG_GLAB_AUTH_FAILED,
-                "args": {"host": clean_host, "e": "OAuth browser login timed out after 120s"},
+                "message": "backend.gitlab.oauth_timeout",
+                "args": {"host": clean_host},
             }
         except Exception as e:
             return None, user_name_profile, user_email_profile, {
@@ -908,8 +913,8 @@ class GitLabManager(BaseService):
         if not detected_user:
             return None, user_name_profile, user_email_profile, {
                 "status": "error",
-                "message": MSG_GLAB_AUTH_FAILED,
-                "args": {"host": clean_host, "e": "Failed to retrieve user profile after OAuth login"},
+                "message": "backend.gitlab.oauth_profile_failed",
+                "args": {"host": clean_host},
             }
 
         return detected_user, user_name_profile, user_email_profile, None
@@ -965,8 +970,8 @@ class GitLabManager(BaseService):
         if not token_str:
             return None, user_name_profile, user_email_profile, {
                 "status": "error",
-                "message": MSG_GLAB_AUTH_FAILED,
-                "args": {"host": clean_host, "e": "Missing access token or password"},
+                "message": "backend.gitlab.missing_credentials",
+                "args": {"host": clean_host},
             }
 
         user_data, api_err = self._verify_gitlab_token_via_api(clean_host, token_str, selected_auth)
@@ -974,10 +979,16 @@ class GitLabManager(BaseService):
             user_data = self._fallback_glab_api_user_check(bin_path, clean_host, token_str)
 
         if not user_data or not isinstance(user_data, dict):
+            if api_err:
+                return None, user_name_profile, user_email_profile, {
+                    "status": "error",
+                    "message": MSG_GLAB_AUTH_FAILED,
+                    "args": {"host": clean_host, "e": api_err},
+                }
             return None, user_name_profile, user_email_profile, {
                 "status": "error",
-                "message": MSG_GLAB_AUTH_FAILED,
-                "args": {"host": clean_host, "e": api_err or "Invalid credentials or unauthorized"},
+                "message": "backend.gitlab.invalid_credentials",
+                "args": {"host": clean_host},
             }
 
         final_user, user_name_profile, user_email_profile = self._extract_gitlab_user_identity(
@@ -1452,10 +1463,16 @@ class GitLabManager(BaseService):
                 timeout=15,
             )
             if res.returncode != 0:
+                err_out = res.stderr.strip()
+                if err_out:
+                    return {
+                        "status": "error",
+                        "message": MSG_GLAB_ACTION_FAILED,
+                        "args": {"e": err_out},
+                    }
                 return {
                     "status": "error",
-                    "message": MSG_GLAB_ACTION_FAILED,
-                    "args": {"e": res.stderr.strip() or "Issue not found"},
+                    "message": "backend.gitlab.issue_not_found",
                 }
 
             return {
@@ -1539,10 +1556,17 @@ class GitLabManager(BaseService):
                 timeout=15,
             )
             if res.returncode != 0:
+                err_out = res.stderr.strip()
+                if err_out:
+                    return {
+                        "status": "error",
+                        "message": MSG_GLAB_ACTION_FAILED,
+                        "args": {"e": err_out},
+                        "issues": [],
+                    }
                 return {
                     "status": "error",
-                    "message": MSG_GLAB_ACTION_FAILED,
-                    "args": {"e": res.stderr.strip() or "Failed to fetch issues"},
+                    "message": "backend.gitlab.fetch_issues_failed",
                     "issues": [],
                 }
 
@@ -1597,11 +1621,17 @@ class GitLabManager(BaseService):
                 timeout=20,
             )
             if res.returncode != 0:
-                err_msg = res.stderr.strip() or res.stdout.strip() or "Command failed"
+                err_msg = res.stderr.strip() or res.stdout.strip()
+                if err_msg:
+                    return {
+                        "status": "error",
+                        "message": MSG_GLAB_COMMENT_FAILED,
+                        "args": {"id": issue_id, "e": err_msg},
+                    }
                 return {
                     "status": "error",
-                    "message": MSG_GLAB_COMMENT_FAILED,
-                    "args": {"id": issue_id, "e": err_msg},
+                    "message": "backend.gitlab.comment_command_failed",
+                    "args": {"id": issue_id},
                 }
 
             web_url = None
@@ -1654,11 +1684,16 @@ class GitLabManager(BaseService):
                 timeout=20,
             )
             if res.returncode != 0:
-                err_msg = res.stderr.strip() or res.stdout.strip() or "Command failed"
+                err_msg = res.stderr.strip() or res.stdout.strip()
+                if err_msg:
+                    return {
+                        "status": "error",
+                        "message": MSG_GLAB_ACTION_FAILED,
+                        "args": {"e": err_msg},
+                    }
                 return {
                     "status": "error",
-                    "message": MSG_GLAB_ACTION_FAILED,
-                    "args": {"e": err_msg},
+                    "message": "backend.gitlab.mr_comment_failed",
                 }
 
             self._log(MSG_GLAB_MR_COMMENT_SUCCESS, "info", {"id": str(mr_id)})
@@ -1692,8 +1727,8 @@ class GitLabManager(BaseService):
         else:
             return {
                 "status": "error",
-                "message": MSG_GLAB_ACTION_FAILED,
-                "args": {"e": f"Unsupported action: {action}"},
+                "message": "backend.gitlab.unsupported_action",
+                "args": {"action": action},
             }
 
     @staticmethod

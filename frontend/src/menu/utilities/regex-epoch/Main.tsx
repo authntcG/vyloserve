@@ -15,13 +15,8 @@ import {
   type TimestampUnit,
 } from '../../../utils/regexEpoch';
 
-const UNIT_OPTIONS: ReadonlyArray<SelectOption<TimestampUnit>> = [
-  { value: 'seconds', label: 'Seconds (s)' },
-  { value: 'milliseconds', label: 'Milliseconds (ms)' },
-  { value: 'microseconds', label: 'Microseconds (µs)' },
-];
-
 interface RegexPreset {
+  labelKey: string;
   name: string;
   pattern: string;
   flags: string;
@@ -30,30 +25,35 @@ interface RegexPreset {
 
 const REGEX_PRESETS: RegexPreset[] = [
   {
+    labelKey: 'utilities.regex_epoch.preset_email',
     name: 'Email Address',
     pattern: String.raw`([a-zA-Z0-9._%+-]+)@([a-zA-Z0-9.-]+\.[a-zA-Z]{2,})`,
     flags: 'g',
     sample: 'Contact us at support@vyloserve.dev or admin@test.local for info.',
   },
   {
+    labelKey: 'utilities.regex_epoch.preset_url',
     name: 'URL / Link',
     pattern: String.raw`https?:\/\/([\w.-]+)(:[0-9]+)?(\/[\w./?%&=-]*)?`,
     flags: 'gi',
     sample: 'Visit https://vyloserve.dev:8080/dashboard or http://localhost:3000/api/v1.',
   },
   {
+    labelKey: 'utilities.regex_epoch.preset_ipv4',
     name: 'IPv4 Address',
     pattern: String.raw`\b(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\b`,
     flags: 'g',
     sample: 'Local bind addresses: 127.0.0.1 and gateway 192.168.1.1.',
   },
   {
+    labelKey: 'utilities.regex_epoch.preset_uuid',
     name: 'UUID',
     pattern: '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}',
     flags: 'g',
     sample: 'Entity ID: 5249f701-ed63-4032-b63e-eab4504673ae created successfully.',
   },
   {
+    labelKey: 'utilities.regex_epoch.preset_date',
     name: 'Date (YYYY-MM-DD)',
     pattern: String.raw`(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])`,
     flags: 'g',
@@ -64,6 +64,12 @@ const REGEX_PRESETS: RegexPreset[] = [
 export default function RegexEpochMain() {
   const { t } = useTranslation();
   const { showToast } = useToast();
+
+  const unitOptions = useMemo<ReadonlyArray<SelectOption<TimestampUnit>>>(() => [
+    { value: 'seconds', label: t('utilities.regex_epoch.unit_seconds', 'Seconds (s)') },
+    { value: 'milliseconds', label: t('utilities.regex_epoch.unit_milliseconds', 'Milliseconds (ms)') },
+    { value: 'microseconds', label: t('utilities.regex_epoch.unit_microseconds', 'Microseconds (µs)') },
+  ], [t]);
 
   const [activeTab, setActiveTab] = useState<string>('epoch');
 
@@ -212,7 +218,7 @@ export default function RegexEpochMain() {
                 size="sm"
                 onClick={() => setEpochInput(String(Math.floor(currentNowMs / 1000)))}
               >
-                Use in Converter
+                {t('utilities.regex_epoch.btn_use_in_converter', 'Use in Converter')}
               </Button>
               <Button
                 variant="secondary"
@@ -252,12 +258,12 @@ export default function RegexEpochMain() {
                   </div>
 
                   <div>
-                    <FieldLabel htmlFor="epoch-unit-select">Unit</FieldLabel>
+                    <FieldLabel htmlFor="epoch-unit-select">{t('utilities.regex_epoch.label_unit', 'Unit')}</FieldLabel>
                     <Select
                       id="epoch-unit-select"
                       size="sm"
                       searchable={false}
-                      options={UNIT_OPTIONS}
+                      options={unitOptions}
                       value={epochUnit}
                       onChange={setEpochUnit}
                     />
@@ -278,7 +284,7 @@ export default function RegexEpochMain() {
                           type="button"
                           onClick={() => handleCopy(epochToDateResult.utc || '')}
                           className="p-1 text-slate-400 hover:text-primary cursor-pointer"
-                          title="Copy UTC"
+                          title={t('utilities.regex_epoch.copy_utc', 'Copy UTC')}
                         >
                           <span className="material-symbols-outlined text-[15px]">content_copy</span>
                         </button>
@@ -297,7 +303,7 @@ export default function RegexEpochMain() {
                           type="button"
                           onClick={() => handleCopy(epochToDateResult.local || '')}
                           className="p-1 text-slate-400 hover:text-primary cursor-pointer"
-                          title="Copy Local"
+                          title={t('utilities.regex_epoch.copy_local', 'Copy Local')}
                         >
                           <span className="material-symbols-outlined text-[15px]">content_copy</span>
                         </button>
@@ -316,7 +322,7 @@ export default function RegexEpochMain() {
                           type="button"
                           onClick={() => handleCopy(epochToDateResult.iso || '')}
                           className="p-1 text-slate-400 hover:text-primary cursor-pointer"
-                          title="Copy ISO"
+                          title={t('utilities.regex_epoch.copy_iso', 'Copy ISO')}
                         >
                           <span className="material-symbols-outlined text-[15px]">content_copy</span>
                         </button>
@@ -362,7 +368,7 @@ export default function RegexEpochMain() {
                 {dateToEpochResult.isValid ? (
                   <div className="flex flex-col gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
                     <div className="flex items-center justify-between p-2.5 rounded bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-800/60">
-                      <span className="text-slate-500 font-medium">Epoch Seconds (s):</span>
+                      <span className="text-slate-500 font-medium">{t('utilities.regex_epoch.out_epoch_seconds', 'Epoch Seconds (s)')}:</span>
                       <div className="flex items-center gap-2">
                         <span className="font-mono font-bold text-slate-800 dark:text-slate-200 text-sm">
                           {dateToEpochResult.seconds}
@@ -371,7 +377,7 @@ export default function RegexEpochMain() {
                           type="button"
                           onClick={() => handleCopy(String(dateToEpochResult.seconds || ''))}
                           className="p-1 text-slate-400 hover:text-primary cursor-pointer"
-                          title="Copy seconds"
+                          title={t('utilities.regex_epoch.copy_seconds', 'Copy seconds')}
                         >
                           <span className="material-symbols-outlined text-[15px]">content_copy</span>
                         </button>
@@ -379,7 +385,7 @@ export default function RegexEpochMain() {
                     </div>
 
                     <div className="flex items-center justify-between p-2.5 rounded bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-800/60">
-                      <span className="text-slate-500 font-medium">Epoch Milliseconds (ms):</span>
+                      <span className="text-slate-500 font-medium">{t('utilities.regex_epoch.out_epoch_ms', 'Epoch Milliseconds (ms)')}:</span>
                       <div className="flex items-center gap-2">
                         <span className="font-mono font-bold text-slate-800 dark:text-slate-200 text-sm">
                           {dateToEpochResult.milliseconds}
@@ -388,7 +394,7 @@ export default function RegexEpochMain() {
                           type="button"
                           onClick={() => handleCopy(String(dateToEpochResult.milliseconds || ''))}
                           className="p-1 text-slate-400 hover:text-primary cursor-pointer"
-                          title="Copy ms"
+                          title={t('utilities.regex_epoch.copy_ms', 'Copy ms')}
                         >
                           <span className="material-symbols-outlined text-[15px]">content_copy</span>
                         </button>
@@ -425,7 +431,7 @@ export default function RegexEpochMain() {
                   onClick={() => handleApplyPreset(p)}
                   className="px-2 py-0.5 rounded text-xs border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 transition-colors cursor-pointer"
                 >
-                  {p.name}
+                  {t(p.labelKey, p.name)}
                 </button>
               ))}
             </div>
@@ -509,7 +515,7 @@ export default function RegexEpochMain() {
                 rows={5}
                 value={regexTestText}
                 onChange={(e) => setRegexTestText(e.target.value)}
-                placeholder="Paste test string here..."
+                placeholder={t('utilities.regex_epoch.placeholder_test_string', 'Paste test string here...')}
                 className="w-full font-mono text-xs p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 text-slate-800 dark:text-slate-100 resize-y leading-5"
               />
             </div>
@@ -544,16 +550,16 @@ export default function RegexEpochMain() {
                       <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-10">
                         <tr>
                           <th className="py-2 px-3 w-12 text-right">#</th>
-                          <th className="py-2 px-3 w-20">Index</th>
-                          <th className="py-2 px-3">Matched Text</th>
-                          <th className="py-2 px-3">Capture Groups</th>
+                          <th className="py-2 px-3 w-20">{t('utilities.regex_epoch.col_index', 'Index')}</th>
+                          <th className="py-2 px-3">{t('utilities.regex_epoch.col_matched_text', 'Matched Text')}</th>
+                          <th className="py-2 px-3">{t('utilities.regex_epoch.col_capture_groups', 'Capture Groups')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
                         {regexResult.matches.map((item, idx) => (
                           <tr key={`match-${item.index}-${item.match}-${idx}`} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                             <td className="py-2 px-3 text-right text-slate-400 select-none">{idx + 1}</td>
-                            <td className="py-2 px-3 text-slate-500">pos {item.index}</td>
+                            <td className="py-2 px-3 text-slate-500">{t('utilities.regex_epoch.pos_index', 'pos {{index}}', { index: item.index })}</td>
                             <td className="py-2 px-3 font-semibold text-primary">
                               <span className="bg-primary/10 dark:bg-primary/20 px-1 py-0.5 rounded">
                                 {item.match}
@@ -572,7 +578,7 @@ export default function RegexEpochMain() {
                                   ))}
                                 </div>
                               ) : (
-                                <span className="text-slate-400 italic">None</span>
+                                <span className="text-slate-400 italic">{t('utilities.regex_epoch.no_groups', 'None')}</span>
                               )}
                             </td>
                           </tr>

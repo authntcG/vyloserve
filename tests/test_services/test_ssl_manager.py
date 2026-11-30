@@ -152,7 +152,7 @@ def test_setup_root_ca_returns_error_on_nonzero_returncode(ssl_manager):
         with patch("core.services.ssl_manager.os.path.exists", return_value=False):
             res = ssl_manager.install_ca_cert()
             assert res["status"] == "error"
-            assert res["message"] == "backend.ssl.ca_setup_error"
+            assert res["message"] == "backend.ssl.ca_generate_failed"
 
 
 def test_generate_domain_cert_raises_on_nonzero_returncode(ssl_manager):

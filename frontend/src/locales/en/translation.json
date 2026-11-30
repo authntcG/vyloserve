@@ -58,7 +58,8 @@
         "retry_connection": "Retry Connection",
         "checking_connection": "Checking...",
         "scroll_left": "Scroll left",
-        "scroll_right": "Scroll right"
+        "scroll_right": "Scroll right",
+        "confirm": "Confirm"
     },
     "sidebar": {
         "search": "Search...",
@@ -438,7 +439,6 @@
         "no_postgres_desc": "You haven't installed any PostgreSQL engines yet.",
         "no_mysql_desc": "You haven't installed any MySQL/MariaDB engines yet.",
         "install_now": "Install one now",
-        "download_db_now": "Install Database Now",
         "open_postgres_conf": "Open postgresql.conf",
         "open_my_ini": "Open my.ini",
         "open_data_folder": "Open Data Folder",
@@ -844,7 +844,8 @@
         "ai_auto_context_desc": "Automatically provide active module info to AI",
         "ai_temperature": "Creativity / Temperature ({{val}})",
         "ai_temperature_desc": "Lower values are more precise for code & configs",
-        "ai_clear_history": "Clear Chat History"
+        "ai_clear_history": "Clear Chat History",
+        "version_label": "Version {{version}}"
     },
     "tools": {
         "mail_sandbox": {
@@ -1009,7 +1010,11 @@
             "modal_kill_title": "Terminate Process",
             "kill_warning": "Terminating a process abruptly may cause unsaved data to be lost. Ensure this process is safe to terminate.",
             "label_force_kill": "Force kill immediately (SIGKILL)",
-            "btn_confirm_kill": "Kill Process"
+            "btn_confirm_kill": "Kill Process",
+            "fetch_failed": "Failed to fetch ports",
+            "killed_fallback": "Process {{name}} (PID: {{pid}}) killed",
+            "kill_failed": "Failed to kill process",
+            "label_path": "Path"
         },
         "base64": {
             "encode_error": "Error: Failed to encode text.",
@@ -1197,7 +1202,11 @@
             "vpn_disconnected_badge": "VPN Disconnected",
             "vpn_unreachable_title": "VPN Connection Required",
             "vpn_unreachable_desc": "The remote host {{host}} cannot be reached. Please connect to your organization's VPN network and retry.",
-            "vpn_retry_btn": "Retry Connection"
+            "vpn_retry_btn": "Retry Connection",
+            "accounts_count": "{{count}} Accounts",
+            "projects_count": "{{count}} Projects",
+            "filter_visibility_aria": "Filter Git repositories by visibility",
+            "source_local": "Local"
         },
         "qr": {
             "download_success": "QR Code successfully downloaded as",
@@ -1486,7 +1495,16 @@
             "pin_sidebar": "Pin Sidebar",
             "unpin_sidebar": "Unpin Sidebar",
             "peek_handle": "Explore Files (Hover to preview, click to pin)",
-            "cited_file": "Open referenced document: {{file}}"
+            "cited_file": "Open referenced document: {{file}}",
+            "close_outline": "Close outline",
+            "clear_filter": "Clear filter",
+            "close_peek_drawer": "Close peek drawer",
+            "backend_unavailable": "Backend API not available.",
+            "summary_start_failed": "Failed to start summary generation.",
+            "qa_ask_failed": "Failed to ask question.",
+            "ai_drawer_aria": "AI Document Copilot Drawer",
+            "provider_cloud": "Cloud",
+            "close_drawer": "Close Drawer"
         },
         "terminal": {
             "title": "Developer Terminal",
@@ -1727,7 +1745,9 @@
             "filter_public": "Public",
             "filter_internal": "Internal",
             "confirm_update_title": "Update GitLab CLI",
-            "confirm_update_msg": "Are you sure you want to update GitLab CLI to version {{version}}?"
+            "confirm_update_msg": "Are you sure you want to update GitLab CLI to version {{version}}?",
+            "issues_count": "{{count}} Issues",
+            "filter_visibility_aria": "Filter GitLab projects by visibility"
         }
     },
     "components": {
@@ -1866,7 +1886,39 @@
             "btn_generate_ids": "Generate Identifiers",
             "copy_all": "Copy All",
             "input_checksum": "Input String / Payload",
-            "label_uppercase_hash": "Uppercase Hex (A-F)"
+            "label_uppercase_hash": "Uppercase Hex (A-F)",
+            "rounds_4": "4 (Fastest - Test only)",
+            "rounds_8": "8 (Fast)",
+            "rounds_10": "10 (Default - Standard)",
+            "rounds_12": "12 (High Security)",
+            "rounds_14": "14 (Very High Security - Slow)",
+            "prefix_2y": "$2y$ (PHP & Laravel Compatible)",
+            "prefix_2b": "$2b$ (Standard Modular Crypt)",
+            "id_kind_uuid4": "UUID v4 (Random / Cryptographically Secure)",
+            "id_kind_uuid7": "UUID v7 (Time-Ordered RFC 9562)",
+            "id_kind_ulid": "ULID (26-char Crockford Base32 Time-Ordered)",
+            "count_1": "1 ID",
+            "count_5": "5 IDs",
+            "count_10": "10 IDs",
+            "count_25": "25 IDs",
+            "count_50": "50 IDs",
+            "hash_failed": "Failed to hash password",
+            "verify_failed": "Verification error",
+            "id_generate_failed": "Failed to generate IDs",
+            "placeholder_password_hash": "Enter password to hash...",
+            "hide_password": "Hide password",
+            "show_password": "Show password",
+            "hashing": "Hashing...",
+            "placeholder_password_verify": "Enter password to verify...",
+            "verifying": "Verifying...",
+            "include_hyphens": "Include Hyphens (8-4-4-4-12)",
+            "col_identifier": "Identifier",
+            "col_action": "Action",
+            "copy_id": "Copy ID",
+            "placeholder_checksum": "Type or paste plain text here to compute hashes...",
+            "col_algorithm": "Algorithm",
+            "col_digest": "Digest",
+            "copy_algo_hash": "Copy {{algo}} hash"
         },
         "regex_epoch": {
             "title": "Regex Tester & Epoch Converter",
@@ -1892,7 +1944,30 @@
             "flag_dot_all": "s (DotAll)",
             "test_string": "Test String",
             "matches_found": "Matches Found",
-            "no_matches": "No matches found"
+            "no_matches": "No matches found",
+            "unit_seconds": "Seconds (s)",
+            "unit_milliseconds": "Milliseconds (ms)",
+            "unit_microseconds": "Microseconds (µs)",
+            "preset_email": "Email Address",
+            "preset_url": "URL / Link",
+            "preset_ipv4": "IPv4 Address",
+            "preset_uuid": "UUID",
+            "preset_date": "Date (YYYY-MM-DD)",
+            "btn_use_in_converter": "Use in Converter",
+            "label_unit": "Unit",
+            "copy_utc": "Copy UTC",
+            "copy_local": "Copy Local",
+            "copy_iso": "Copy ISO",
+            "out_epoch_seconds": "Epoch Seconds (s)",
+            "copy_seconds": "Copy seconds",
+            "out_epoch_ms": "Epoch Milliseconds (ms)",
+            "copy_ms": "Copy ms",
+            "placeholder_test_string": "Paste test string here...",
+            "col_index": "Index",
+            "col_matched_text": "Matched Text",
+            "col_capture_groups": "Capture Groups",
+            "pos_index": "pos {{index}}",
+            "no_groups": "None"
         },
         "data_converter": {
             "title": "Data & SQL Converter",
@@ -1975,7 +2050,8 @@
             "linux_installing": "Installing Apache via system package manager...",
             "linux_install_success": "Apache successfully installed on Linux system",
             "auth_cancelled": "Installation cancelled: Administrator authentication was declined",
-            "reloaded": "Apache configuration reloaded successfully."
+            "reloaded": "Apache configuration reloaded successfully.",
+            "cancelling": "Cancelling Apache installation..."
         },
         "php": {
             "no_linux_binaries": "PHP on Linux is managed via system packages or custom builds.",
@@ -2097,7 +2173,8 @@
             "redis_flushed": "Redis keys flushed successfully on port {{port}}.",
             "redis_flush_failed": "Failed to flush Redis keys: {{err}}",
             "install_cancelled": "Database installation was cancelled.",
-            "update_cancelled": "Database update was cancelled."
+            "update_cancelled": "Database update was cancelled.",
+            "cancelling": "Cancelling database installation..."
         },
         "dashboard": {
             "read_failed": "Failed to read dashboard config: {{e}}",
@@ -2134,7 +2211,8 @@
             "missing_email": "Email is required.",
             "account_not_found": "Git account not found.",
             "github_pat_required": "Authentication failed for {{host}}. GitHub no longer accepts plain account passwords—please enter a valid Personal Access Token (ghp_... with 'repo' scope) or use GCM Browser Login.",
-            "gcm_auth_failed": "Git Credential Manager authentication failed or was cancelled for {{host}}."
+            "gcm_auth_failed": "Git Credential Manager authentication failed or was cancelled for {{host}}.",
+            "cancelling": "Cancelling Git installation..."
         },
         "runtimes": {
             "scanning_external": "Scanning external installation for '{{engine}}' engine...",
@@ -2200,7 +2278,8 @@
             "version_already_exists": "{{engine}} version {{version}} is already installed.",
             "version_deactivated": "Deactivated active version for {{engine}}.",
             "install_cancelled": "Runtime installation was cancelled.",
-            "install_cancelled_named": "{{name}} installation was cancelled."
+            "install_cancelled_named": "{{name}} installation was cancelled.",
+            "cancelling": "Cancelling runtime installation..."
         },
         "project": {
             "save_json_failed": "Failed to save to projects.json",
@@ -2288,7 +2367,11 @@
             "log_cleared": "Log file cleared successfully.",
             "log_clear_error": "Failed to clear log file: {{e}}",
             "log_read_error": "Failed to read log file: {{e}}",
-            "hosts_all_synced": "All project virtual hosts and domains synced successfully."
+            "hosts_all_synced": "All project virtual hosts and domains synced successfully.",
+            "cancelling": "Cancelling project setup...",
+            "auto_create_db_start_failed": "Failed to auto-create database '{{name}}': could not start database.",
+            "auto_create_db_not_found": "Failed to auto-create database '{{name}}': database instance not found.",
+            "missing_log_path": "Missing project identifier or log file path."
         },
         "ssl": {
             "creating_root_ca": "Creating VyloServe Root CA (Local Certificate Authority)...",
@@ -2297,7 +2380,9 @@
             "ca_uac_denied": "Failed to install Root CA: Administrator access denied.",
             "ca_setup_error": "Error occurred during CA setup: {{e}}",
             "cert_created": "SSL Certificate (HTTPS) for {{domain}} created successfully.",
-            "cert_failed": "Failed to print SSL certificate for {{domain}}: {{e}}"
+            "cert_failed": "Failed to print SSL certificate for {{domain}}: {{e}}",
+            "manager_unavailable": "SSL Manager is not available.",
+            "ca_generate_failed": "Failed to generate VyloServe Root CA certificate."
         },
         "api": {
             "invalid_url": "Invalid or untrusted URL scheme: {{url}}",
@@ -2305,7 +2390,8 @@
             "browser_failed": "Failed to open browser: {{e}}",
             "project_module_not_loaded": "Project module not loaded.",
             "closing_app": "Closing application...",
-            "ping_received": "Received ping from UI: {{data}}"
+            "ping_received": "Received ping from UI: {{data}}",
+            "no_window": "Application window is not available."
         },
         "system": {
             "service_conflict_detected": "Port {{port}} is occupied by active system service '{{service}}'. Please stop it before starting this service."
@@ -2322,7 +2408,8 @@
             "restarting": "Restarting application to apply update...",
             "ready_to_install": "Ready to install",
             "download_failed": "Update download failed",
-            "download_cancelled": "Update download was cancelled."
+            "download_cancelled": "Update download was cancelled.",
+            "cancelling": "Cancelling update download..."
         },
         "common": {
             "file_saved": "File successfully saved to {{path}}",
@@ -2400,7 +2487,10 @@
         },
         "tunnels": {
             "install_cancelled": "Tunnel binary installation was cancelled.",
-            "not_loaded": "Tunnel module is not loaded."
+            "not_loaded": "Tunnel module is not loaded.",
+            "cancelling": "Cancelling tunnel installation...",
+            "github_rate_limit_fallback": "GitHub API rate limit exceeded, falling back to 'latest'.",
+            "rename_failed": "Failed to rename tunnel binary after retries: {{src}} to {{dest}}"
         },
         "md": {
             "no_window": "Application window is not available.",
@@ -2472,7 +2562,18 @@
             "account_not_found": "GitLab account not found.",
             "ssh_key_not_found": "SSH key not found at {{path}}.",
             "identity_synced": "Git push identity synchronized with GitLab account @{{user}}.",
-            "oauth_browser_login_triggered": "OAuth interactive login opened in web browser for {{host}}."
+            "oauth_browser_login_triggered": "OAuth interactive login opened in web browser for {{host}}.",
+            "resolve_url_failed": "Failed to resolve GitLab CLI download URL.",
+            "oauth_cancelled": "OAuth browser login was cancelled for {{host}}.",
+            "oauth_timeout": "OAuth browser login timed out after 120s for {{host}}.",
+            "oauth_profile_failed": "Failed to retrieve user profile after OAuth login for {{host}}.",
+            "missing_credentials": "Missing access token or password for {{host}}.",
+            "invalid_credentials": "Invalid credentials or unauthorized for {{host}}.",
+            "issue_not_found": "GitLab issue not found.",
+            "fetch_issues_failed": "Failed to fetch GitLab issues.",
+            "comment_command_failed": "Failed to post comment to GitLab Issue #{{id}}.",
+            "mr_comment_failed": "Failed to post comment to GitLab Merge Request.",
+            "unsupported_action": "Unsupported GitLab action: {{action}}"
         },
         "port_manager": {
             "invalid_pid": "Invalid process ID: {{pid}}",
@@ -2671,7 +2772,9 @@
             "all_synced": "All domains mapped",
             "needs_sync": "{{count}} unmapped domain(s)",
             "copy_path": "Copy path",
-            "open_folder": "Open folder"
+            "open_folder": "Open folder",
+            "install_ca_failed": "Failed to install Root CA",
+            "sync_hosts_failed": "Failed to sync hosts file"
         },
         "search_placeholder": "Search projects by name, domain, or framework...",
         "filter_all": "All",
@@ -2734,7 +2837,31 @@
             "sync_success": "Missing keys synced successfully.",
             "no_env_file": "No .env file found in this project.",
             "no_env_desc": "You can initialize an active .env file based on .env.example or create a new blank one.",
-            "create_env": "Create .env File"
+            "create_env": "Create .env File",
+            "col_missing_key": "Missing Key",
+            "col_example_value": "Example Default Value",
+            "empty_value": "<empty>",
+            "btn_sync": "Sync",
+            "load_failed": "Failed to load .env details",
+            "key_exists": "Key '{{key}}' already exists",
+            "save_failed": "Save error",
+            "sync_failed": "Sync error",
+            "restore_failed": "Restore error",
+            "loading_details": "Loading environment details...",
+            "saving": "Saving...",
+            "sensitive_credential": "Sensitive credential",
+            "show_sensitive": "Show sensitive value",
+            "hide_sensitive": "Hide sensitive value",
+            "value_for_key": "Value for {{key}}",
+            "delete_variable": "Delete variable",
+            "new_key_name": "New Key Name",
+            "new_key_value_placeholder": "value...",
+            "new_key_value": "New Key Value",
+            "raw_hint": "Edit raw .env content directly. Comments (#) and blank lines are preserved.",
+            "raw_content_label": "Raw .env Content",
+            "no_snapshots_title": "No Snapshots Yet",
+            "no_snapshots_desc": "Snapshots will be automatically created whenever you save changes to your .env file.",
+            "col_snapshot_file": "Snapshot File"
         },
         "btn_view_app_logs": "Application Logs",
         "app_logs": {

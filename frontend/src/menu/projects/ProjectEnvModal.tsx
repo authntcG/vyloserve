@@ -124,9 +124,9 @@ function EnvDiffTabContent({ hasExample, missingKeys, onSyncMissingKeys }: EnvDi
         <table className="w-full text-left text-xs font-mono">
           <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
             <tr>
-              <th className="py-2.5 px-3 w-1/3">Missing Key</th>
-              <th className="py-2.5 px-3">Example Default Value</th>
-              <th className="py-2.5 px-3 w-24 text-right">Action</th>
+              <th className="py-2.5 px-3 w-1/3">{t('projects.env_manager.col_missing_key', 'Missing Key')}</th>
+              <th className="py-2.5 px-3">{t('projects.env_manager.col_example_value', 'Example Default Value')}</th>
+              <th className="py-2.5 px-3 w-24 text-right">{t('projects.env_manager.actions', 'Actions')}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
@@ -136,7 +136,7 @@ function EnvDiffTabContent({ hasExample, missingKeys, onSyncMissingKeys }: EnvDi
                   {item.key}
                 </td>
                 <td className="py-2 px-3 text-slate-600 dark:text-slate-400">
-                  {item.example_value || '<empty>'}
+                  {item.example_value || t('projects.env_manager.empty_value', '<empty>')}
                 </td>
                 <td className="py-2 px-3 text-right">
                   <Button
@@ -144,7 +144,7 @@ function EnvDiffTabContent({ hasExample, missingKeys, onSyncMissingKeys }: EnvDi
                     size="sm"
                     onClick={() => onSyncMissingKeys([item.key])}
                   >
-                    Sync
+                    {t('projects.env_manager.btn_sync', 'Sync')}
                   </Button>
                 </td>
               </tr>
@@ -219,7 +219,7 @@ export default function ProjectEnvModal({ isOpen, onClose, project }: ProjectEnv
         }
       }
     } catch (err: any) {
-      showToast(err?.message || 'Failed to load .env details', 'error');
+      showToast(err?.message || t('projects.env_manager.load_failed', 'Failed to load .env details'), 'error');
     } finally {
       setIsLoading(false);
     }
@@ -254,7 +254,7 @@ export default function ProjectEnvModal({ isOpen, onClose, project }: ProjectEnv
 
     // Check duplicate
     if (parsedItems.some((item) => item.key === k)) {
-      showToast(`Key '${k}' already exists`, 'error');
+      showToast(t('projects.env_manager.key_exists', "Key '{{key}}' already exists", { key: k }), 'error');
       return;
     }
 
@@ -308,7 +308,7 @@ export default function ProjectEnvModal({ isOpen, onClose, project }: ProjectEnv
         }
       }
     } catch (err: any) {
-      showToast(err?.message || 'Save error', 'error');
+      showToast(err?.message || t('projects.env_manager.save_failed', 'Save error'), 'error');
     } finally {
       setIsSaving(false);
     }
@@ -329,7 +329,7 @@ export default function ProjectEnvModal({ isOpen, onClose, project }: ProjectEnv
         }
       }
     } catch (err: any) {
-      showToast(err?.message || 'Sync error', 'error');
+      showToast(err?.message || t('projects.env_manager.sync_failed', 'Sync error'), 'error');
     }
   };
 
@@ -349,7 +349,7 @@ export default function ProjectEnvModal({ isOpen, onClose, project }: ProjectEnv
         }
       }
     } catch (err: any) {
-      showToast(err?.message || 'Restore error', 'error');
+      showToast(err?.message || t('projects.env_manager.restore_failed', 'Restore error'), 'error');
     }
   };
 
@@ -381,7 +381,7 @@ export default function ProjectEnvModal({ isOpen, onClose, project }: ProjectEnv
         {isLoading && (
           <div className="py-12 flex flex-col items-center justify-center gap-2 text-slate-500">
             <span className="material-symbols-outlined text-[32px] animate-spin text-primary">sync</span>
-            <span className="text-xs">Loading environment details...</span>
+            <span className="text-xs">{t('projects.env_manager.loading_details', 'Loading environment details...')}</span>
           </div>
         )}
 
@@ -419,7 +419,7 @@ export default function ProjectEnvModal({ isOpen, onClose, project }: ProjectEnv
                     disabled={isSaving}
                   >
                     <span className="material-symbols-outlined text-[16px] mr-1">save</span>
-                    {isSaving ? 'Saving...' : t('projects.env_manager.btn_save', 'Save Changes')}
+                    {isSaving ? t('projects.env_manager.saving', 'Saving...') : t('projects.env_manager.btn_save', 'Save Changes')}
                   </Button>
                 </div>
 
@@ -444,7 +444,7 @@ export default function ProjectEnvModal({ isOpen, onClose, project }: ProjectEnv
                                 {item.is_sensitive && (
                                   <span
                                     className="material-symbols-outlined text-[14px] text-amber-500"
-                                    title="Sensitive credential"
+                                    title={t('projects.env_manager.sensitive_credential', 'Sensitive credential')}
                                   >
                                     shield
                                   </span>
@@ -457,7 +457,7 @@ export default function ProjectEnvModal({ isOpen, onClose, project }: ProjectEnv
                                   type={isRevealed ? 'text' : 'password'}
                                   value={item.value}
                                   onChange={(e) => handleItemValueChange(item.key, e.target.value)}
-                                  aria-label={`Value for ${item.key}`}
+                                  aria-label={t('projects.env_manager.value_for_key', 'Value for {{key}}', { key: item.key })}
                                   className="w-full text-xs font-mono px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-950/60 text-slate-800 dark:text-slate-100"
                                 />
                                 {item.is_sensitive && (
@@ -465,7 +465,7 @@ export default function ProjectEnvModal({ isOpen, onClose, project }: ProjectEnv
                                     type="button"
                                     onClick={() => toggleRevealKey(item.key)}
                                     className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-                                    title={isRevealed ? 'Hide sensitive value' : 'Show sensitive value'}
+                                    title={isRevealed ? t('projects.env_manager.hide_sensitive', 'Hide sensitive value') : t('projects.env_manager.show_sensitive', 'Show sensitive value')}
                                   >
                                     <span className="material-symbols-outlined text-[16px]">
                                       {isRevealed ? 'visibility_off' : 'visibility'}
@@ -479,7 +479,7 @@ export default function ProjectEnvModal({ isOpen, onClose, project }: ProjectEnv
                                 type="button"
                                 onClick={() => handleDeleteVariable(item.key)}
                                 className="p-1 text-slate-400 hover:text-red-500 transition-colors cursor-pointer"
-                                title="Delete variable"
+                                title={t('projects.env_manager.delete_variable', 'Delete variable')}
                               >
                                 <span className="material-symbols-outlined text-[16px]">delete</span>
                               </button>
@@ -496,17 +496,17 @@ export default function ProjectEnvModal({ isOpen, onClose, project }: ProjectEnv
                             placeholder="NEW_KEY_NAME"
                             value={newKeyName}
                             onChange={(e) => setNewKeyName(e.target.value.toUpperCase().replace(/\s+/g, '_'))}
-                            aria-label="New Key Name"
+                            aria-label={t('projects.env_manager.new_key_name', 'New Key Name')}
                             className="w-full text-xs font-mono px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100"
                           />
                         </td>
                         <td className="py-2 px-3">
                           <input
                             type="text"
-                            placeholder="value..."
+                            placeholder={t('projects.env_manager.new_key_value_placeholder', 'value...')}
                             value={newKeyValue}
                             onChange={(e) => setNewKeyValue(e.target.value)}
-                            aria-label="New Key Value"
+                            aria-label={t('projects.env_manager.new_key_value', 'New Key Value')}
                             className="w-full text-xs font-mono px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100"
                           />
                         </td>
@@ -532,7 +532,7 @@ export default function ProjectEnvModal({ isOpen, onClose, project }: ProjectEnv
               <div className="flex flex-col gap-3">
                 <div className="flex justify-between items-center">
                   <span className="text-xs text-slate-500">
-                    Edit raw .env content directly. Comments (#) and blank lines are preserved.
+                    {t('projects.env_manager.raw_hint', 'Edit raw .env content directly. Comments (#) and blank lines are preserved.')}
                   </span>
                   <Button
                     variant="primary"
@@ -541,11 +541,11 @@ export default function ProjectEnvModal({ isOpen, onClose, project }: ProjectEnv
                     disabled={isSaving}
                   >
                     <span className="material-symbols-outlined text-[16px] mr-1">save</span>
-                    {isSaving ? 'Saving...' : t('projects.env_manager.btn_save', 'Save Changes')}
+                    {isSaving ? t('projects.env_manager.saving', 'Saving...') : t('projects.env_manager.btn_save', 'Save Changes')}
                   </Button>
                 </div>
                 <FieldLabel htmlFor="raw-env-textarea" visuallyHidden>
-                  Raw .env Content
+                  {t('projects.env_manager.raw_content_label', 'Raw .env Content')}
                 </FieldLabel>
                 <textarea
                   id="raw-env-textarea"
@@ -597,18 +597,18 @@ export default function ProjectEnvModal({ isOpen, onClose, project }: ProjectEnv
                 {snapshots.length === 0 ? (
                   <EmptyState
                     icon="history_toggle_off"
-                    title="No Snapshots Yet"
-                    description="Snapshots will be automatically created whenever you save changes to your .env file."
+                    title={t('projects.env_manager.no_snapshots_title', 'No Snapshots Yet')}
+                    description={t('projects.env_manager.no_snapshots_desc', 'Snapshots will be automatically created whenever you save changes to your .env file.')}
                   />
                 ) : (
                   <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
                     <table className="w-full text-left text-xs font-mono">
                       <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                         <tr>
-                          <th className="py-2.5 px-3">Snapshot File</th>
+                          <th className="py-2.5 px-3">{t('projects.env_manager.col_snapshot_file', 'Snapshot File')}</th>
                           <th className="py-2.5 px-3">{t('projects.env_manager.col_created', 'Created At')}</th>
                           <th className="py-2.5 px-3">{t('projects.env_manager.col_size', 'Size')}</th>
-                          <th className="py-2.5 px-3 w-28 text-right">Action</th>
+                          <th className="py-2.5 px-3 w-28 text-right">{t('projects.env_manager.actions', 'Actions')}</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
@@ -631,14 +631,14 @@ export default function ProjectEnvModal({ isOpen, onClose, project }: ProjectEnv
                                     size="sm"
                                     onClick={() => handleRestoreSnapshot(snap.id)}
                                   >
-                                    Confirm
+                                    {t('common.confirm', 'Confirm')}
                                   </Button>
                                   <Button
                                     variant="secondary"
                                     size="sm"
                                     onClick={() => setRestoringSnapshotId(null)}
                                   >
-                                    Cancel
+                                    {t('common.cancel', 'Cancel')}
                                   </Button>
                                 </div>
                               ) : (

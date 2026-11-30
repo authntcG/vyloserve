@@ -9,36 +9,36 @@ import InfoBox from '../../../components/InfoBox';
 import Select, { type SelectOption } from '../../../components/Select';
 import { useToast } from '../../../context/ToastContext';
 
-const ROUNDS_OPTIONS: ReadonlyArray<SelectOption<string>> = [
-  { value: '4', label: '4 (Fastest - Test only)' },
-  { value: '8', label: '8 (Fast)' },
-  { value: '10', label: '10 (Default - Standard)' },
-  { value: '12', label: '12 (High Security)' },
-  { value: '14', label: '14 (Very High Security - Slow)' },
-];
-
-const PREFIX_OPTIONS: ReadonlyArray<SelectOption<string>> = [
-  { value: '2y', label: '$2y$ (PHP & Laravel Compatible)' },
-  { value: '2b', label: '$2b$ (Standard Modular Crypt)' },
-];
-
-const ID_KIND_OPTIONS: ReadonlyArray<SelectOption<string>> = [
-  { value: 'uuid4', label: 'UUID v4 (Random / Cryptographically Secure)' },
-  { value: 'uuid7', label: 'UUID v7 (Time-Ordered RFC 9562)' },
-  { value: 'ulid', label: 'ULID (26-char Crockford Base32 Time-Ordered)' },
-];
-
-const COUNT_OPTIONS: ReadonlyArray<SelectOption<string>> = [
-  { value: '1', label: '1 ID' },
-  { value: '5', label: '5 IDs' },
-  { value: '10', label: '10 IDs' },
-  { value: '25', label: '25 IDs' },
-  { value: '50', label: '50 IDs' },
-];
-
 export default function CryptoGeneratorMain() {
   const { t } = useTranslation();
   const { showToast } = useToast();
+
+  const roundsOptions = useMemo<ReadonlyArray<SelectOption<string>>>(() => [
+    { value: '4', label: t('utilities.crypto_generator.rounds_4', '4 (Fastest - Test only)') },
+    { value: '8', label: t('utilities.crypto_generator.rounds_8', '8 (Fast)') },
+    { value: '10', label: t('utilities.crypto_generator.rounds_10', '10 (Default - Standard)') },
+    { value: '12', label: t('utilities.crypto_generator.rounds_12', '12 (High Security)') },
+    { value: '14', label: t('utilities.crypto_generator.rounds_14', '14 (Very High Security - Slow)') },
+  ], [t]);
+
+  const prefixOptions = useMemo<ReadonlyArray<SelectOption<string>>>(() => [
+    { value: '2y', label: t('utilities.crypto_generator.prefix_2y', '$2y$ (PHP & Laravel Compatible)') },
+    { value: '2b', label: t('utilities.crypto_generator.prefix_2b', '$2b$ (Standard Modular Crypt)') },
+  ], [t]);
+
+  const idKindOptions = useMemo<ReadonlyArray<SelectOption<string>>>(() => [
+    { value: 'uuid4', label: t('utilities.crypto_generator.id_kind_uuid4', 'UUID v4 (Random / Cryptographically Secure)') },
+    { value: 'uuid7', label: t('utilities.crypto_generator.id_kind_uuid7', 'UUID v7 (Time-Ordered RFC 9562)') },
+    { value: 'ulid', label: t('utilities.crypto_generator.id_kind_ulid', 'ULID (26-char Crockford Base32 Time-Ordered)') },
+  ], [t]);
+
+  const countOptions = useMemo<ReadonlyArray<SelectOption<string>>>(() => [
+    { value: '1', label: t('utilities.crypto_generator.count_1', '1 ID') },
+    { value: '5', label: t('utilities.crypto_generator.count_5', '5 IDs') },
+    { value: '10', label: t('utilities.crypto_generator.count_10', '10 IDs') },
+    { value: '25', label: t('utilities.crypto_generator.count_25', '25 IDs') },
+    { value: '50', label: t('utilities.crypto_generator.count_50', '50 IDs') },
+  ], [t]);
 
   const [activeTab, setActiveTab] = useState<string>('bcrypt');
 
@@ -100,7 +100,7 @@ export default function CryptoGeneratorMain() {
         setGeneratedHash(`$${prefix}$${rounds}$mockedBcryptHashForTestOnly1234567890`);
       }
     } catch (err: any) {
-      showToast(err?.message || 'Failed to hash password', 'error');
+      showToast(err?.message || t('utilities.crypto_generator.hash_failed', 'Failed to hash password'), 'error');
     } finally {
       setIsHashing(false);
     }
@@ -123,7 +123,7 @@ export default function CryptoGeneratorMain() {
         setVerifyResult({ isMatch: true, message: 'backend.crypto.verify_match' });
       }
     } catch (err: any) {
-      showToast(err?.message || 'Verification error', 'error');
+      showToast(err?.message || t('utilities.crypto_generator.verify_failed', 'Verification error'), 'error');
     } finally {
       setIsVerifying(false);
     }
@@ -145,7 +145,7 @@ export default function CryptoGeneratorMain() {
         setGeneratedIds(demoList);
       }
     } catch (err: any) {
-      showToast(err?.message || 'Failed to generate IDs', 'error');
+      showToast(err?.message || t('utilities.crypto_generator.id_generate_failed', 'Failed to generate IDs'), 'error');
     } finally {
       setIsGeneratingIds(false);
     }
@@ -222,14 +222,14 @@ export default function CryptoGeneratorMain() {
                       type={showPlainPassword ? 'text' : 'password'}
                       value={plainPassword}
                       onChange={(e) => setPlainPassword(e.target.value)}
-                      placeholder="Enter password to hash..."
+                      placeholder={t('utilities.crypto_generator.placeholder_password_hash', 'Enter password to hash...')}
                       className="w-full text-xs font-mono px-3 py-2 pr-10 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPlainPassword(!showPlainPassword)}
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
-                      title={showPlainPassword ? 'Hide password' : 'Show password'}
+                      title={showPlainPassword ? t('utilities.crypto_generator.hide_password', 'Hide password') : t('utilities.crypto_generator.show_password', 'Show password')}
                     >
                       <span className="material-symbols-outlined text-[16px]">
                         {showPlainPassword ? 'visibility_off' : 'visibility'}
@@ -247,7 +247,7 @@ export default function CryptoGeneratorMain() {
                       id="bcrypt-rounds-select"
                       size="sm"
                       searchable={false}
-                      options={ROUNDS_OPTIONS}
+                      options={roundsOptions}
                       value={rounds}
                       onChange={setRounds}
                     />
@@ -261,7 +261,7 @@ export default function CryptoGeneratorMain() {
                       id="bcrypt-prefix-select"
                       size="sm"
                       searchable={false}
-                      options={PREFIX_OPTIONS}
+                      options={prefixOptions}
                       value={prefix}
                       onChange={setPrefix}
                     />
@@ -277,7 +277,7 @@ export default function CryptoGeneratorMain() {
                     className="w-full sm:w-auto"
                   >
                     <span className="material-symbols-outlined text-[16px] mr-1">lock</span>
-                    {isHashing ? 'Hashing...' : t('utilities.crypto_generator.btn_generate_hash', 'Generate Bcrypt Hash')}
+                    {isHashing ? t('utilities.crypto_generator.hashing', 'Hashing...') : t('utilities.crypto_generator.btn_generate_hash', 'Generate Bcrypt Hash')}
                   </Button>
                 </div>
 
@@ -329,7 +329,7 @@ export default function CryptoGeneratorMain() {
                     type="password"
                     value={verifyPassword}
                     onChange={(e) => setVerifyPassword(e.target.value)}
-                    placeholder="Enter password to verify..."
+                    placeholder={t('utilities.crypto_generator.placeholder_password_verify', 'Enter password to verify...')}
                     className="w-full text-xs font-mono px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100"
                   />
                 </div>
@@ -357,7 +357,7 @@ export default function CryptoGeneratorMain() {
                     className="w-full sm:w-auto"
                   >
                     <span className="material-symbols-outlined text-[16px] mr-1">check_circle</span>
-                    {isVerifying ? 'Verifying...' : t('utilities.crypto_generator.btn_verify_hash', 'Verify Match')}
+                    {isVerifying ? t('utilities.crypto_generator.verifying', 'Verifying...') : t('utilities.crypto_generator.btn_verify_hash', 'Verify Match')}
                   </Button>
                 </div>
 
@@ -407,7 +407,7 @@ export default function CryptoGeneratorMain() {
                   id="id-kind-select"
                   size="sm"
                   searchable={false}
-                  options={ID_KIND_OPTIONS}
+                  options={idKindOptions}
                   value={idKind}
                   onChange={setIdKind}
                 />
@@ -421,7 +421,7 @@ export default function CryptoGeneratorMain() {
                   id="id-count-select"
                   size="sm"
                   searchable={false}
-                  options={COUNT_OPTIONS}
+                  options={countOptions}
                   value={idCount}
                   onChange={setIdCount}
                 />
@@ -466,7 +466,7 @@ export default function CryptoGeneratorMain() {
                     className="rounded border-slate-300 text-primary focus:ring-primary dark:border-slate-700 dark:bg-slate-800"
                   />
                   <FieldLabel htmlFor="id-hyphen-toggle" className="mb-0 cursor-pointer">
-                    Include Hyphens (8-4-4-4-12)
+                    {t('utilities.crypto_generator.include_hyphens', 'Include Hyphens (8-4-4-4-12)')}
                   </FieldLabel>
                 </div>
               )}
@@ -479,8 +479,8 @@ export default function CryptoGeneratorMain() {
                   <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                     <tr>
                       <th className="py-2 px-3 w-12 text-right">#</th>
-                      <th className="py-2 px-3">Identifier</th>
-                      <th className="py-2 px-3 w-16 text-right">Action</th>
+                      <th className="py-2 px-3">{t('utilities.crypto_generator.col_identifier', 'Identifier')}</th>
+                      <th className="py-2 px-3 w-16 text-right">{t('utilities.crypto_generator.col_action', 'Action')}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
@@ -493,7 +493,7 @@ export default function CryptoGeneratorMain() {
                             type="button"
                             onClick={() => handleCopy(val)}
                             className="p-1 text-slate-400 hover:text-primary transition-colors cursor-pointer"
-                            title="Copy ID"
+                            title={t('utilities.crypto_generator.copy_id', 'Copy ID')}
                           >
                             <span className="material-symbols-outlined text-[16px]">content_copy</span>
                           </button>
@@ -524,7 +524,7 @@ export default function CryptoGeneratorMain() {
                 rows={4}
                 value={checksumInput}
                 onChange={(e) => setChecksumInput(e.target.value)}
-                placeholder="Type or paste plain text here to compute hashes..."
+                placeholder={t('utilities.crypto_generator.placeholder_checksum', 'Type or paste plain text here to compute hashes...')}
                 className="w-full font-mono text-xs p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/80 text-slate-800 dark:text-slate-100 resize-y"
               />
             </div>
@@ -547,9 +547,9 @@ export default function CryptoGeneratorMain() {
               <table className="w-full text-left text-xs font-mono">
                 <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                   <tr>
-                    <th className="py-2.5 px-3 w-28 font-semibold">Algorithm</th>
-                    <th className="py-2.5 px-3 font-semibold">Digest</th>
-                    <th className="py-2.5 px-3 w-16 text-right font-semibold">Action</th>
+                    <th className="py-2.5 px-3 w-28 font-semibold">{t('utilities.crypto_generator.col_algorithm', 'Algorithm')}</th>
+                    <th className="py-2.5 px-3 font-semibold">{t('utilities.crypto_generator.col_digest', 'Digest')}</th>
+                    <th className="py-2.5 px-3 w-16 text-right font-semibold">{t('utilities.crypto_generator.col_action', 'Action')}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
@@ -568,7 +568,7 @@ export default function CryptoGeneratorMain() {
                             type="button"
                             onClick={() => handleCopy(digest)}
                             className="p-1 text-slate-400 hover:text-primary transition-colors cursor-pointer"
-                            title={`Copy ${algo} hash`}
+                            title={t('utilities.crypto_generator.copy_algo_hash', 'Copy {{algo}} hash', { algo })}
                           >
                             <span className="material-symbols-outlined text-[16px]">content_copy</span>
                           </button>

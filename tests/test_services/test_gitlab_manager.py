@@ -316,7 +316,7 @@ def test_install_glab_missing_url_resets_token(manager):
          patch("core.services.gitlab_manager.InstallationManager.reset") as mock_reset:
         res = manager.install_glab()
         assert res["status"] == "error"
-        assert res["message"] == MSG_GLAB_INSTALL_FAILED
+        assert res["message"] == "backend.gitlab.resolve_url_failed"
         mock_reset.assert_called_once_with("gitlab")
 
 
@@ -514,7 +514,8 @@ def test_execute_action_router(manager):
         # Test unsupported action
         res = manager.execute_action("unknown_action", "my/repo", "1", {})
         assert res["status"] == "error"
-        assert res["message"] == MSG_GLAB_ACTION_FAILED
+        assert res["message"] == "backend.gitlab.unsupported_action"
+        assert res["args"] == {"action": "unknown_action"}
 
 
 # ==========================================

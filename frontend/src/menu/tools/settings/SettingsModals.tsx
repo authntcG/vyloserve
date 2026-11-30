@@ -709,7 +709,7 @@ export default function SettingsModals({ activeModal, defaultTab = 'general', on
                                         <img src={appIcon} alt="VyloServe" className="w-full h-full object-contain relative z-10" />
                                     </div>
                                     <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">VyloServe</h2>
-                                    <p className="text-slate-600 dark:text-slate-400 mb-6 font-mono bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-lg">Version {appVersion}</p>
+                                    <p className="text-slate-600 dark:text-slate-400 mb-6 font-mono bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-lg">{t('settings.version_label', 'Version {{version}}', { version: appVersion })}</p>
                                     
                                     <div className="space-y-4 text-sm text-slate-600 dark:text-slate-400 max-w-2xl leading-relaxed">
                                         <p>{t('settings.about_desc')}</p>

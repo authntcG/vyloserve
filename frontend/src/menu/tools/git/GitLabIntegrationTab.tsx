@@ -161,7 +161,7 @@ function GitLabProjectsContent({
                                 )}
                                 {p.source === 'local' && (
                                     <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                                        Local
+                                        {t('tools.git.source_local', 'Local')}
                                     </span>
                                 )}
                             </div>
@@ -345,7 +345,7 @@ export default function GitLabIntegrationTab({ onStatusLoaded }: GitLabIntegrati
                     <div className="flex flex-col gap-1 w-full min-w-0">
                         <span className="text-xs font-medium text-slate-500 uppercase">{t('tools.git.version')}</span>
                         <span className="font-mono text-sm text-slate-900 dark:text-slate-200 truncate">
-                            v{statusData.version || 'unknown'}
+                            v{statusData.version || t('common.unknown', 'Unknown')}
                         </span>
                     </div>
                     <div className="flex flex-col gap-1 w-full min-w-0">
@@ -399,7 +399,7 @@ export default function GitLabIntegrationTab({ onStatusLoaded }: GitLabIntegrati
                 {/* Card 2: GitLabRecentIssuesCard */}
                 <Card
                     title={t('tools.gitlab.recent_issues')}
-                    status={statusData.authenticated && issues.length > 0 ? `${issues.length} Issues` : null}
+                    status={statusData.authenticated && issues.length > 0 ? t('tools.gitlab.issues_count', '{{count}} Issues', { count: issues.length }) : null}
                     gridCols="grid-cols-1"
                     dropdownActions={
                         statusData.authenticated ? (
@@ -429,7 +429,7 @@ export default function GitLabIntegrationTab({ onStatusLoaded }: GitLabIntegrati
             {/* Card 3: Connected GitLab Accounts Directory */}
             <Card
                 title={t('tools.gitlab.accounts_card_title')}
-                status={accounts.length > 0 ? `${accounts.length} Accounts` : null}
+                status={accounts.length > 0 ? t('tools.git.accounts_count', '{{count}} Accounts', { count: accounts.length }) : null}
                 gridCols="grid-cols-1"
                 dropdownActions={
                     <button
@@ -587,7 +587,7 @@ export default function GitLabIntegrationTab({ onStatusLoaded }: GitLabIntegrati
             {/* Card 4: Assigned Projects & Repositories Card */}
             <Card
                 title={t('tools.gitlab.projects_card_title')}
-                status={projects.length > 0 ? `${filteredProjects.length} Projects` : null}
+                status={projects.length > 0 ? t('tools.git.projects_count', '{{count}} Projects', { count: filteredProjects.length }) : null}
                 gridCols="grid-cols-1"
                 dropdownActions={
                     <button
@@ -649,7 +649,7 @@ export default function GitLabIntegrationTab({ onStatusLoaded }: GitLabIntegrati
                         items={visibilityChips}
                         selectedId={visibilityFilter}
                         onChange={setVisibilityFilter}
-                        ariaLabel="Filter GitLab projects by visibility"
+                        ariaLabel={t('tools.gitlab.filter_visibility_aria', 'Filter GitLab projects by visibility')}
                     />
 
                     <GitLabProjectsContent

@@ -64,3 +64,17 @@ def test_every_referenced_backend_key_exists_in_both_locales():
         "Key backend.* berikut dipakai di core/ tapi TIDAK ADA di "
         f"frontend/src/locales/id/translation.json: {missing_id}"
     )
+
+
+def test_cancel_installation_module_keys_exist_in_both_locales():
+    modules = ("apache", "php", "database", "runtimes", "git", "tunnels", "updater", "project")
+    expected_keys = [f"backend.{module}.cancelling" for module in modules]
+
+    en = json.loads(EN_LOCALE.read_text(encoding="utf-8"))
+    id_ = json.loads(ID_LOCALE.read_text(encoding="utf-8"))
+
+    missing_en = [k for k in expected_keys if _get_nested(en, k) is None]
+    missing_id = [k for k in expected_keys if _get_nested(id_, k) is None]
+
+    assert not missing_en, f"Missing cancelling keys in en/translation.json: {missing_en}"
+    assert not missing_id, f"Missing cancelling keys in id/translation.json: {missing_id}"

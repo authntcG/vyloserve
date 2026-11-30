@@ -290,7 +290,7 @@ export function GitAccountsCard() {
     return (
         <Card
             title={t('tools.git.accounts_card_title')}
-            status={accounts.length > 0 ? `${accounts.length} Accounts` : null}
+            status={accounts.length > 0 ? t('tools.git.accounts_count', '{{count}} Accounts', { count: accounts.length }) : null}
             gridCols="grid-cols-1"
             dropdownActions={
                 <button
@@ -486,7 +486,7 @@ export function GitAssignedProjectsCard() {
     return (
         <Card
             title={t('tools.git.projects_card_title')}
-            status={projects.length > 0 ? `${filteredProjects.length} Projects` : null}
+            status={projects.length > 0 ? t('tools.git.projects_count', '{{count}} Projects', { count: filteredProjects.length }) : null}
             gridCols="grid-cols-1"
             dropdownActions={
                 <button
@@ -574,7 +574,7 @@ export function GitAssignedProjectsCard() {
                     items={visibilityChips}
                     selectedId={visibilityFilter}
                     onChange={setVisibilityFilter}
-                    ariaLabel="Filter Git repositories by visibility"
+                    ariaLabel={t('tools.git.filter_visibility_aria', 'Filter Git repositories by visibility')}
                 />
 
                 {isLoadingProjects && (
@@ -627,7 +627,7 @@ export function GitAssignedProjectsCard() {
                                             )}
                                             {p.source === 'local' && (
                                                 <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
-                                                    Local
+                                                    {t('tools.git.source_local', 'Local')}
                                                 </span>
                                             )}
                                         </div>

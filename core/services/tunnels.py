@@ -242,8 +242,7 @@ class TunnelsManager(BaseService):
         repo_slug: str,
         asset_keyword: str,
         fetch_log_key: str,
-        success_log_key: str,
-        fallback_log_key: str
+        success_log_key: str
     ) -> dict:
         try:
             self._log(fetch_log_key, "info")
@@ -257,7 +256,7 @@ class TunnelsManager(BaseService):
             except Exception as e:
                 import urllib.error
                 if isinstance(e, urllib.error.HTTPError) and e.code == 403:
-                    self._log(fallback_log_key, "warn", {"msg": "GitHub API rate limit exceeded, falling back to 'latest'."})
+                    self._log("backend.tunnels.github_rate_limit_fallback", "warn")
                     versions = [{"id": "latest", "value": "latest", "label": "Latest Release (Fallback)"}]
                 else:
                     raise e
@@ -272,8 +271,7 @@ class TunnelsManager(BaseService):
             "openziti/zrok",
             target_token,
             "backend.zrok.fetching_versions",
-            "backend.zrok.versions_fetched",
-            MSG_ZROK_PROCESS_LOG
+            "backend.zrok.versions_fetched"
         )
 
 
@@ -429,7 +427,7 @@ class TunnelsManager(BaseService):
             return
 
         if not self._try_rename_exe_with_retries(exe_files[0], target_exe):
-            self._log(MSG_UNEXPECTED_ERROR, "error", {"e": f"Failed to rename after retries: {exe_files[0]} to {target_exe}"})
+            self._log("backend.tunnels.rename_failed", "error", {"src": exe_files[0], "dest": target_exe})
 
     def _run_provider_install(self, spec: _TunnelInstallSpec, version: str) -> dict:
         token = InstallationManager.get_token("tunnels")
@@ -801,8 +799,7 @@ class TunnelsManager(BaseService):
             "cloudflare/cloudflared",
             target_asset,
             "backend.cloudflare.fetching_versions",
-            "backend.cloudflare.versions_fetched",
-            MSG_CF_PROCESS_LOG
+            "backend.cloudflare.versions_fetched"
         )
 
 

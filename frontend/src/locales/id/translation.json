@@ -58,7 +58,8 @@
         "retry_connection": "Coba Lagi",
         "checking_connection": "Memeriksa...",
         "scroll_left": "Geser ke kiri",
-        "scroll_right": "Geser ke kanan"
+        "scroll_right": "Geser ke kanan",
+        "confirm": "Konfirmasi"
     },
     "sidebar": {
         "search": "Cari...",
@@ -435,11 +436,10 @@
         "no_instances_found": "Tidak Ada Instans Ditemukan",
         "no_instances_desc": "Belum ada mesin database yang terinstal. Instal MySQL, MariaDB, PostgreSQL, atau Redis untuk memulai.",
         "no_instance_desc": "Belum ada mesin database yang terinstal. Instal MySQL, MariaDB, PostgreSQL, atau Redis untuk memulai.",
-        "download_db_now": "Instal Database Sekarang",
+        "download_db_now": "Pasang Database Sekarang",
         "no_postgres_desc": "Anda belum menginstal mesin PostgreSQL apa pun.",
         "no_mysql_desc": "Anda belum menginstal mesin MySQL/MariaDB apa pun.",
         "install_now": "Instal sekarang",
-        "download_db_now": "Pasang Database Sekarang",
         "open_postgres_conf": "Buka postgresql.conf",
         "open_my_ini": "Buka my.ini",
         "open_data_folder": "Buka Folder Data",
@@ -844,7 +844,8 @@
         "ai_auto_context_desc": "Secara otomatis memberikan informasi modul aktif ke AI",
         "ai_temperature": "Kreativitas / Temperature ({{val}})",
         "ai_temperature_desc": "Nilai lebih rendah lebih presisi untuk kode & konfigurasi",
-        "ai_clear_history": "Hapus Riwayat Chat"
+        "ai_clear_history": "Hapus Riwayat Chat",
+        "version_label": "Versi {{version}}"
     },
     "tools": {
         "mail_sandbox": {
@@ -1009,7 +1010,11 @@
             "modal_kill_title": "Hentikan Proses",
             "kill_warning": "Menghentikan proses secara paksa dapat menyebabkan data yang belum disimpan hilang. Pastikan proses ini aman untuk dihentikan.",
             "label_force_kill": "Hentikan paksa seketika (SIGKILL)",
-            "btn_confirm_kill": "Hentikan Proses"
+            "btn_confirm_kill": "Hentikan Proses",
+            "fetch_failed": "Gagal memuat daftar port",
+            "killed_fallback": "Proses {{name}} (PID: {{pid}}) dihentikan",
+            "kill_failed": "Gagal menghentikan proses",
+            "label_path": "Path"
         },
         "base64": {
             "encode_error": "Error: Gagal melakukan encode teks.",
@@ -1197,7 +1202,11 @@
             "vpn_disconnected_badge": "VPN Terputus",
             "vpn_unreachable_title": "Koneksi VPN Diperlukan",
             "vpn_unreachable_desc": "Host remote {{host}} tidak dapat dijangkau. Silakan hubungkan ke jaringan VPN organisasi Anda lalu coba lagi.",
-            "vpn_retry_btn": "Coba Hubungkan Ulang"
+            "vpn_retry_btn": "Coba Hubungkan Ulang",
+            "accounts_count": "{{count}} Akun",
+            "projects_count": "{{count}} Proyek",
+            "filter_visibility_aria": "Filter repositori Git berdasarkan visibilitas",
+            "source_local": "Lokal"
         },
         "qr": {
             "download_success": "QR Code berhasil diunduh sebagai",
@@ -1486,7 +1495,16 @@
             "pin_sidebar": "Sematkan Sidebar",
             "unpin_sidebar": "Lepas Sematan Sidebar",
             "peek_handle": "Jelajahi File (Arahkan untuk melihat, klik untuk sematkan)",
-            "cited_file": "Buka dokumen rujukan: {{file}}"
+            "cited_file": "Buka dokumen rujukan: {{file}}",
+            "close_outline": "Tutup daftar isi",
+            "clear_filter": "Hapus filter",
+            "close_peek_drawer": "Tutup panel pratinjau",
+            "backend_unavailable": "API backend tidak tersedia.",
+            "summary_start_failed": "Gagal memulai pembuatan ringkasan.",
+            "qa_ask_failed": "Gagal mengajukan pertanyaan.",
+            "ai_drawer_aria": "Panel Asisten Dokumen AI",
+            "provider_cloud": "Cloud",
+            "close_drawer": "Tutup Panel"
         },
         "terminal": {
             "title": "Terminal Pengembang",
@@ -1727,7 +1745,9 @@
             "filter_public": "Publik",
             "filter_internal": "Internal",
             "confirm_update_title": "Perbarui GitLab CLI",
-            "confirm_update_msg": "Apakah Anda yakin ingin memperbarui GitLab CLI ke versi {{version}}?"
+            "confirm_update_msg": "Apakah Anda yakin ingin memperbarui GitLab CLI ke versi {{version}}?",
+            "issues_count": "{{count}} Issue",
+            "filter_visibility_aria": "Filter proyek GitLab berdasarkan visibilitas"
         }
     },
     "components": {
@@ -1866,7 +1886,39 @@
             "btn_generate_ids": "Hasilkan Identifier",
             "copy_all": "Salin Semua",
             "input_checksum": "String / Payload Input",
-            "label_uppercase_hash": "Hex Huruf Besar (A-F)"
+            "label_uppercase_hash": "Hex Huruf Besar (A-F)",
+            "rounds_4": "4 (Tercepat - Khusus uji)",
+            "rounds_8": "8 (Cepat)",
+            "rounds_10": "10 (Default - Standar)",
+            "rounds_12": "12 (Keamanan Tinggi)",
+            "rounds_14": "14 (Keamanan Sangat Tinggi - Lambat)",
+            "prefix_2y": "$2y$ (Kompatibel PHP & Laravel)",
+            "prefix_2b": "$2b$ (Modular Crypt Standar)",
+            "id_kind_uuid4": "UUID v4 (Acak / Aman Secara Kriptografi)",
+            "id_kind_uuid7": "UUID v7 (Urut Waktu RFC 9562)",
+            "id_kind_ulid": "ULID (26-karakter Crockford Base32 Urut Waktu)",
+            "count_1": "1 ID",
+            "count_5": "5 ID",
+            "count_10": "10 ID",
+            "count_25": "25 ID",
+            "count_50": "50 ID",
+            "hash_failed": "Gagal membuat hash kata sandi",
+            "verify_failed": "Kesalahan verifikasi",
+            "id_generate_failed": "Gagal membuat ID",
+            "placeholder_password_hash": "Masukkan kata sandi untuk di-hash...",
+            "hide_password": "Sembunyikan kata sandi",
+            "show_password": "Tampilkan kata sandi",
+            "hashing": "Membuat hash...",
+            "placeholder_password_verify": "Masukkan kata sandi untuk diverifikasi...",
+            "verifying": "Memverifikasi...",
+            "include_hyphens": "Sertakan Tanda Hubung (8-4-4-4-12)",
+            "col_identifier": "Identifier",
+            "col_action": "Aksi",
+            "copy_id": "Salin ID",
+            "placeholder_checksum": "Ketik atau tempel teks di sini untuk menghitung hash...",
+            "col_algorithm": "Algoritma",
+            "col_digest": "Digest",
+            "copy_algo_hash": "Salin hash {{algo}}"
         },
         "regex_epoch": {
             "title": "Penguji Regex & Konverter Epoch",
@@ -1892,7 +1944,30 @@
             "flag_dot_all": "s (DotAll)",
             "test_string": "String Pengujian",
             "matches_found": "Kecocokan Ditemukan",
-            "no_matches": "Tidak ada kecocokan ditemukan"
+            "no_matches": "Tidak ada kecocokan ditemukan",
+            "unit_seconds": "Detik (s)",
+            "unit_milliseconds": "Milidetik (ms)",
+            "unit_microseconds": "Mikrodetik (µs)",
+            "preset_email": "Alamat Email",
+            "preset_url": "URL / Tautan",
+            "preset_ipv4": "Alamat IPv4",
+            "preset_uuid": "UUID",
+            "preset_date": "Tanggal (YYYY-MM-DD)",
+            "btn_use_in_converter": "Gunakan di Konverter",
+            "label_unit": "Satuan",
+            "copy_utc": "Salin UTC",
+            "copy_local": "Salin Lokal",
+            "copy_iso": "Salin ISO",
+            "out_epoch_seconds": "Detik Epoch (s)",
+            "copy_seconds": "Salin detik",
+            "out_epoch_ms": "Milidetik Epoch (ms)",
+            "copy_ms": "Salin ms",
+            "placeholder_test_string": "Tempel teks uji di sini...",
+            "col_index": "Indeks",
+            "col_matched_text": "Teks Cocok",
+            "col_capture_groups": "Grup Tangkapan",
+            "pos_index": "pos {{index}}",
+            "no_groups": "Tidak ada"
         },
         "data_converter": {
             "title": "Konverter Data & SQL",
@@ -1975,7 +2050,8 @@
             "linux_installing": "Memasang Apache melalui package manager sistem...",
             "linux_install_success": "Apache berhasil dipasang pada sistem Linux",
             "auth_cancelled": "Instalasi dibatalkan: Autentikasi administrator ditolak",
-            "reloaded": "Konfigurasi Apache berhasil dimuat ulang."
+            "reloaded": "Konfigurasi Apache berhasil dimuat ulang.",
+            "cancelling": "Membatalkan instalasi Apache..."
         },
         "php": {
             "no_linux_binaries": "PHP di Linux dikelola melalui paket sistem atau build kustom.",
@@ -2097,7 +2173,8 @@
             "redis_flushed": "Kunci Redis berhasil dikosongkan pada port {{port}}.",
             "redis_flush_failed": "Gagal mengosongkan kunci Redis: {{err}}",
             "install_cancelled": "Instalasi database telah dibatalkan.",
-            "update_cancelled": "Pembaruan database telah dibatalkan."
+            "update_cancelled": "Pembaruan database telah dibatalkan.",
+            "cancelling": "Membatalkan instalasi database..."
         },
         "dashboard": {
             "read_failed": "Gagal membaca config dashboard: {{e}}",
@@ -2134,7 +2211,8 @@
             "missing_email": "Email wajib diisi.",
             "account_not_found": "Akun Git tidak ditemukan.",
             "github_pat_required": "Autentikasi gagal untuk {{host}}. GitHub tidak lagi menerima password akun biasa—silakan masukkan Personal Access Token yang valid (ghp_... dengan scope 'repo') atau gunakan Login Browser GCM.",
-            "gcm_auth_failed": "Autentikasi Git Credential Manager gagal atau dibatalkan untuk {{host}}."
+            "gcm_auth_failed": "Autentikasi Git Credential Manager gagal atau dibatalkan untuk {{host}}.",
+            "cancelling": "Membatalkan instalasi Git..."
         },
         "runtimes": {
             "scanning_external": "Memindai instalasi eksternal untuk engine '{{engine}}'...",
@@ -2200,7 +2278,8 @@
             "version_already_exists": "{{engine}} versi {{version}} sudah terinstal.",
             "version_deactivated": "Versi aktif untuk {{engine}} dinonaktifkan.",
             "install_cancelled": "Instalasi runtime telah dibatalkan.",
-            "install_cancelled_named": "Instalasi {{name}} telah dibatalkan."
+            "install_cancelled_named": "Instalasi {{name}} telah dibatalkan.",
+            "cancelling": "Membatalkan instalasi runtime..."
         },
         "project": {
             "save_json_failed": "Gagal menyimpan ke projects.json",
@@ -2288,7 +2367,11 @@
             "log_cleared": "File log berhasil dikosongkan.",
             "log_clear_error": "Gagal mengosongkan file log: {{e}}",
             "log_read_error": "Gagal membaca file log: {{e}}",
-            "hosts_all_synced": "Semua virtual host dan domain projek berhasil disinkronkan."
+            "hosts_all_synced": "Semua virtual host dan domain projek berhasil disinkronkan.",
+            "cancelling": "Membatalkan penyiapan proyek...",
+            "auto_create_db_start_failed": "Gagal membuat database '{{name}}' otomatis: tidak dapat menjalankan database.",
+            "auto_create_db_not_found": "Gagal membuat database '{{name}}' otomatis: instance database tidak ditemukan.",
+            "missing_log_path": "Identifier proyek atau path file log tidak lengkap."
         },
         "ssl": {
             "creating_root_ca": "Membuat VyloServe Root CA (Otoritas Sertifikat Lokal)...",
@@ -2297,7 +2380,9 @@
             "ca_uac_denied": "Gagal menginstal Root CA: Akses Administrator ditolak.",
             "ca_setup_error": "Terjadi kesalahan saat setup CA: {{e}}",
             "cert_created": "Sertifikat SSL (HTTPS) untuk {{domain}} berhasil dibuat.",
-            "cert_failed": "Gagal mencetak sertifikat SSL {{domain}}: {{e}}"
+            "cert_failed": "Gagal mencetak sertifikat SSL {{domain}}: {{e}}",
+            "manager_unavailable": "Manajer SSL tidak tersedia.",
+            "ca_generate_failed": "Gagal membuat sertifikat Root CA VyloServe."
         },
         "api": {
             "invalid_url": "Skema URL tidak valid atau tidak tepercaya: {{url}}",
@@ -2305,7 +2390,8 @@
             "browser_failed": "Gagal membuka browser: {{e}}",
             "project_module_not_loaded": "Modul Project tidak dimuat.",
             "closing_app": "Menutup aplikasi...",
-            "ping_received": "Menerima ping dari UI: {{data}}"
+            "ping_received": "Menerima ping dari UI: {{data}}",
+            "no_window": "Jendela aplikasi tidak tersedia."
         },
         "system": {
             "service_conflict_detected": "Port {{port}} sedang digunakan oleh service sistem '{{service}}'. Silakan matikan service tersebut terlebih dahulu."
@@ -2322,7 +2408,8 @@
             "restarting": "Memulai ulang aplikasi untuk menerapkan pembaruan...",
             "ready_to_install": "Siap untuk diinstal",
             "download_failed": "Gagal mengunduh pembaruan",
-            "download_cancelled": "Pengunduhan pembaruan telah dibatalkan."
+            "download_cancelled": "Pengunduhan pembaruan telah dibatalkan.",
+            "cancelling": "Membatalkan unduhan pembaruan..."
         },
         "common": {
             "file_saved": "File berhasil disimpan ke {{path}}",
@@ -2400,7 +2487,10 @@
         },
         "tunnels": {
             "install_cancelled": "Instalasi biner tunnel telah dibatalkan.",
-            "not_loaded": "Modul tunnel belum dimuat."
+            "not_loaded": "Modul tunnel belum dimuat.",
+            "cancelling": "Membatalkan instalasi tunnel...",
+            "github_rate_limit_fallback": "Batas laju API GitHub terlampaui, beralih ke versi 'latest'.",
+            "rename_failed": "Gagal mengganti nama biner tunnel setelah beberapa percobaan: {{src}} ke {{dest}}"
         },
         "md": {
             "no_window": "Jendela aplikasi tidak tersedia.",
@@ -2472,7 +2562,18 @@
             "account_not_found": "Akun GitLab tidak ditemukan.",
             "ssh_key_not_found": "Kunci SSH tidak ditemukan di {{path}}.",
             "identity_synced": "Identitas push Git disinkronkan dengan akun GitLab @{{user}}.",
-            "oauth_browser_login_triggered": "Login interaktif OAuth dibuka di peramban web untuk {{host}}."
+            "oauth_browser_login_triggered": "Login interaktif OAuth dibuka di peramban web untuk {{host}}.",
+            "resolve_url_failed": "Gagal menemukan URL unduhan GitLab CLI.",
+            "oauth_cancelled": "Login browser OAuth dibatalkan untuk {{host}}.",
+            "oauth_timeout": "Login browser OAuth melebihi batas waktu 120 detik untuk {{host}}.",
+            "oauth_profile_failed": "Gagal mengambil profil pengguna setelah login OAuth untuk {{host}}.",
+            "missing_credentials": "Token akses atau kata sandi tidak ada untuk {{host}}.",
+            "invalid_credentials": "Kredensial tidak valid atau tidak memiliki izin untuk {{host}}.",
+            "issue_not_found": "Issue GitLab tidak ditemukan.",
+            "fetch_issues_failed": "Gagal mengambil daftar issue GitLab.",
+            "comment_command_failed": "Gagal mengirim komentar ke Issue GitLab #{{id}}.",
+            "mr_comment_failed": "Gagal mengirim komentar ke Merge Request GitLab.",
+            "unsupported_action": "Aksi GitLab tidak didukung: {{action}}"
         },
         "port_manager": {
             "invalid_pid": "ID proses tidak valid: {{pid}}",
@@ -2671,7 +2772,9 @@
             "all_synced": "Semua domain terpetakan",
             "needs_sync": "{{count}} domain belum terpetakan",
             "copy_path": "Salin lokasi",
-            "open_folder": "Buka folder"
+            "open_folder": "Buka folder",
+            "install_ca_failed": "Gagal memasang Root CA",
+            "sync_hosts_failed": "Gagal menyinkronkan file hosts"
         },
         "search_placeholder": "Cari proyek berdasarkan nama, domain, atau framework...",
         "filter_all": "Semua",
@@ -2734,7 +2837,31 @@
             "sync_success": "Kunci hilang berhasil disinkronkan.",
             "no_env_file": "Tidak ada file .env di proyek ini.",
             "no_env_desc": "Anda dapat menginisialisasi file .env aktif berdasarkan .env.example atau membuat file kosong baru.",
-            "create_env": "Buat File .env"
+            "create_env": "Buat File .env",
+            "col_missing_key": "Key yang Hilang",
+            "col_example_value": "Nilai Default Contoh",
+            "empty_value": "<kosong>",
+            "btn_sync": "Sinkronkan",
+            "load_failed": "Gagal memuat detail .env",
+            "key_exists": "Key '{{key}}' sudah ada",
+            "save_failed": "Gagal menyimpan",
+            "sync_failed": "Gagal menyinkronkan",
+            "restore_failed": "Gagal memulihkan",
+            "loading_details": "Memuat detail environment...",
+            "saving": "Menyimpan...",
+            "sensitive_credential": "Kredensial sensitif",
+            "show_sensitive": "Tampilkan nilai sensitif",
+            "hide_sensitive": "Sembunyikan nilai sensitif",
+            "value_for_key": "Nilai untuk {{key}}",
+            "delete_variable": "Hapus variabel",
+            "new_key_name": "Nama Key Baru",
+            "new_key_value_placeholder": "nilai...",
+            "new_key_value": "Nilai Key Baru",
+            "raw_hint": "Edit konten .env mentah secara langsung. Komentar (#) dan baris kosong tetap dipertahankan.",
+            "raw_content_label": "Konten .env Mentah",
+            "no_snapshots_title": "Belum Ada Snapshot",
+            "no_snapshots_desc": "Snapshot akan dibuat otomatis setiap kali Anda menyimpan perubahan pada file .env.",
+            "col_snapshot_file": "File Snapshot"
         },
         "btn_view_app_logs": "Log Aplikasi",
         "app_logs": {

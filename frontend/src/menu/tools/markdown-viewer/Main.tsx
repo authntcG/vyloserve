@@ -347,7 +347,7 @@ function DocTocPanel({
                     type="button"
                     onClick={onCloseToc}
                     className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5 rounded cursor-pointer"
-                    aria-label="Close outline"
+                    aria-label={t('tools.docs_reader.close_outline', 'Close outline')}
                 >
                     <span className="material-symbols-outlined text-[14px]">close</span>
                 </button>
@@ -373,7 +373,7 @@ function DocTocPanel({
                         <button
                             type="button"
                             onClick={onClearFilter}
-                            aria-label="Clear filter"
+                            aria-label={t('tools.docs_reader.clear_filter', 'Clear filter')}
                             className="absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 flex items-center justify-center p-0.5"
                         >
                             <span className="material-symbols-outlined text-[13px]">close</span>
@@ -1272,7 +1272,7 @@ export default function MarkdownViewer() {
                 <>
                     <button
                         type="button"
-                        aria-label="Close peek drawer"
+                        aria-label={t('tools.docs_reader.close_peek_drawer', 'Close peek drawer')}
                         className="fixed inset-0 bg-black/20 z-40 transition-opacity cursor-default border-0 p-0"
                         onClick={() => setIsPeeking(false)}
                         onKeyDown={(e) => {

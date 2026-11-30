@@ -133,7 +133,7 @@ class SslManager:
         try:
             if not os.path.exists(self.ca_crt) or not os.path.exists(self.ca_key):
                 if not self.setup_root_ca():
-                    return {"status": "error", "message": MSG_CA_SETUP_ERROR, "args": {"e": "Failed to generate root CA"}}
+                    return {"status": "error", "message": "backend.ssl.ca_generate_failed"}
 
             if self._trust_ca_in_system_store():
                 return {"status": "success", "message": MSG_CA_TRUSTED_SUCCESS}

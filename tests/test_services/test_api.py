@@ -853,6 +853,16 @@ def test_cancel_installation_endpoints(api_instance):
         assert res == {"status": "error", "message": "backend.common.no_active_installation"}
         mock_cancel.assert_called_once_with("database")
 
+    # Save base64 without window & reinstall_root_ca without ssl manager return dedicated keys
+    api_instance._window = None
+    assert api_instance.save_base64_file("out.txt", "aGk=") == {
+        "status": "error", "message": "backend.api.no_window"
+    }
+    api_instance.ssl = None
+    assert api_instance.reinstall_root_ca() == {
+        "status": "error", "message": "backend.ssl.manager_unavailable"
+    }
+
 
 def test_mail_sandbox_api_facades(api_instance):
     api_instance.mail_sandbox = MagicMock()

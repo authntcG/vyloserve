@@ -1657,7 +1657,7 @@ public class Main {{
         if not check_port_in_use(db_obj['port']):
             start_res = db_manager.start_database(db_id)
             if start_res.get('status') != 'success':
-                self._log(MSG_AUTO_CREATE_DB_FAILED, "warn", {"name": db_name, "err": "Could not start database"})
+                self._log("backend.project.auto_create_db_start_failed", "warn", {"name": db_name})
                 return False
             if hasattr(self, 'api') and hasattr(self.api, 'emit_service_status'):
                 self.api.emit_service_status('database', True)
@@ -1684,7 +1684,7 @@ public class Main {{
             data = read_json(db_manager.config_path)
             db_obj = next((db for db in data if db['id'] == db_id), None)
             if not db_obj:
-                self._log(MSG_AUTO_CREATE_DB_FAILED, "warn", {"name": db_name, "err": "Database instance not found"})
+                self._log("backend.project.auto_create_db_not_found", "warn", {"name": db_name})
                 return
 
             if not self._ensure_db_instance_ready(db_manager, db_obj, db_id, db_name):
@@ -2953,7 +2953,7 @@ public class Main {{
         Supports initial tail read and incremental polling.
         """
         if not project_identifier or not relative_log_path:
-            return {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "Missing project or log path"}}
+            return {"status": "error", "message": "backend.project.missing_log_path"}
 
         proj = self._find_project(project_identifier)
         if not proj:
@@ -2985,7 +2985,7 @@ public class Main {{
         Truncates an application log file to 0 bytes safely.
         """
         if not project_identifier or not relative_log_path:
-            return {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "Missing project or log path"}}
+            return {"status": "error", "message": "backend.project.missing_log_path"}
 
         proj = self._find_project(project_identifier)
         if not proj:

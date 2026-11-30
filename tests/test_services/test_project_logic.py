@@ -1206,7 +1206,7 @@ def test_handle_auto_create_db_failed_start(project_manager):
          patch("core.services.project.check_port_in_use", return_value=False), \
          patch.object(project_manager, "_log") as mock_log:
         project_manager._handle_auto_create_db(payload, "/www/docroot")
-        mock_log.assert_called_with("backend.project.auto_create_db_failed", "warn", {"name": "auto_app_db", "err": "Could not start database"})
+        mock_log.assert_called_with("backend.project.auto_create_db_start_failed", "warn", {"name": "auto_app_db"})
 
 
 def test_resolve_runtime_bin_cross_platform_linux(project_manager, tmp_path):

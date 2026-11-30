@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, memo } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { useToast } from '../../../context/ToastContext';
 import DocAiInput from './DocAiInput';
 import Button from '../../../components/Button';
@@ -106,7 +107,7 @@ interface ChunkDetail {
 
 const handleSummaryChunk = (
     detail: ChunkDetail,
-    t: (key: string) => string,
+    t: TFunction,
     setSummary: React.Dispatch<React.SetStateAction<string>>,
     setIsSummaryLoading: (v: boolean) => void,
     setSummaryError: (v: string | null) => void
@@ -122,7 +123,7 @@ const handleSummaryChunk = (
 
 const handleQaChunk = (
     detail: ChunkDetail,
-    t: (key: string) => string,
+    t: TFunction,
     setQaMessages: React.Dispatch<React.SetStateAction<Message[]>>,
     setIsQaGenerating: (v: boolean) => void
 ) => {
@@ -148,7 +149,7 @@ const handleQaChunk = (
                 if (last?.role === 'assistant') {
                     copy[copy.length - 1] = {
                         ...last,
-                        content: `${last.content}\n\n*(Error: ${t(detail.error!) || detail.error})*`,
+                        content: `${last.content}\n\n*(${t('common.error', 'Error')}: ${t(detail.error!) || detail.error})*`,
                     };
                 }
                 return copy;
@@ -518,7 +519,7 @@ const DocAiDrawer = memo(function DocAiDrawer({
         try {
             const api = (window as any).pywebview?.api;
             if (!api?.ai_doc_query) {
-                setSummaryError('Backend API not available.');
+                setSummaryError(t('tools.docs_reader.backend_unavailable', 'Backend API not available.'));
                 setIsSummaryLoading(false);
                 return;
             }
@@ -528,7 +529,7 @@ const DocAiDrawer = memo(function DocAiDrawer({
                 setIsSummaryLoading(false);
             }
         } catch (err: any) {
-            setSummaryError(err?.message || 'Failed to start summary generation.');
+            setSummaryError(err?.message || t('tools.docs_reader.summary_start_failed', 'Failed to start summary generation.'));
             setIsSummaryLoading(false);
         }
     }, [isAiEnabled, docContent, isSummaryLoading, t]);
@@ -544,7 +545,7 @@ const DocAiDrawer = memo(function DocAiDrawer({
             if (!api?.ai_doc_query) {
                 setQaMessages((prev) => [
                     ...prev,
-                    { id: `err_${Date.now()}`, role: 'assistant', content: 'Backend API not available.' }
+                    { id: `err_${Date.now()}`, role: 'assistant', content: t('tools.docs_reader.backend_unavailable', 'Backend API not available.') }
                 ]);
                 setIsQaGenerating(false);
                 return;
@@ -560,7 +561,7 @@ const DocAiDrawer = memo(function DocAiDrawer({
         } catch (err: any) {
             setQaMessages((prev) => [
                 ...prev,
-                { id: `err_${Date.now()}`, role: 'assistant', content: err?.message || 'Failed to ask question.' }
+                { id: `err_${Date.now()}`, role: 'assistant', content: err?.message || t('tools.docs_reader.qa_ask_failed', 'Failed to ask question.') }
             ]);
             setIsQaGenerating(false);
         }
@@ -602,7 +603,7 @@ const DocAiDrawer = memo(function DocAiDrawer({
 
     return (
         <aside
-            aria-label="AI Document Copilot Drawer"
+            aria-label={t('tools.docs_reader.ai_drawer_aria', 'AI Document Copilot Drawer')}
             className="w-full flex-1 min-h-0 flex flex-col h-full bg-white dark:bg-slate-900 shadow-xl overflow-hidden z-20"
         >
             {/* Unified Drawer Header */}
@@ -622,7 +623,7 @@ const DocAiDrawer = memo(function DocAiDrawer({
                     ) : (
                         <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200 dark:border-amber-800/50 shrink-0">
                             <span className="material-symbols-outlined text-[11px]">cloud</span>
-                            <span>{providerInfo?.provider?.toUpperCase() || 'Cloud'}</span>
+                            <span>{providerInfo?.provider?.toUpperCase() || t('tools.docs_reader.provider_cloud', 'Cloud')}</span>
                         </span>
                     )}
                 </div>
@@ -645,8 +646,8 @@ const DocAiDrawer = memo(function DocAiDrawer({
                     <button
                         type="button"
                         onClick={onClose}
-                        title="Close Drawer"
-                        aria-label="Close Drawer"
+                        title={t('tools.docs_reader.close_drawer', 'Close Drawer')}
+                        aria-label={t('tools.docs_reader.close_drawer', 'Close Drawer')}
                         className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-md hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
                     >
                         <span className="material-symbols-outlined text-[16px]">close</span>

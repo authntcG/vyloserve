@@ -55,7 +55,7 @@ export default function PortManagerMain() {
         showToast(t(res.message, res.args || {}) as string, 'error');
       }
     } catch (err: any) {
-      showToast(err?.message || 'Failed to fetch ports', 'error');
+      showToast(err?.message || t('tools.port_manager.fetch_failed', 'Failed to fetch ports'), 'error');
     } finally {
       setIsLoading(false);
     }
@@ -76,7 +76,10 @@ export default function PortManagerMain() {
       if (res?.status === 'success') {
         showToast(
           (t(res.message, res.args || {}) as string) ||
-            `Process ${killTarget.process_name} (PID: ${killTarget.pid}) killed`,
+            t('tools.port_manager.killed_fallback', 'Process {{name}} (PID: {{pid}}) killed', {
+              name: killTarget.process_name,
+              pid: killTarget.pid,
+            }),
           'success'
         );
         setKillTarget(null);
@@ -89,7 +92,7 @@ export default function PortManagerMain() {
         );
       }
     } catch (err: any) {
-      showToast(err?.message || 'Failed to kill process', 'error');
+      showToast(err?.message || t('tools.port_manager.kill_failed', 'Failed to kill process'), 'error');
     } finally {
       setIsKilling(false);
     }
@@ -376,7 +379,7 @@ export default function PortManagerMain() {
               </div>
               {killTarget.exe_path && (
                 <div className="flex flex-col gap-0.5 mt-1 pt-1 border-t border-slate-200/60 dark:border-slate-700/60">
-                  <span className="text-slate-500">Path:</span>
+                  <span className="text-slate-500">{t('tools.port_manager.label_path', 'Path')}:</span>
                   <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400 break-all">
                     {killTarget.exe_path}
                   </span>
