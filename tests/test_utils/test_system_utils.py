@@ -760,6 +760,122 @@ def test_find_external_executable_posix_extra_paths(tmp_path):
     assert found == str(fake_bin)
 
 
+def test_install_linux_system_package_no_pkexec():
+    from core.utils.system_utils import install_linux_system_package
+
+    with patch('core.utils.system_utils.shutil.which', return_value=None):
+        res = install_linux_system_package({"apt": ["git"]})
+
+    assert res["status"] == "no_pkexec"
+    assert res["pkg_manager"] is None
+
+
+def test_install_linux_system_package_apt_updates_and_installs_with_timeout():
+    from core.utils.system_utils import install_linux_system_package
+
+    which_map = {"pkexec": "/usr/bin/pkexec", "apt-get": "/usr/bin/apt-get"}
+    callback_calls = []
+
+    with patch('core.utils.system_utils.shutil.which', side_effect=which_map.get), \
+         patch('core.utils.system_utils.run_silent_command', return_value=MagicMock(returncode=0)) as mock_update, \
+         patch('core.utils.system_utils.subprocess.run', return_value=MagicMock(returncode=0, stderr="")) as mock_run:
+        res = install_linux_system_package(
+            {"apt": ["php", "php-fpm"]},
+            timeout=120,
+            on_before_install=lambda: callback_calls.append("before"),
+        )
+
+    assert res["status"] == "success"
+    assert res["pkg_manager"] == "apt"
+    assert callback_calls == ["before"]
+    mock_update.assert_called_once_with(["/usr/bin/pkexec", "/usr/bin/apt-get", "update"], timeout=120)
+    mock_run.assert_called_once_with(
+        ["/usr/bin/pkexec", "/usr/bin/apt-get", "install", "-y", "php", "php-fpm"],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+
+@pytest.mark.parametrize(
+    "mgr_key,bin_name,pkgs,expected_args",
+    [
+        ("dnf", "dnf", ["httpd"], ["install", "-y", "httpd"]),
+        ("pacman", "pacman", ["apache"], ["-S", "--noconfirm", "apache"]),
+        ("zypper", "zypper", ["apache2"], ["install", "-y", "apache2"]),
+        ("yum", "yum", ["git"], ["install", "-y", "git"]),
+    ],
+)
+def test_install_linux_system_package_supports_dnf_pacman_zypper_yum(mgr_key, bin_name, pkgs, expected_args):
+    from core.utils.system_utils import install_linux_system_package
+
+    which_map = {"pkexec": "/usr/bin/pkexec", bin_name: f"/usr/bin/{bin_name}"}
+
+    with patch('core.utils.system_utils.shutil.which', side_effect=which_map.get), \
+         patch('core.utils.system_utils.subprocess.run', return_value=MagicMock(returncode=0, stderr="")) as mock_run:
+        res = install_linux_system_package({mgr_key: pkgs}, timeout=120)
+
+    assert res["status"] == "success"
+    assert res["pkg_manager"] == mgr_key
+    mock_run.assert_called_once_with(
+        ["/usr/bin/pkexec", f"/usr/bin/{bin_name}", *expected_args],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+
+def test_install_linux_system_package_unsupported_and_error_paths():
+    from core.utils.system_utils import install_linux_system_package
+
+    with patch('core.utils.system_utils.shutil.which', side_effect=lambda x: "/usr/bin/pkexec" if x == "pkexec" else None):
+        assert install_linux_system_package({"apt": ["git"]})["status"] == "unsupported"
+
+    which_map = {"pkexec": "/usr/bin/pkexec", "dnf": "/usr/bin/dnf"}
+    with patch('core.utils.system_utils.shutil.which', side_effect=which_map.get), \
+         patch('core.utils.system_utils.subprocess.run', return_value=MagicMock(returncode=126, stderr="")):
+        assert install_linux_system_package("git")["status"] == "cancelled"
+
+    with patch('core.utils.system_utils.shutil.which', side_effect=which_map.get), \
+         patch('core.utils.system_utils.subprocess.run', return_value=MagicMock(returncode=1, stderr="pkg error\n")):
+        err_res = install_linux_system_package("git")
+        assert err_res["status"] == "error"
+        assert err_res["returncode"] == 1
+        assert err_res["stderr"] == "pkg error"
+
+    with patch('core.utils.system_utils.shutil.which', side_effect=which_map.get), \
+         patch('core.utils.system_utils.subprocess.run', side_effect=subprocess.TimeoutExpired(cmd=["pkexec"], timeout=120)):
+        timeout_res = install_linux_system_package("git", timeout=120)
+        assert timeout_res["status"] == "error"
+        assert timeout_res["returncode"] is None
+
+
+def test_kill_process_tree_force_and_children_only():
+    from core.utils.system_utils import kill_process_tree
+
+    mock_parent = MagicMock()
+    mock_child = MagicMock()
+    mock_parent.children.return_value = [mock_child]
+
+    with patch('core.utils.system_utils.psutil.Process', return_value=mock_parent), \
+         patch('core.utils.system_utils.psutil.wait_procs', return_value=([mock_child, mock_parent], [])):
+        assert kill_process_tree(4321, timeout=3, force=True) is True
+        mock_child.kill.assert_called_once()
+        mock_parent.kill.assert_called_once()
+
+    mock_child_only = MagicMock()
+    mock_self = MagicMock()
+    mock_self.children.return_value = [mock_child_only]
+    with patch('core.utils.system_utils.psutil.Process', return_value=mock_self), \
+         patch('core.utils.system_utils.psutil.wait_procs', return_value=([], [mock_child_only])):
+        assert kill_process_tree(os.getpid(), timeout=0.5, include_parent=False) is True
+        mock_child_only.terminate.assert_called_once()
+        mock_child_only.kill.assert_called_once()
+        mock_self.terminate.assert_not_called()
+        mock_self.kill.assert_not_called()
+
+
+
 
 
 

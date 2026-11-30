@@ -2,6 +2,7 @@ import os
 import socket
 import psutil
 from typing import Dict, Any, List, Optional, Tuple
+from core.services.base_service import BaseService
 from core.utils.system_utils import get_project_root
 from core.utils.file_utils import is_path_within
 
@@ -22,20 +23,16 @@ SYSTEM_PROTECTED_PROCESSES = {
 
 MSG_UNEXPECTED = "backend.error.unexpected"
 
-class PortManager:
+class PortManager(BaseService):
     """
     Manager untuk memindai port jaringan lokal (TCP/UDP) yang sedang aktif,
     mengasosiasikan proses (PID, executable, command line, memory usage),
     serta menghentikan (kill/terminate) proses yang menduduki port secara aman.
     """
     def __init__(self, api_ref):
-        self.api = api_ref
+        super().__init__(api_ref)
         self.root_dir = get_project_root()
         self.bin_dir = os.path.realpath(os.path.join(self.root_dir, 'bin'))
-
-    def _log(self, msg: str, level: str = "info", args: dict = None):
-        if hasattr(self, 'api') and self.api:
-            self.api.emit_log(msg, level, args)
 
     def _resolve_proc_info(self, pid: Optional[int], current_pid: int) -> tuple[str, str, str, float, bool, bool]:
         if pid is None or pid <= 4:

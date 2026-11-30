@@ -1068,3 +1068,31 @@ def test_apache_rejects_traversal_version_and_insecure_url(apache_manager):
         mock_dl.assert_not_called()
 
 
+def test_install_apache_linux_supports_zypper_and_handles_unsupported_and_error(apache_manager):
+    which_zypper = {"pkexec": "/usr/bin/pkexec", "zypper": "/usr/bin/zypper"}
+    with patch('core.utils.system_utils.shutil.which', side_effect=which_zypper.get), \
+         patch('core.services.apache.subprocess.run', return_value=MagicMock(returncode=0, stderr="")) as mock_run, \
+         patch.object(apache_manager, '_ensure_linux_apache_integration'), \
+         patch.object(apache_manager, '_ensure_home_traversal_permission'):
+        res_ok = apache_manager._install_apache_linux()
+    assert res_ok["status"] == "success"
+    mock_run.assert_called_once_with(
+        ["/usr/bin/pkexec", "/usr/bin/zypper", "install", "-y", "apache2"],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+    with patch('core.utils.system_utils.shutil.which', side_effect=lambda x: "/usr/bin/pkexec" if x == "pkexec" else None):
+        res_unsup = apache_manager._install_apache_linux()
+    assert res_unsup == {"status": "error", "message": "backend.apache.unsupported_linux_distro"}
+
+    with patch('core.utils.system_utils.shutil.which', side_effect=which_zypper.get), \
+         patch('core.services.apache.subprocess.run', return_value=MagicMock(returncode=1, stderr="repo error")):
+        res_err = apache_manager._install_apache_linux()
+    assert res_err["status"] == "error"
+    assert res_err["message"] == "backend.apache.install_failed"
+    assert res_err["args"]["e"] == "repo error"
+
+
+

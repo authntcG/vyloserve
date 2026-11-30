@@ -1010,3 +1010,40 @@ def test_install_cloudflare_cancelled(tunnels_manager):
         assert res["status"] == "cancelled"
         assert res["message"] == "backend.tunnels.install_cancelled"
 
+
+def test_start_cloudflare_share_syncs_apache_alias_for_project_target(tunnels_manager):
+    mock_proc = MagicMock()
+    mock_proc.stdout = iter(["INF |  https://proj-tunnel.trycloudflare.com  |\n"])
+    mock_proc.poll.return_value = None
+
+    tunnels_manager.api = MagicMock()
+    tunnels_manager.api.apache.get_http_port.return_value = 8080
+    tunnels_manager.api.project._read_projects.return_value = [{"id": "proj_cf", "name": "CF Site"}]
+
+    with patch('core.services.tunnels.os.path.exists', return_value=True), \
+         patch('core.services.tunnels.subprocess.Popen', return_value=mock_proc) as mock_popen:
+        res = tunnels_manager.start_cloudflare_share("proj_cf")
+
+    assert res["status"] == "success"
+    assert res["url"] == "https://proj-tunnel.trycloudflare.com"
+    called_cmd = mock_popen.call_args[0][0]
+    assert called_cmd == [tunnels_manager.cloudflared_exe, "tunnel", "--url", "http://127.0.0.1:8080"]
+    tunnels_manager.api.project.update_project.assert_called_once_with(
+        {"id": "proj_cf", "tunnel_url": "https://proj-tunnel.trycloudflare.com"}
+    )
+
+
+def test_list_active_provider_shares_excludes_exited_processes(tunnels_manager):
+    alive_proc = MagicMock()
+    alive_proc.poll.return_value = None
+    dead_proc = MagicMock()
+    dead_proc.poll.return_value = 0
+
+    shares = {
+        "s_alive": {"process": alive_proc, "project_id": "p1", "url": "https://a.trycloudflare.com"},
+        "s_dead": {"process": dead_proc, "project_id": "p2", "url": "https://b.trycloudflare.com"},
+    }
+    res = tunnels_manager._list_active_provider_shares(shares)
+    assert res == [{"id": "s_alive", "project_id": "p1", "url": "https://a.trycloudflare.com"}]
+
+

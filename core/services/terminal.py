@@ -6,6 +6,7 @@ import time
 import shutil
 import threading
 from typing import Dict, Any, List, Optional, Tuple
+from core.services.base_service import BaseService
 from core.utils.system_utils import get_project_root, set_path_in_env, find_external_executable
 from core.utils.file_utils import read_json, write_json
 
@@ -18,7 +19,7 @@ MSG_SPAWN_FAILED = "backend.terminal.spawn_failed"
 MSG_SESSION_NOT_FOUND = "backend.terminal.session_not_found"
 DEFAULT_POSIX_SH = "/bin/sh"
 
-class TerminalManager:
+class TerminalManager(BaseService):
     """
     Manajer Pseudo-Terminal (PTY) mandiri untuk Dedicated Developer Terminal.
     Mendukung multi-tab, deteksi shell Windows (PowerShell, CMD, Git Bash, WSL),
@@ -26,15 +27,11 @@ class TerminalManager:
     """
 
     def __init__(self, api=None):
-        self.api = api
+        super().__init__(api)
         self.root_dir = get_project_root()
         self.bin_dir = os.path.join(self.root_dir, 'bin')
         self._sessions: Dict[str, Dict[str, Any]] = {}
         self._lock = threading.Lock()
-
-    def _log(self, msg: str, level: str = "info", args: dict = None):
-        if hasattr(self, 'api') and self.api and hasattr(self.api, 'emit_log'):
-            self.api.emit_log(msg, level, args)
 
     @staticmethod
     def _resolve_default_mode(versions: list, os_path: Optional[str]) -> str:

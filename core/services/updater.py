@@ -11,6 +11,7 @@ import re
 import threading
 import traceback
 from typing import Optional
+from core.services.base_service import BaseService
 from core.utils.file_utils import (
     download_advanced,
     is_path_within,
@@ -49,9 +50,9 @@ class _SafeRedirectHandler(urllib.request.HTTPRedirectHandler):
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
-class UpdaterManager:
+class UpdaterManager(BaseService):
     def __init__(self, api):
-        self.api = api
+        super().__init__(api)
         self.base_dir = get_project_root()
         self.repo_url = "https://api.github.com/repos/authntcG/vyloserve/releases"
         self.downloaded_file: Optional[str] = None

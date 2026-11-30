@@ -889,3 +889,25 @@ def test_update_version_resets_installation_token_on_cancellation(php_mgr):
     assert InstallationManager.get_token("php").is_cancelled() is False
     InstallationManager.reset("php")
 
+
+def test_install_php_linux_supports_dnf_and_handles_unsupported_and_error(php_mgr):
+    which_dnf = {"pkexec": "/usr/bin/pkexec", "dnf": "/usr/bin/dnf"}
+    with patch('core.utils.system_utils.shutil.which', side_effect=which_dnf.get), \
+         patch('core.services.php.subprocess.run', return_value=MagicMock(returncode=0, stderr="")) as mock_run:
+        res_ok = php_mgr._install_php_linux()
+    assert res_ok["status"] == "success"
+    assert mock_run.call_args.kwargs["timeout"] == 120
+    assert mock_run.call_args.args[0][:4] == ["/usr/bin/pkexec", "/usr/bin/dnf", "install", "-y"]
+
+    with patch('core.utils.system_utils.shutil.which', side_effect=lambda x: "/usr/bin/pkexec" if x == "pkexec" else None):
+        res_unsup = php_mgr._install_php_linux()
+    assert res_unsup == {"status": "error", "message": "backend.php.unsupported_linux_distro"}
+
+    with patch('core.utils.system_utils.shutil.which', side_effect=which_dnf.get), \
+         patch('core.services.php.subprocess.run', return_value=MagicMock(returncode=1, stderr="dnf failed")):
+        res_err = php_mgr._install_php_linux()
+    assert res_err["status"] == "error"
+    assert res_err["message"] == "backend.php.install_failed"
+    assert res_err["args"]["e"] == "dnf failed"
+
+

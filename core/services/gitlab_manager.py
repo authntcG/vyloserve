@@ -9,6 +9,7 @@ import time
 import concurrent.futures
 from typing import Optional, Dict, Any, List, Tuple
 
+from core.services.base_service import BaseService
 from core.utils.system_utils import (
     get_project_root,
     run_silent_command,
@@ -52,27 +53,19 @@ MSG_GLAB_ACTION_FAILED = "backend.gitlab.action_failed"
 MSG_GLAB_REPO_NOT_FOUND = "backend.gitlab.repo_not_found"
 
 
-class GitLabManager:
+class GitLabManager(BaseService):
     """
     Manajer terpusat untuk siklus hidup GitLab CLI (glab),
     autentikasi kredensial, dan interaksi issue/MR untuk AI Assistant.
     """
 
     def __init__(self, api_ref=None):
-        self.api = api_ref
+        super().__init__(api_ref)
         self.root_dir = get_project_root()
         self.bin_dir = os.path.join(self.root_dir, "bin", "glab")
         self.data_dir = os.path.join(self.root_dir, "data")
         self.config_path = os.path.join(self.data_dir, "gitlab.json")
         os.makedirs(self.data_dir, exist_ok=True)
-
-    def _log(self, msg: str, level: str = "info", args: dict = None):
-        if hasattr(self, "api") and self.api:
-            self.api.emit_log(msg, level, args)
-
-    def _progress(self, pct: int, msg: str, args: dict = None):
-        if hasattr(self, "api") and self.api:
-            self.api.emit_progress(pct, msg, args)
 
     # ----------------------------------------------------------------------
     # Deteksi Biner (Portable vs Eksternal System PATH)

@@ -10,6 +10,7 @@ import threading
 import time
 from typing import Optional, Tuple
 
+from core.services.base_service import BaseService
 from core.utils.system_utils import (
     get_project_root,
     get_silent_flags,
@@ -76,10 +77,10 @@ DIR_VENV = ".venv"
 PUBLIC_DIR_SLASH = "/public"
 PUBLIC_DIR_BACKSLASH = "\\public"
 
-class ProjectManager:
+class ProjectManager(BaseService):
     """Manager untuk setup Virtual Host, Auto-Framework, dan .htaccess"""
     def __init__(self, api_ref):
-        self.api = api_ref
+        super().__init__(api_ref)
         self.base_dir = os.path.join(get_project_root(), 'data')
         self.bin_dir = os.path.join(get_project_root(), 'bin') 
         
@@ -96,12 +97,6 @@ class ProjectManager:
         self._cli_tail_buffer: str = ""
         self._state_lock = threading.Lock()
         self._running_servers: dict = {}
-
-    def _log(self, msg: str, level: str = "info", args: dict = None):
-        if hasattr(self, 'api') and self.api: self.api.emit_log(msg, level, args)
-
-    def _progress(self, pct: int, msg: str, args: dict = None):
-        if hasattr(self, 'api') and self.api: self.api.emit_progress(pct, msg, args)
 
     def _emit_cli_output(self, data: str):
         if hasattr(self, 'api') and hasattr(self.api, 'emit_cli_output'):
@@ -237,23 +232,12 @@ class ProjectManager:
             return {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
 
     def _kill_active_process_tree(self):
-        import psutil
         pid = self._active_pid
         pty = self._active_pty
         self._active_pty = None
         self._active_pid = None
         if pid:
-            try:
-                parent = psutil.Process(pid)
-                children = parent.children(recursive=True)
-                for child in children:
-                    try: child.kill()
-                    except psutil.Error: pass
-                try: parent.kill()
-                except psutil.Error: pass
-                psutil.wait_procs([*children, parent], timeout=3)
-            except psutil.Error:
-                pass
+            kill_process_tree(pid, timeout=3, force=True)
         if pty:
             try: pty.close(force=True)
             except Exception: pass

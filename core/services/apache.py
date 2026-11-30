@@ -12,6 +12,7 @@ import psutil
 HTTPD_CONF_NAME = "httpd.conf"
 
 # ---> IMPORT UTILITIES (DRY PRINCIPLE) <---
+from core.services.base_service import BaseService
 from core.utils.system_utils import (
     get_project_root,
     run_silent_command,
@@ -20,6 +21,7 @@ from core.utils.system_utils import (
     check_port_in_use,
     open_path_in_file_manager,
     check_system_service_conflict,
+    install_linux_system_package,
 )
 from core.utils.file_utils import (
     read_json, write_json, download_advanced, extract_archive,
@@ -43,22 +45,22 @@ MSG_LINUX_INSTALL_SUCCESS = "backend.apache.linux_install_success"
 ERROR_LOG_FILENAME = "error.log"
 MSG_START_SUCCESS = "backend.apache.start_success"
 
-class ApacheManager:
+APACHE_LINUX_PACKAGES = {
+    "apt": ["apache2"],
+    "dnf": ["httpd"],
+    "yum": ["httpd"],
+    "zypper": ["apache2"],
+    "pacman": ["apache"],
+}
+
+class ApacheManager(BaseService):
     """Manager untuk siklus hidup Engine Web Server Apache"""
     def __init__(self, api_ref):
-        self.api = api_ref
+        super().__init__(api_ref)
         self.base_dir = os.path.join(get_project_root(), 'bin', 'apache')
         os.makedirs(self.base_dir, exist_ok=True)
         self._log_offsets: Dict[str, int] = {}
         self._system_apache_meta_cache: Dict[str, str] = {}
-
-    def _log(self, msg: str, level: str = "info", args: dict = None):
-        if hasattr(self, 'api') and self.api:
-            self.api.emit_log(msg, level, args)
-
-    def _progress(self, pct: int, msg: str, args: dict = None):
-        if hasattr(self, 'api') and self.api:
-            self.api.emit_progress(pct, msg, args)
             
     def _get_active_version(self) -> Optional[str]:
         """Membaca versi Apache aktif dari penyimpanan lokal"""
@@ -501,43 +503,31 @@ class ApacheManager:
         versions.sort(key=lambda x: int(x['version'].split('.')[2]), reverse=True)
         return versions
 
-    def _run_linux_apache_pkg_install(self, pkexec: str, apt_get: Optional[str], dnf: Optional[str], pacman: Optional[str]):
-        if apt_get:
-            run_silent_command([pkexec, apt_get, "update"], timeout=120)
-            self._progress(50, MSG_LINUX_INSTALLING)
-            return subprocess.run([pkexec, apt_get, "install", "-y", "apache2"], capture_output=True, text=True, timeout=120)
-        if dnf:
-            self._progress(50, MSG_LINUX_INSTALLING)
-            return subprocess.run([pkexec, dnf, "install", "-y", "httpd"], capture_output=True, text=True, timeout=120)
-        if pacman:
-            self._progress(50, MSG_LINUX_INSTALLING)
-            return subprocess.run([pkexec, pacman, "-S", "--noconfirm", "apache"], capture_output=True, text=True, timeout=120)
-        return None
-
-    def _install_apache_linux(self) -> dict:
-        pkexec = shutil.which("pkexec")
-        if not pkexec:
-            return {"status": "error", "message": "backend.apache.no_pkexec"}
-
-        apt_get = shutil.which("apt-get")
-        dnf = shutil.which("dnf")
-        pacman = shutil.which("pacman")
-
+    def _emit_linux_update_start(self):
         self._log(MSG_LINUX_INSTALLING, "info")
         self._progress(20, "backend.apache.linux_updating_repo")
 
+    def _install_apache_linux(self) -> dict:
         try:
-            res = self._run_linux_apache_pkg_install(pkexec, apt_get, dnf, pacman)
-            if res is None:
+            pkg_res = install_linux_system_package(
+                APACHE_LINUX_PACKAGES,
+                timeout=120,
+                on_updating=self._emit_linux_update_start,
+                on_before_install=lambda: self._progress(50, MSG_LINUX_INSTALLING),
+                update_runner=run_silent_command,
+                install_runner=subprocess.run,
+            )
+            status = pkg_res["status"]
+            if status == "no_pkexec":
+                return {"status": "error", "message": "backend.apache.no_pkexec"}
+            if status == "unsupported":
                 return {"status": "error", "message": "backend.apache.unsupported_linux_distro"}
-
-            if res.returncode in (126, 127):
+            if status == "cancelled":
                 self._progress(0, MSG_AUTH_CANCELLED)
                 self._log(MSG_AUTH_CANCELLED, "warn")
                 return {"status": "error", "message": MSG_AUTH_CANCELLED}
-
-            if res.returncode != 0:
-                err_msg = res.stderr.strip() if res.stderr else "Installation failed"
+            if status != "success":
+                err_msg = pkg_res.get("stderr") or "Installation failed"
                 self._progress(0, MSG_INSTALL_FAILED, {"e": err_msg[:120]})
                 return {"status": "error", "message": MSG_INSTALL_FAILED, "args": {"e": err_msg[:120]}}
 

@@ -969,6 +969,62 @@ def test_stop_all_services_resilient_when_services_missing_or_raise(mock_api):
     lifecycle._stop_all_services()
 
 
+# ==========================================
+# read_json resilience for saved theme & window_maximized
+# ==========================================
+
+def test_get_saved_theme_uses_read_json_and_handles_corrupt_or_non_dict(tmp_path):
+    """get_saved_theme wajib memakai read_json(..., dict) dan fallback aman jika JSON rusak/bukan dict/null."""
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    settings_file = data_dir / "settings.json"
+
+    with patch('main.get_project_root', return_value=str(tmp_path)):
+        settings_file.write_text('{corrupt json', encoding='utf-8')
+        assert get_saved_theme() == "vyloserve-dark"
+
+        settings_file.write_text('["not", "a", "dict"]', encoding='utf-8')
+        assert get_saved_theme() == "vyloserve-dark"
+
+        settings_file.write_text('{"theme": null}', encoding='utf-8')
+        assert get_saved_theme() == "vyloserve-dark"
+
+        settings_file.write_text('{"theme": "nord-dark"}', encoding='utf-8')
+        assert get_saved_theme() == "nord-dark"
+
+    with patch('main.get_project_root', return_value=str(tmp_path)), \
+         patch('main.read_json', return_value={"theme": "dracula-dark"}) as mock_read_json:
+        assert get_saved_theme() == "dracula-dark"
+        mock_read_json.assert_called_once_with(str(settings_file), dict)
+
+
+def test_get_saved_window_maximized_uses_read_json_and_handles_corrupt_or_non_dict(tmp_path):
+    """get_saved_window_maximized wajib memakai read_json(..., dict) dan fallback aman."""
+    from main import get_saved_window_maximized
+
+    data_dir = tmp_path / "data"
+    data_dir.mkdir()
+    settings_file = data_dir / "settings.json"
+
+    with patch('main.get_project_root', return_value=str(tmp_path)):
+        assert get_saved_window_maximized() is False
+
+        settings_file.write_text('{corrupt json', encoding='utf-8')
+        assert get_saved_window_maximized() is False
+
+        settings_file.write_text('["list"]', encoding='utf-8')
+        assert get_saved_window_maximized() is False
+
+        settings_file.write_text('{"window_maximized": true}', encoding='utf-8')
+        assert get_saved_window_maximized() is True
+
+    with patch('main.get_project_root', return_value=str(tmp_path)), \
+         patch('main.read_json', return_value={"window_maximized": True}) as mock_read_json:
+        assert get_saved_window_maximized() is True
+        mock_read_json.assert_called_once_with(str(settings_file), dict)
+
+
+
 
 
 

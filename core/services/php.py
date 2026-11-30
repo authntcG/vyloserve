@@ -8,6 +8,7 @@ import urllib.request
 from typing import Optional
 
 # ---> IMPORT UTILITIES (DRY PRINCIPLE) <---
+from core.services.base_service import BaseService
 from core.utils.system_utils import (
     get_project_root,
     start_silent_process,
@@ -15,6 +16,7 @@ from core.utils.system_utils import (
     open_path_in_file_manager,
     kill_process_tree,
     find_external_executable,
+    install_linux_system_package,
 )
 from core.utils.file_utils import (
     read_json, download_advanced, extract_archive, safe_rmtree,
@@ -34,20 +36,22 @@ MSG_PHP_STOPPED = "backend.php.stopped"
 PHP_WIN_PATTERN = re.compile(r'(php-(\d+\.\d+\.\d+)-Win32-[a-zA-Z0-9]+-x64\.zip)')
 PHP_NIX_PATTERN = re.compile(r'(php-(\d+\.\d+\.\d+)\.tar\.gz)')
 
-class PhpManager:
+PHP_LINUX_PACKAGES = {
+    "apt": ["php", "php-cli", "php-fpm", "php-common", "php-mbstring", "php-curl", "php-xml"],
+    "dnf": ["php", "php-cli", "php-fpm", "php-common", "php-mbstring", "php-xml"],
+    "yum": ["php", "php-cli", "php-fpm", "php-common", "php-mbstring", "php-xml"],
+    "zypper": ["php8", "php8-cli", "php8-fpm", "php8-mbstring", "php8-curl", "php8-xmlreader"],
+    "pacman": ["php", "php-fpm"],
+}
+
+class PhpManager(BaseService):
     """Manager untuk siklus hidup Engine FastCGI PHP"""
     def __init__(self, api_ref):
-        self.api = api_ref
+        super().__init__(api_ref)
         self.base_dir = os.path.join(get_project_root(), 'bin', 'php')
         os.makedirs(self.base_dir, exist_ok=True)
         self.processes = {}
         self._system_php_meta_cache: dict[str, tuple[str, str]] = {}
-
-    def _log(self, msg: str, level: str = "info", args: dict = None):
-        if hasattr(self, 'api') and self.api: self.api.emit_log(msg, level, args)
-
-    def _progress(self, pct: int, msg: str, args: dict = None):
-        if hasattr(self, 'api') and self.api: self.api.emit_progress(pct, msg, args)
 
     def _parse_php_ini_info(self, php_ini_path: str):
         port, memory_limit = 9000, "Unknown"
@@ -236,42 +240,32 @@ class PhpManager:
         }
         return version_map, offline_detected
 
-    def _install_php_linux(self) -> dict:
-        pkexec = shutil.which("pkexec")
-        apt_get = shutil.which("apt-get")
-        dnf = shutil.which("dnf")
-        pacman = shutil.which("pacman")
-
-        if not pkexec:
-            return {"status": "error", "message": "backend.php.no_pkexec"}
-
+    def _emit_linux_update_start(self):
         self._log(MSG_PHP_LINUX_INSTALLING, "info")
         self._progress(20, "backend.php.linux_updating_repo")
 
+    def _install_php_linux(self) -> dict:
         try:
-            if apt_get:
-                run_silent_command([pkexec, apt_get, "update"], timeout=120)
-                self._progress(50, MSG_PHP_LINUX_INSTALLING)
-                pkgs = ["php", "php-cli", "php-fpm", "php-common", "php-mbstring", "php-curl", "php-xml"]
-                res = subprocess.run([pkexec, apt_get, "install", "-y", *pkgs], capture_output=True, text=True, timeout=120)
-            elif dnf:
-                self._progress(50, MSG_PHP_LINUX_INSTALLING)
-                pkgs = ["php", "php-cli", "php-fpm", "php-common", "php-mbstring", "php-xml"]
-                res = subprocess.run([pkexec, dnf, "install", "-y", *pkgs], capture_output=True, text=True, timeout=120)
-            elif pacman:
-                self._progress(50, MSG_PHP_LINUX_INSTALLING)
-                res = subprocess.run([pkexec, pacman, "-S", "--noconfirm", "php", "php-fpm"], capture_output=True, text=True, timeout=120)
-            else:
+            pkg_res = install_linux_system_package(
+                PHP_LINUX_PACKAGES,
+                timeout=120,
+                on_updating=self._emit_linux_update_start,
+                on_before_install=lambda: self._progress(50, MSG_PHP_LINUX_INSTALLING),
+                update_runner=run_silent_command,
+                install_runner=subprocess.run,
+            )
+            status = pkg_res["status"]
+            if status == "no_pkexec":
+                return {"status": "error", "message": "backend.php.no_pkexec"}
+            if status == "unsupported":
                 return {"status": "error", "message": "backend.php.unsupported_linux_distro"}
-
-            if res.returncode in (126, 127):
+            if status == "cancelled":
                 self._progress(0, MSG_PHP_AUTH_CANCELLED)
                 self._log(MSG_PHP_AUTH_CANCELLED, "warn")
                 return {"status": "error", "message": MSG_PHP_AUTH_CANCELLED}
-
-            if res.returncode != 0:
-                err_msg = res.stderr.strip() if res.stderr else "Installation failed"
-                self._progress(0, MSG_PHP_INSTALL_FAILED)
+            if status != "success":
+                err_msg = pkg_res.get("stderr") or "Installation failed"
+                self._progress(0, MSG_PHP_INSTALL_FAILED, {"e": err_msg[:120]})
                 return {"status": "error", "message": MSG_PHP_INSTALL_FAILED, "args": {"e": err_msg[:120]}}
 
             self._progress(100, MSG_PHP_LINUX_INSTALL_SUCCESS)

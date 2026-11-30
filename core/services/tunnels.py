@@ -8,8 +8,10 @@ import threading
 import queue
 import subprocess
 import time
-from typing import Optional, Dict, Any
+from dataclasses import dataclass
+from typing import Optional, Dict, Any, Callable, Tuple
 
+from core.services.base_service import BaseService
 from core.utils.system_utils import (
     get_project_root,
     run_silent_command,
@@ -46,9 +48,38 @@ MSG_CF_PROCESS_LOG = "backend.cloudflare.process_log"
 MSG_CF_INSTALL_SUCCESS = "backend.cloudflare.install_success"
 MSG_INSTALL_CANCELLED = "backend.tunnels.install_cancelled"
 
-class TunnelsManager:
+
+@dataclass(frozen=True)
+class _TunnelInstallSpec:
+    engine: str
+    resolve_fn: Callable[[str], "tuple[Optional[str], str]"]
+    download_fn: Callable[[str, str, Any, str], "tuple[str, Optional[dict]]"]
+    finalize_fn: Callable[[str, str, Any], Optional[dict]]
+    fetching_key: str
+    not_found_key: str
+    downloading_key: str
+    success_key: str
+    cancel_msg: str
+
+
+@dataclass(frozen=True)
+class _TunnelShareSpec:
+    exe_path: str
+    build_cmd_fn: Callable[[str], subprocess.Popen]
+    share_prefix: str
+    shares_map: Dict[str, Dict[str, Any]]
+    wait_url_fn: Callable[["queue.Queue[Optional[str]]", float], "tuple[Optional[str], bool]"]
+    start_consumer_fn: Callable[["queue.Queue[Optional[str]]", bool], None]
+    not_installed_key: str
+    start_log_key: str
+    timeout_key: str
+    url_not_found_key: str
+    active_key: str
+
+
+class TunnelsManager(BaseService):
     def __init__(self, api_ref):
-        self.api = api_ref
+        super().__init__(api_ref)
         self.base_dir = get_project_root()
         
         self.active_shares: Dict[str, Dict[str, Any]] = {}
@@ -92,11 +123,25 @@ class TunnelsManager:
     def cloudflared_exe(self):
         return os.path.join(self.cloudflared_dir, CLOUDFLARED_EXE_NAME)
 
-    def _log(self, msg: str, level: str = "info", args: dict = None):
-        if hasattr(self, 'api') and self.api: self.api.emit_log(msg, level, args)
+    def _unexpected_error_response(self, err: Exception) -> dict:
+        self._log(MSG_UNEXPECTED_ERROR, "error", {"e": str(err)})
+        res: Dict[str, Any] = {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(err)}}
+        if is_network_error(err):
+            res["is_offline"] = True
+        return res
 
-    def _progress(self, pct: int, msg: str, args: dict = None):
-        if hasattr(self, 'api') and self.api: self.api.emit_progress(pct, msg, args)
+    @staticmethod
+    def _list_active_provider_shares(shares_map: Dict[str, Dict[str, Any]]) -> list:
+        active = []
+        for sid, sdata in shares_map.items():
+            proc = sdata.get('process')
+            if proc and proc.poll() is None:
+                active.append({
+                    "id": sid,
+                    "project_id": sdata.get('project_id'),
+                    "url": sdata.get('url')
+                })
+        return active
 
     @staticmethod
     def _is_localhost_target(value: str) -> bool:
@@ -219,11 +264,7 @@ class TunnelsManager:
             self._log(success_log_key, "info", {"count": len(versions)})
             return {"status": "success", "data": versions}
         except Exception as e:
-            self._log(MSG_UNEXPECTED_ERROR, "error", {"e": str(e)})
-            res = {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
-            if is_network_error(e):
-                res["is_offline"] = True
-            return res
+            return self._unexpected_error_response(e)
 
     def get_available_zrok_versions(self) -> dict:
         target_token = "windows_amd64" if sys.platform == "win32" else "linux_amd64"
@@ -247,17 +288,7 @@ class TunnelsManager:
         return None
 
     def _list_active_shares(self) -> list:
-        active = []
-        for sid, sdata in self.active_shares.items():
-            # Check if process is still running
-            proc = sdata.get('process')
-            if proc and proc.poll() is None:
-                active.append({
-                    "id": sid,
-                    "project_id": sdata.get('project_id'),
-                    "url": sdata.get('url')
-                })
-        return active
+        return self._list_active_provider_shares(self.active_shares)
 
     def get_zrok_status(self) -> dict:
         is_installed = os.path.exists(self.zrok_exe)
@@ -317,24 +348,43 @@ class TunnelsManager:
                 return None, actual_version
         return None, actual_version
 
-    def _download_zrok_archive(self, download_url: str, archive_path: str, cancel_check=None) -> None:
-        """Unduh arsip zrok sambil melaporkan progress 0-80%."""
+    def _download_binary_stream(
+        self,
+        download_url: str,
+        dest_path: str,
+        progress_key: str,
+        cancel_check=None,
+        progress_range: Tuple[int, int] = (0, 80),
+        cancel_msg: str = "Download cancelled",
+    ) -> None:
+        base_pct, span_pct = progress_range
         req = urllib.request.Request(download_url, headers=GITHUB_API_HEADERS)
-        with urllib.request.urlopen(req, timeout=15) as response, open(archive_path, 'wb') as out_file:
+        with urllib.request.urlopen(req, timeout=15) as response, open(dest_path, 'wb') as out_file:
             total_size = int(response.info().get('Content-Length', 0))
             downloaded = 0
             block_size = 8192
             while True:
                 if cancel_check and cancel_check():
-                    raise OperationCancelledError("Zrok download cancelled")
+                    raise OperationCancelledError(cancel_msg)
                 buffer = response.read(block_size)
                 if not buffer:
                     break
                 out_file.write(buffer)
                 downloaded += len(buffer)
                 if total_size > 0:
-                    percent = int((downloaded / total_size) * 80) # Scale to 0-80%
-                    self._progress(percent, "backend.zrok.downloading", {"url": download_url})
+                    percent = base_pct + int((downloaded / total_size) * span_pct)
+                    self._progress(percent, progress_key, {"url": download_url})
+
+    def _download_zrok_archive(self, download_url: str, archive_path: str, cancel_check=None) -> None:
+        """Unduh arsip zrok sambil melaporkan progress 0-80%."""
+        self._download_binary_stream(
+            download_url,
+            archive_path,
+            "backend.zrok.downloading",
+            cancel_check=cancel_check,
+            progress_range=(0, 80),
+            cancel_msg="Zrok download cancelled",
+        )
 
     def _cleanup_cancelled_install(self, target_file: Optional[str], target_dir: Optional[str]) -> None:
         if target_file and os.path.exists(target_file):
@@ -381,50 +431,39 @@ class TunnelsManager:
         if not self._try_rename_exe_with_retries(exe_files[0], target_exe):
             self._log(MSG_UNEXPECTED_ERROR, "error", {"e": f"Failed to rename after retries: {exe_files[0]} to {target_exe}"})
 
-    def install_zrok(self, version: str = "latest") -> dict:
+    def _run_provider_install(self, spec: _TunnelInstallSpec, version: str) -> dict:
         token = InstallationManager.get_token("tunnels")
-        archive_path = None
+        target_file = None
         target_dir = None
         try:
-            self._log("backend.zrok.fetching_latest", "info")
-            self._progress(10, "backend.zrok.fetching_latest")
-            
-            download_url, actual_version = self._resolve_zrok_download_url(version)
-            
+            self._log(spec.fetching_key, "info")
+            self._progress(10, spec.fetching_key)
+
+            download_url, actual_version = spec.resolve_fn(version)
             if not download_url:
-                self._log("backend.zrok.release_not_found", "error")
-                return {"status": "error", "message": "backend.zrok.release_not_found"}
+                self._log(spec.not_found_key, "error")
+                return {"status": "error", "message": spec.not_found_key}
 
-            self._clear_engine('zrok')
-            target_dir = os.path.join(self._get_tunnel_parent_dir('zrok'), actual_version)
+            if token.is_cancelled():
+                raise OperationCancelledError(spec.cancel_msg)
+
+            self._clear_engine(spec.engine)
+            target_dir = os.path.join(self._get_tunnel_parent_dir(spec.engine), actual_version)
             os.makedirs(target_dir, exist_ok=True)
-            
-            filename = download_url.split('/')[-1]
-            archive_path = os.path.join(target_dir, filename)
 
-            self._log("backend.zrok.downloading", "info", {"url": download_url})
-            self._download_zrok_archive(download_url, archive_path, cancel_check=token.is_cancelled)
-            
-            self._log(MSG_ZROK_EXTRACTING, "info")
-            self._progress(80, MSG_ZROK_EXTRACTING)
-            
-            def ext_cb(p, msg, args=None):
-                self._progress(80 + int(p * 0.19), MSG_ZROK_EXTRACTING)
-            
-            extract_archive(archive_path, target_dir, ext_cb, cancel_check=token.is_cancelled)
-            os.remove(archive_path)
+            target_file, err_res = spec.download_fn(download_url, target_dir, token, spec.downloading_key)
+            if err_res:
+                return err_res
 
-            self._normalize_zrok_exe_name(target_dir)
+            err_res = spec.finalize_fn(target_dir, target_file, token)
+            if err_res:
+                return err_res
 
-            if not os.path.exists(os.path.join(target_dir, ZROK_EXE_NAME)):
-                self._log("backend.zrok.extract_failed", "error")
-                return {"status": "error", "message": "backend.zrok.extract_failed"}
-
-            self._progress(100, MSG_ZROK_INSTALL_SUCCESS)
-            self._log(MSG_ZROK_INSTALL_SUCCESS, "success")
-            return {"status": "success", "message": MSG_ZROK_INSTALL_SUCCESS}
+            self._progress(100, spec.success_key)
+            self._log(spec.success_key, "success")
+            return {"status": "success", "message": spec.success_key}
         except OperationCancelledError:
-            self._cleanup_cancelled_install(archive_path, target_dir)
+            self._cleanup_cancelled_install(target_file, target_dir)
             self._progress(0, MSG_INSTALL_CANCELLED)
             self._log(MSG_INSTALL_CANCELLED, "warn")
             return {"status": "cancelled", "message": MSG_INSTALL_CANCELLED}
@@ -434,6 +473,41 @@ class TunnelsManager:
             return {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
         finally:
             InstallationManager.reset("tunnels")
+
+    def install_zrok(self, version: str = "latest") -> dict:
+        def _download(download_url: str, target_dir: str, token, downloading_key: str):
+            archive_path = os.path.join(target_dir, download_url.split('/')[-1])
+            self._log(downloading_key, "info", {"url": download_url})
+            self._download_zrok_archive(download_url, archive_path, cancel_check=token.is_cancelled)
+            return archive_path, None
+
+        def _finalize(target_dir: str, archive_path: str, token):
+            self._log(MSG_ZROK_EXTRACTING, "info")
+            self._progress(80, MSG_ZROK_EXTRACTING)
+
+            def ext_cb(p, msg, args=None):
+                self._progress(80 + int(p * 0.19), MSG_ZROK_EXTRACTING)
+
+            extract_archive(archive_path, target_dir, ext_cb, cancel_check=token.is_cancelled)
+            os.remove(archive_path)
+            self._normalize_zrok_exe_name(target_dir)
+            if not os.path.exists(os.path.join(target_dir, ZROK_EXE_NAME)):
+                self._log("backend.zrok.extract_failed", "error")
+                return {"status": "error", "message": "backend.zrok.extract_failed"}
+            return None
+
+        spec = _TunnelInstallSpec(
+            engine="zrok",
+            resolve_fn=self._resolve_zrok_download_url,
+            download_fn=_download,
+            finalize_fn=_finalize,
+            fetching_key="backend.zrok.fetching_latest",
+            not_found_key="backend.zrok.release_not_found",
+            downloading_key="backend.zrok.downloading",
+            success_key=MSG_ZROK_INSTALL_SUCCESS,
+            cancel_msg="Zrok download cancelled",
+        )
+        return self._run_provider_install(spec, version)
 
     def enable_zrok(self, token: str) -> dict:
         try:
@@ -457,11 +531,7 @@ class TunnelsManager:
                 self._log("backend.zrok.enable_failed", "error", {"err": clean_err})
                 return {"status": "error", "message": "backend.zrok.enable_failed", "args": {"err": clean_err}}
         except Exception as e:
-            self._log(MSG_UNEXPECTED_ERROR, "error", {"e": str(e)})
-            res = {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
-            if is_network_error(e):
-                res["is_offline"] = True
-            return res
+            return self._unexpected_error_response(e)
 
     def disable_zrok(self) -> dict:
         try:
@@ -483,35 +553,41 @@ class TunnelsManager:
             self._log("backend.zrok.disable_failed", "error", {"err": clean_err})
             return {"status": "error", "message": "backend.zrok.disable_failed", "args": {"err": clean_err}}
         except Exception as e:
-            self._log(MSG_UNEXPECTED_ERROR, "error", {"e": str(e)})
-            res = {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
-            if is_network_error(e):
-                res["is_offline"] = True
-            return res
+            return self._unexpected_error_response(e)
+
+    def _uninstall_provider(
+        self,
+        engine: str,
+        uninstalling_key: str,
+        uninstalled_key: str,
+        shares_map: Dict[str, Dict[str, Any]],
+        stop_method_name: str,
+    ) -> dict:
+        try:
+            self._log(uninstalling_key, "info")
+            # Snapshot keys via list() karena stop_* men-delete key dari shares_map saat iterasi.
+            for share_id in list(shares_map):  # NOSONAR (python:S7504)
+                getattr(self, stop_method_name)(share_id)
+
+            self._clear_engine(engine)
+
+            self._log(uninstalled_key, "warn")
+            return {"status": "success", "message": uninstalled_key}
+        except Exception as e:
+            return self._unexpected_error_response(e)
 
     def uninstall_zrok(self) -> dict:
         """Menghentikan semua share aktif, lalu menghapus binari Zrok yang terunduh."""
-        try:
-            self._log("backend.zrok.uninstalling", "info")
-            # list() di sini WAJIB ADA, bukan redundan -- stop_zrok_share() men-delete key dari
-            # self.active_shares saat iterasi berjalan. Tanpa snapshot list(), iterasi langsung
-            # di atas dict akan raise "RuntimeError: dictionary changed size during iteration".
-            for share_id in list(self.active_shares):  # NOSONAR (python:S7504): lihat komentar di atas
-                self.stop_zrok_share(share_id)
+        return self._uninstall_provider(
+            engine="zrok",
+            uninstalling_key="backend.zrok.uninstalling",
+            uninstalled_key="backend.zrok.uninstalled",
+            shares_map=self.active_shares,
+            stop_method_name="stop_zrok_share",
+        )
 
-            self._clear_engine('zrok')
-
-            self._log("backend.zrok.uninstalled", "warn")
-            return {"status": "success", "message": "backend.zrok.uninstalled"}
-        except Exception as e:
-            self._log(MSG_UNEXPECTED_ERROR, "error", {"e": str(e)})
-            res = {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
-            if is_network_error(e):
-                res["is_offline"] = True
-            return res
-
-    def _spawn_zrok_process(self, zrok_target: str) -> subprocess.Popen:
-        cmd = [self.zrok_exe, "share", "public", zrok_target, "--headless"]
+    @staticmethod
+    def _spawn_tunnel_process(cmd: list) -> subprocess.Popen:
         return subprocess.Popen(
             cmd,
             stdout=subprocess.PIPE,
@@ -519,8 +595,11 @@ class TunnelsManager:
             stdin=subprocess.PIPE,
             creationflags=get_silent_flags(),
             text=True,
-            bufsize=1
+            bufsize=1,
         )
+
+    def _spawn_zrok_process(self, zrok_target: str) -> subprocess.Popen:
+        return self._spawn_tunnel_process([self.zrok_exe, "share", "public", zrok_target, "--headless"])
 
     @staticmethod
     def _start_stdout_reader(proc: subprocess.Popen, line_queue: "queue.Queue[Optional[str]]") -> None:
@@ -532,16 +611,20 @@ class TunnelsManager:
                 line_queue.put(None)
         threading.Thread(target=reader, daemon=True).start()
 
+    @staticmethod
+    def _drain_stdout_queue(line_queue: "queue.Queue[Optional[str]]", stdout_closed: bool, line_handler) -> None:
+        if stdout_closed:
+            return
+        while True:
+            line = line_queue.get()
+            if line is None:
+                break
+            if line.strip():
+                line_handler(line)
+
     def _start_stdout_consumer(self, line_queue: "queue.Queue[Optional[str]]", stdout_closed: bool) -> None:
         def consume_stdout():
-            if stdout_closed:
-                return
-            while True:
-                line = line_queue.get()
-                if line is None:
-                    break
-                if line.strip():
-                    self._log_zrok_line(line)
+            self._drain_stdout_queue(line_queue, stdout_closed, self._log_zrok_line)
         threading.Thread(target=consume_stdout, daemon=True).start()
 
     def _sync_apache_alias_for_share(self, target: str, public_url: str) -> None:
@@ -551,67 +634,77 @@ class TunnelsManager:
             self.api.project.update_project({"id": target, "tunnel_url": public_url})
             # update_project already calls sync_apache_vhosts and reloads Apache if needed!
 
-    def start_zrok_share(self, target: str) -> dict:
-        try:
-            if not os.path.exists(self.zrok_exe):
-                self._log(MSG_ZROK_NOT_INSTALLED, "warn")
-                return {"status": "error", "message": MSG_ZROK_NOT_INSTALLED}
+    def _clear_apache_alias_for_share(self, project_id: Optional[str]) -> None:
+        if project_id and not self._is_localhost_target(project_id) and hasattr(self.api, 'project'):
+            projects = self.api.project._read_projects()
+            project = next((p for p in projects if p['id'] == project_id), None)
+            if project and 'tunnel_url' in project:
+                del project['tunnel_url']
+                self.api.project._save_projects(projects)
+                if hasattr(self.api.project, 'sync_apache_vhosts'):
+                    self.api.project.sync_apache_vhosts()
 
-            zrok_target = self._resolve_share_target(target)
-            if not zrok_target:
+    def _start_provider_share(self, spec: _TunnelShareSpec, target: str) -> dict:
+        try:
+            if not os.path.exists(spec.exe_path):
+                self._log(spec.not_installed_key, "warn")
+                return {"status": "error", "message": spec.not_installed_key}
+
+            resolved_target = self._resolve_share_target(target)
+            if not resolved_target:
                 self._log(MSG_PROJECT_NOT_FOUND, "error")
                 return {"status": "error", "message": MSG_PROJECT_NOT_FOUND}
 
-            self._log("backend.zrok.resolved_target", "info", {"target": zrok_target})
+            self._log(spec.start_log_key, "info", {"target": resolved_target})
 
-            proc = self._spawn_zrok_process(zrok_target)
-            share_id = f"zrok_{int(time.time())}"
+            proc = spec.build_cmd_fn(resolved_target)
+            share_id = f"{spec.share_prefix}_{int(time.time())}"
             line_queue: "queue.Queue[Optional[str]]" = queue.Queue()
 
             self._start_stdout_reader(proc, line_queue)
             start_time = time.time()
-            public_url, stdout_closed = self._wait_for_zrok_url(line_queue, start_time)
+            public_url, stdout_closed = spec.wait_url_fn(line_queue, start_time)
 
             if not public_url:
                 elapsed = round(time.time() - start_time, 1)
-                self._log("backend.zrok.detect_timeout", "error", {"seconds": elapsed})
+                self._log(spec.timeout_key, "error", {"seconds": elapsed})
                 proc.kill()
-                return {"status": "error", "message": "backend.zrok.url_not_found"}
+                return {"status": "error", "message": spec.url_not_found_key}
 
-            self._start_stdout_consumer(line_queue, stdout_closed)
+            spec.start_consumer_fn(line_queue, stdout_closed)
 
-            # Save process and info
-            self.active_shares[share_id] = {
+            spec.shares_map[share_id] = {
                 "process": proc,
                 "project_id": target,
-                "url": public_url
+                "url": public_url,
             }
 
-            self._log("backend.zrok.share_active", "success", {"url": public_url})
-
+            self._log(spec.active_key, "success", {"url": public_url})
             self._sync_apache_alias_for_share(target, public_url)
 
             return {
                 "status": "success",
-                "message": "backend.zrok.share_active",
+                "message": spec.active_key,
                 "args": {"url": public_url},
                 "share_id": share_id,
-                "url": public_url
+                "url": public_url,
             }
         except Exception as e:
-            self._log(MSG_UNEXPECTED_ERROR, "error", {"e": str(e)})
-            res = {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
-            if is_network_error(e):
-                res["is_offline"] = True
-            return res
+            return self._unexpected_error_response(e)
 
-    def stop_zrok_share(self, share_id: str) -> dict:
+    def _stop_provider_share(
+        self,
+        share_id: str,
+        shares_map: Dict[str, Dict[str, Any]],
+        not_found_key: str,
+        stopped_key: str,
+    ) -> dict:
         try:
-            if share_id not in self.active_shares:
-                self._log("backend.zrok.share_not_found", "warn")
-                return {"status": "error", "message": "backend.zrok.share_not_found"}
+            if share_id not in shares_map:
+                self._log(not_found_key, "warn")
+                return {"status": "error", "message": not_found_key}
 
-            share_data = self.active_shares[share_id]
+            share_data = shares_map[share_id]
             proc = share_data.get("process")
             project_id = share_data.get("project_id")
 
@@ -619,26 +712,37 @@ class TunnelsManager:
                 proc.kill()
                 proc.wait(timeout=3)
 
-            del self.active_shares[share_id]
-            self._log("backend.zrok.share_stopped", "info")
+            del shares_map[share_id]
+            self._log(stopped_key, "info")
+            self._clear_apache_alias_for_share(project_id)
 
-            # REMOVE SERVER ALIAS FROM APACHE
-            if project_id and not self._is_localhost_target(project_id) and hasattr(self.api, 'project'):
-                projects = self.api.project._read_projects()
-                project = next((p for p in projects if p['id'] == project_id), None)
-                if project and 'tunnel_url' in project:
-                    del project['tunnel_url']
-                    self.api.project._save_projects(projects)
-                    if hasattr(self.api.project, 'sync_apache_vhosts'):
-                        self.api.project.sync_apache_vhosts()
-
-            return {"status": "success", "message": "backend.zrok.share_stopped"}
+            return {"status": "success", "message": stopped_key}
         except Exception as e:
-            self._log(MSG_UNEXPECTED_ERROR, "error", {"e": str(e)})
-            res = {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
-            if is_network_error(e):
-                res["is_offline"] = True
-            return res
+            return self._unexpected_error_response(e)
+
+    def start_zrok_share(self, target: str) -> dict:
+        spec = _TunnelShareSpec(
+            exe_path=self.zrok_exe,
+            build_cmd_fn=self._spawn_zrok_process,
+            share_prefix="zrok",
+            shares_map=self.active_shares,
+            wait_url_fn=self._wait_for_zrok_url,
+            start_consumer_fn=self._start_stdout_consumer,
+            not_installed_key=MSG_ZROK_NOT_INSTALLED,
+            start_log_key="backend.zrok.resolved_target",
+            timeout_key="backend.zrok.detect_timeout",
+            url_not_found_key="backend.zrok.url_not_found",
+            active_key="backend.zrok.share_active",
+        )
+        return self._start_provider_share(spec, target)
+
+    def stop_zrok_share(self, share_id: str) -> dict:
+        return self._stop_provider_share(
+            share_id=share_id,
+            shares_map=self.active_shares,
+            not_found_key="backend.zrok.share_not_found",
+            stopped_key="backend.zrok.share_stopped",
+        )
 
     def _resolve_share_target(self, target: str) -> str:
         if not self._is_localhost_target(target):
@@ -653,7 +757,13 @@ class TunnelsManager:
             self._log("backend.zrok.starting_share", "info", {"project": target})
             return target
 
-    def _wait_for_zrok_url(self, line_queue: "queue.Queue[Optional[str]]", start_time: float) -> tuple[Optional[str], bool]:
+    def _wait_for_tunnel_url(
+        self,
+        line_queue: "queue.Queue[Optional[str]]",
+        start_time: float,
+        on_line_fn,
+        extract_url_fn,
+    ) -> tuple[Optional[str], bool]:
         public_url = None
         stdout_closed = False
         while time.time() - start_time < ZROK_SHARE_DETECT_TIMEOUT_SECONDS:
@@ -665,16 +775,21 @@ class TunnelsManager:
             if line is None:
                 stdout_closed = True
                 break
-
             if not line.strip():
                 continue
-            self._log_zrok_line(line)
 
-            found = self._extract_zrok_public_url(line)
+            extracted = on_line_fn(line)
+            found = extract_url_fn(extracted if extracted is not None else line)
             if found:
                 public_url = found
                 break
         return public_url, stdout_closed
+
+    def _wait_for_zrok_url(self, line_queue: "queue.Queue[Optional[str]]", start_time: float) -> tuple[Optional[str], bool]:
+        def _on_line(raw_line: str):
+            self._log_zrok_line(raw_line)
+            return raw_line
+        return self._wait_for_tunnel_url(line_queue, start_time, _on_line, self._extract_zrok_public_url)
 
     # ------------------------------------------------------------------------
     # CLOUDFLARE TUNNEL (TryCloudflare)
@@ -701,16 +816,7 @@ class TunnelsManager:
         return None
 
     def _list_active_cloudflare_shares(self) -> list:
-        active = []
-        for sid, sdata in self.active_cloudflare_shares.items():
-            proc = sdata.get('process')
-            if proc and proc.poll() is None:
-                active.append({
-                    "id": sid,
-                    "project_id": sdata.get('project_id'),
-                    "url": sdata.get('url')
-                })
-        return active
+        return self._list_active_provider_shares(self.active_cloudflare_shares)
 
     def get_cloudflare_status(self) -> dict:
         is_installed = os.path.exists(self.cloudflared_exe)
@@ -749,84 +855,51 @@ class TunnelsManager:
         return None, actual_version
 
     def _download_cf_archive(self, download_url: str, target_exe: str, token) -> None:
-        req = urllib.request.Request(download_url, headers=GITHUB_API_HEADERS)
-        with urllib.request.urlopen(req, timeout=15) as response, open(target_exe, 'wb') as out_file:
-            total_size = int(response.info().get('Content-Length', 0))
-            downloaded = 0
-            block_size = 8192
-            while True:
-                if token.is_cancelled():
-                    raise OperationCancelledError("Cloudflare download cancelled")
-                buffer = response.read(block_size)
-                if not buffer:
-                    break
-                out_file.write(buffer)
-                downloaded += len(buffer)
-                if total_size > 0:
-                    percent = 10 + int((downloaded / total_size) * 80)
-                    self._progress(percent, "backend.cloudflare.downloading", {"url": download_url})
+        self._download_binary_stream(
+            download_url,
+            target_exe,
+            "backend.cloudflare.downloading",
+            cancel_check=token.is_cancelled,
+            progress_range=(10, 80),
+            cancel_msg="Cloudflare download cancelled",
+        )
 
     def install_cloudflare(self, version: str = "latest") -> dict:
-        token = InstallationManager.get_token("tunnels")
-        target_dir = None
-        target_exe = None
-        try:
-            self._log("backend.cloudflare.fetching_latest", "info")
-            self._progress(10, "backend.cloudflare.fetching_latest")
-            
-            download_url, actual_version = self._resolve_cloudflare_download_url(version)
-            if not download_url:
-                self._log("backend.cloudflare.release_not_found", "error")
-                return {"status": "error", "message": "backend.cloudflare.release_not_found"}
-
-            if token.is_cancelled():
-                raise OperationCancelledError("Cloudflare download cancelled")
-
-            self._clear_engine('cloudflared')
-            target_dir = os.path.join(self._get_tunnel_parent_dir('cloudflared'), actual_version)
-            os.makedirs(target_dir, exist_ok=True)
+        def _download(download_url: str, target_dir: str, token, downloading_key: str):
             target_exe = os.path.join(target_dir, CLOUDFLARED_EXE_NAME)
-
-            self._log("backend.cloudflare.downloading", "info", {"url": download_url})
+            self._log(downloading_key, "info", {"url": download_url})
             self._download_cf_archive(download_url, target_exe, token)
+            return target_exe, None
 
+        def _finalize(_target_dir: str, target_exe: str, _token):
             if sys.platform != 'win32':
                 try:
                     os.chmod(target_exe, 0o700)
                 except OSError:
                     pass
+            return None
 
-            self._progress(100, MSG_CF_INSTALL_SUCCESS)
-            self._log(MSG_CF_INSTALL_SUCCESS, "success")
-            return {"status": "success", "message": MSG_CF_INSTALL_SUCCESS}
-        except OperationCancelledError:
-            self._cleanup_cancelled_install(target_exe, target_dir)
-            self._progress(0, MSG_INSTALL_CANCELLED)
-            self._log(MSG_INSTALL_CANCELLED, "warn")
-            return {"status": "cancelled", "message": MSG_INSTALL_CANCELLED}
-        except Exception as e:
-            self._progress(100, MSG_UNEXPECTED_ERROR)
-            self._log(MSG_UNEXPECTED_ERROR, "error", {"e": str(e)})
-            return {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
-        finally:
-            InstallationManager.reset("tunnels")
+        spec = _TunnelInstallSpec(
+            engine="cloudflared",
+            resolve_fn=self._resolve_cloudflare_download_url,
+            download_fn=_download,
+            finalize_fn=_finalize,
+            fetching_key="backend.cloudflare.fetching_latest",
+            not_found_key="backend.cloudflare.release_not_found",
+            downloading_key="backend.cloudflare.downloading",
+            success_key=MSG_CF_INSTALL_SUCCESS,
+            cancel_msg="Cloudflare download cancelled",
+        )
+        return self._run_provider_install(spec, version)
 
     def uninstall_cloudflare(self) -> dict:
-        try:
-            self._log("backend.cloudflare.uninstalling", "info")
-            for share_id in list(self.active_cloudflare_shares):  # NOSONAR
-                self.stop_cloudflare_share(share_id)
-
-            self._clear_engine('cloudflared')
-
-            self._log("backend.cloudflare.uninstalled", "warn")
-            return {"status": "success", "message": "backend.cloudflare.uninstalled"}
-        except Exception as e:
-            self._log(MSG_UNEXPECTED_ERROR, "error", {"e": str(e)})
-            res = {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
-            if is_network_error(e):
-                res["is_offline"] = True
-            return res
+        return self._uninstall_provider(
+            engine="cloudflared",
+            uninstalling_key="backend.cloudflare.uninstalling",
+            uninstalled_key="backend.cloudflare.uninstalled",
+            shares_map=self.active_cloudflare_shares,
+            stop_method_name="stop_cloudflare_share",
+        )
 
     def _extract_cloudflare_public_url(self, line: str) -> Optional[str]:
         url_match = re.search(r"(https?://[a-z0-9.-]+\.trycloudflare\.com)", line, re.IGNORECASE)
@@ -835,140 +908,51 @@ class TunnelsManager:
         return None
 
     def _wait_for_cloudflare_url(self, line_queue: "queue.Queue[Optional[str]]", start_time: float) -> tuple[Optional[str], bool]:
-        public_url = None
-        stdout_closed = False
-        while time.time() - start_time < ZROK_SHARE_DETECT_TIMEOUT_SECONDS:
-            remaining = max(0.1, ZROK_SHARE_DETECT_TIMEOUT_SECONDS - (time.time() - start_time))
-            try:
-                line = line_queue.get(timeout=remaining)
-            except queue.Empty:
-                break
-            if line is None:
-                stdout_closed = True
-                break
-
-            if not line.strip():
-                continue
-            
-            clean_line = re.sub(ANSI_ESCAPE_REGEX, '', line).strip()
+        def _on_line(raw_line: str):
+            clean_line = _strip_ansi(raw_line)
             if clean_line:
                 self._log(MSG_CF_PROCESS_LOG, "info", {"msg": clean_line})
+            return clean_line
+        return self._wait_for_tunnel_url(line_queue, start_time, _on_line, self._extract_cloudflare_public_url)
 
-            found = self._extract_cloudflare_public_url(clean_line)
-            if found:
-                public_url = found
-                break
-        return public_url, stdout_closed
+    def _log_cloudflare_line(self, line: str) -> None:
+        clean = _strip_ansi(line)
+        if not clean:
+            return
+        is_problem = "error" in clean.lower() or "err" in clean.lower()[:10]
+        if is_problem:
+            self._log("backend.cloudflare.process_error", "error", {"msg": clean})
+        else:
+            self._log(MSG_CF_PROCESS_LOG, "info", {"msg": clean})
 
     def _consume_cloudflare_stdout(self, line_queue: "queue.Queue[Optional[str]]", stdout_closed: bool):
-        if stdout_closed: return
-        while True:
-            line = line_queue.get()
-            if line is None: break
-            clean = re.sub(ANSI_ESCAPE_REGEX, '', line).strip()
-            if clean:
-                is_problem = "error" in clean.lower() or "err" in clean.lower()[:10]
-                if is_problem:
-                    self._log("backend.cloudflare.process_error", "error", {"msg": clean})
-                else:
-                    self._log(MSG_CF_PROCESS_LOG, "info", {"msg": clean})
+        self._drain_stdout_queue(line_queue, stdout_closed, self._log_cloudflare_line)
 
     def start_cloudflare_share(self, target: str) -> dict:
-        try:
-            if not os.path.exists(self.cloudflared_exe):
-                self._log("backend.cloudflare.not_installed", "warn")
-                return {"status": "error", "message": "backend.cloudflare.not_installed"}
-
-            cloudflare_target = self._resolve_share_target(target)
-            if not cloudflare_target:
-                self._log(MSG_PROJECT_NOT_FOUND, "error")
-                return {"status": "error", "message": MSG_PROJECT_NOT_FOUND}
-
-            self._log("backend.cloudflare.starting_share", "info", {"target": cloudflare_target})
-
-            cmd = [self.cloudflared_exe, "tunnel", "--url", cloudflare_target]
-            proc = subprocess.Popen(
-                cmd,
-                stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
-                stdin=subprocess.PIPE,
-                creationflags=get_silent_flags(),
-                text=True,
-                bufsize=1
-            )
-            
-            share_id = f"cloudflare_{int(time.time())}"
-            line_queue: "queue.Queue[Optional[str]]" = queue.Queue()
-
-            self._start_stdout_reader(proc, line_queue)
-            start_time = time.time()
-            
-            public_url, stdout_closed = self._wait_for_cloudflare_url(line_queue, start_time)
-
-            if not public_url:
-                elapsed = round(time.time() - start_time, 1)
-                self._log("backend.cloudflare.detect_timeout", "error", {"seconds": elapsed})
-                proc.kill()
-                return {"status": "error", "message": "backend.cloudflare.url_not_found"}
-
-            threading.Thread(target=self._consume_cloudflare_stdout, args=(line_queue, stdout_closed), daemon=True).start()
-
-            self.active_cloudflare_shares[share_id] = {
-                "process": proc,
-                "project_id": target,
-                "url": public_url
-            }
-
-            self._log("backend.cloudflare.share_active", "success", {"url": public_url})
-            self._sync_apache_alias_for_share(target, public_url)
-
-            return {
-                "status": "success",
-                "message": "backend.cloudflare.share_active",
-                "args": {"url": public_url},
-                "share_id": share_id,
-                "url": public_url
-            }
-        except Exception as e:
-            self._log(MSG_UNEXPECTED_ERROR, "error", {"e": str(e)})
-            res = {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
-            if is_network_error(e):
-                res["is_offline"] = True
-            return res
+        spec = _TunnelShareSpec(
+            exe_path=self.cloudflared_exe,
+            build_cmd_fn=lambda resolved: self._spawn_tunnel_process([self.cloudflared_exe, "tunnel", "--url", resolved]),
+            share_prefix="cloudflare",
+            shares_map=self.active_cloudflare_shares,
+            wait_url_fn=self._wait_for_cloudflare_url,
+            start_consumer_fn=lambda q, closed: threading.Thread(
+                target=self._consume_cloudflare_stdout, args=(q, closed), daemon=True
+            ).start(),
+            not_installed_key="backend.cloudflare.not_installed",
+            start_log_key="backend.cloudflare.starting_share",
+            timeout_key="backend.cloudflare.detect_timeout",
+            url_not_found_key="backend.cloudflare.url_not_found",
+            active_key="backend.cloudflare.share_active",
+        )
+        return self._start_provider_share(spec, target)
 
     def stop_cloudflare_share(self, share_id: str) -> dict:
-        try:
-            if share_id not in self.active_cloudflare_shares:
-                self._log("backend.cloudflare.share_not_found", "warn")
-                return {"status": "error", "message": "backend.cloudflare.share_not_found"}
-
-            share_data = self.active_cloudflare_shares[share_id]
-            proc = share_data.get("process")
-            project_id = share_data.get("project_id")
-
-            if proc and proc.poll() is None:
-                proc.kill()
-                proc.wait(timeout=3)
-
-            del self.active_cloudflare_shares[share_id]
-            self._log("backend.cloudflare.share_stopped", "info")
-
-            if project_id and not self._is_localhost_target(project_id) and hasattr(self.api, 'project'):
-                projects = self.api.project._read_projects()
-                project = next((p for p in projects if p['id'] == project_id), None)
-                if project and 'tunnel_url' in project:
-                    del project['tunnel_url']
-                    self.api.project._save_projects(projects)
-                    if hasattr(self.api.project, 'sync_apache_vhosts'):
-                        self.api.project.sync_apache_vhosts()
-
-            return {"status": "success", "message": "backend.cloudflare.share_stopped"}
-        except Exception as e:
-            self._log(MSG_UNEXPECTED_ERROR, "error", {"e": str(e)})
-            res = {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
-            if is_network_error(e):
-                res["is_offline"] = True
-            return res
+        return self._stop_provider_share(
+            share_id=share_id,
+            shares_map=self.active_cloudflare_shares,
+            not_found_key="backend.cloudflare.share_not_found",
+            stopped_key="backend.cloudflare.share_stopped",
+        )
 
 
 def stop_active_tunnels(tunnels: Any) -> None:

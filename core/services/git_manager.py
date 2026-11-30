@@ -15,6 +15,7 @@ import json
 import re
 import concurrent.futures
 
+from core.services.base_service import BaseService
 from core.utils.system_utils import (
     get_project_root,
     run_silent_command,
@@ -24,6 +25,7 @@ from core.utils.system_utils import (
     find_external_executable,
     _find_via_where_cmd,
     _find_via_registry_path,
+    install_linux_system_package,
 )
 from core.utils.file_utils import (
     download_advanced, read_json, write_json,
@@ -40,24 +42,26 @@ DEFAULT_GIT_HOST = "github.com"
 DEFAULT_GITHUB_HOST = "api.github.com"
 GITHUB_API_ACCEPT_HEADER = "application/vnd.github.v3+json"
 
-class GitManager:
+GIT_LINUX_PACKAGES = {
+    "apt": ["git"],
+    "dnf": ["git"],
+    "yum": ["git"],
+    "zypper": ["git"],
+    "pacman": ["git"],
+}
+
+class GitManager(BaseService):
     """
     Manager terpusat untuk siklus hidup Git Version Control.
     """
     def __init__(self, api_ref):
-        self.api = api_ref
+        super().__init__(api_ref)
         self.root_dir = get_project_root()
         self.bin_dir = os.path.join(self.root_dir, 'bin')
         self.data_dir = os.path.join(self.root_dir, 'data')
         self.accounts_path = os.path.join(self.data_dir, 'git_accounts.json')
         os.makedirs(self.bin_dir, exist_ok=True)
         os.makedirs(self.data_dir, exist_ok=True)
-
-    def _log(self, msg: str, level: str = "info", args: dict = None):
-        if hasattr(self, 'api') and self.api: self.api.emit_log(msg, level, args)
-
-    def _progress(self, pct: int, msg: str, args: dict = None):
-        if hasattr(self, 'api') and self.api: self.api.emit_progress(pct, msg, args)
 
     @staticmethod
     def _is_matching_internal_path(path: str, clean_vylo: str) -> bool:
@@ -315,58 +319,40 @@ class GitManager:
         if token.is_cancelled():
             raise OperationCancelledError()
 
-    def _run_linux_git_pkg_install(self, pkexec: str, apt_get: Optional[str], dnf: Optional[str], pacman: Optional[str]):
-        if apt_get:
-            subprocess.run([pkexec, apt_get, "update"], capture_output=True)
-            if hasattr(self, 'api'):
-                self._progress(60, MSG_EXTRACTING_BINARY)
-            return subprocess.run([pkexec, apt_get, "install", "-y", "git"], capture_output=True, text=True)
-        if dnf:
-            if hasattr(self, 'api'):
-                self._progress(60, MSG_EXTRACTING_BINARY)
-            return subprocess.run([pkexec, dnf, "install", "-y", "git"], capture_output=True, text=True)
-        if pacman:
-            if hasattr(self, 'api'):
-                self._progress(60, MSG_EXTRACTING_BINARY)
-            return subprocess.run([pkexec, pacman, "-S", "--noconfirm", "git"], capture_output=True, text=True)
-        return None
-
     def _install_git_linux(self, version_text: str = "") -> dict:
-        pkexec = shutil.which("pkexec")
-        apt_get = shutil.which("apt-get")
-        dnf = shutil.which("dnf")
-        pacman = shutil.which("pacman")
-
-        if not pkexec:
-            return {"status": "error", "message": "backend.git.no_pkexec"}
-
-        if hasattr(self, 'api'):
+        def _on_updating():
             self._log("backend.git.install_start", "info", {"version": version_text or "system"})
             self._progress(20, "backend.git.preparing_download")
 
         try:
-            res = self._run_linux_git_pkg_install(pkexec, apt_get, dnf, pacman)
-            if res is None:
+            pkg_res = install_linux_system_package(
+                GIT_LINUX_PACKAGES,
+                timeout=120,
+                on_updating=_on_updating,
+                on_before_install=lambda: self._progress(60, MSG_EXTRACTING_BINARY),
+                update_runner=lambda cmd, timeout=120: subprocess.run(cmd, capture_output=True, timeout=timeout),
+                install_runner=subprocess.run,
+            )
+            status = pkg_res["status"]
+            if status == "no_pkexec":
+                return {"status": "error", "message": "backend.git.no_pkexec"}
+            if status == "unsupported":
                 return {"status": "error", "message": "backend.git.unsupported_linux_distro"}
-
-            if res.returncode in (126, 127):
-                if hasattr(self, 'api'):
-                    self._progress(0, MSG_INSTALL_CANCELLED)
-                    self._log(MSG_INSTALL_CANCELLED, "warn")
+            if status == "cancelled":
+                self._progress(0, MSG_INSTALL_CANCELLED)
+                self._log(MSG_INSTALL_CANCELLED, "warn")
                 return {"status": "cancelled", "message": MSG_INSTALL_CANCELLED}
+            if status != "success":
+                err_msg = pkg_res.get("stderr") or f"Distro package manager exited with code {pkg_res.get('returncode')}"
+                raise RuntimeError(err_msg)
 
-            if res.returncode != 0:
-                raise RuntimeError(res.stderr.strip() or f"Distro package manager exited with code {res.returncode}")
-
-            if hasattr(self, 'api'):
-                self._progress(100, "backend.git.install_complete")
-                self._log("backend.git.ready_to_use", "success")
+            self._progress(100, "backend.git.install_complete")
+            self._log("backend.git.ready_to_use", "success")
 
             return {"status": "success", "message": "backend.git.install_success"}
         except Exception as e:
-            if hasattr(self, 'api'):
-                self._progress(0, "backend.git.install_failed", {"e": str(e)})
-                self._log(MSG_INSTALL_ERROR, "error", {"e": str(e)})
+            self._progress(0, "backend.git.install_failed", {"e": str(e)})
+            self._log(MSG_INSTALL_ERROR, "error", {"e": str(e)})
             return {"status": "error", "message": MSG_INSTALL_ERROR, "args": {"e": str(e)}}
 
     def install_git(self, download_url: str, filename: str, version_text: str):

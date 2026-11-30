@@ -10,6 +10,7 @@ import urllib.error
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from typing import Dict, Any, List, Optional
 
+from core.services.base_service import BaseService
 from core.utils.system_utils import get_project_root, check_port_in_use
 from core.utils.file_utils import read_json, write_json
 
@@ -153,14 +154,14 @@ class _CustomThreadingHttpServer(ThreadingHTTPServer):
         super().__init__(server_address, request_handler_class)
 
 
-class WebhookInspectorManager:
+class WebhookInspectorManager(BaseService):
     """
     Manager penerima Webhook lokal dan Klien HTTP ringan (API Tester).
     Menangkap request masuk di port 8787 dan terintegrasi dengan Cloudflare Tunnel.
     """
 
     def __init__(self, api_ref):
-        self.api = api_ref
+        super().__init__(api_ref)
         self.root_dir = get_project_root()
         self.data_dir = os.path.join(self.root_dir, 'data')
         self.storage_path = os.path.join(self.data_dir, 'webhook_history.json')
@@ -188,10 +189,6 @@ class WebhookInspectorManager:
             write_json(self.storage_path, [])
         else:
             self._total_captured = len(self._read_history())
-
-    def _log(self, msg: str, level: str = "info", args: dict = None):
-        if hasattr(self, 'api') and self.api:
-            self.api.emit_log(msg, level, args)
 
     # ==========================================
     # LISTENER LIFECYCLE

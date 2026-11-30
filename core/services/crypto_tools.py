@@ -5,6 +5,8 @@ import hashlib
 import binascii
 from typing import Dict, Any, List
 
+from core.services.base_service import BaseService
+
 try:
     import bcrypt
 except ImportError:
@@ -14,18 +16,14 @@ CROCKFORD_BASE32 = "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
 MSG_INVALID_INPUT = "backend.crypto.invalid_input"
 
 
-class CryptoTools:
+class CryptoTools(BaseService):
     """
     Service for generating cryptographic hashes, Bcrypt passwords,
     UUIDs (v4 & v7), ULIDs, and text checksums.
     """
 
     def __init__(self, api=None):
-        self.api = api
-
-    def _log(self, msg: str, level: str = "info", args: dict = None) -> None:
-        if self.api and hasattr(self.api, "emit_log"):
-            self.api.emit_log(msg, level, args or {})
+        super().__init__(api)
 
     def generate_bcrypt_hash(self, plain_text: str, rounds: int = 10, prefix: str = "2y") -> Dict[str, Any]:
         """

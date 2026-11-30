@@ -164,7 +164,22 @@ def open_path_in_file_manager(target: str) -> bool:
         subprocess.Popen(['xdg-open', target])
         return True
 
-def kill_process_tree(pid: int, timeout: float = 3.0) -> bool:
+def _signal_process(proc: Any, force: bool = False) -> None:
+    try:
+        if force:
+            proc.kill()
+        else:
+            proc.terminate()
+    except psutil.Error:
+        pass
+
+
+def kill_process_tree(
+    pid: int,
+    timeout: float = 3.0,
+    include_parent: bool = True,
+    force: bool = False,
+) -> bool:
     """
     Menghentikan proses beserta seluruh child process secara aman dan bersih lintas-platform
     menggunakan psutil (menggantikan pemanggilan command shell taskkill / kill -9).
@@ -173,7 +188,7 @@ def kill_process_tree(pid: int, timeout: float = 3.0) -> bool:
         return False
     try:
         int_pid = int(pid)
-        if int_pid <= 1 or int_pid == os.getpid():
+        if int_pid <= 1 or (include_parent and int_pid == os.getpid()):
             return False
     except (ValueError, TypeError):
         return False
@@ -181,22 +196,16 @@ def kill_process_tree(pid: int, timeout: float = 3.0) -> bool:
         parent = psutil.Process(int_pid)
         children = parent.children(recursive=True)
         for child in children:
-            try:
-                child.terminate()
-            except (psutil.NoSuchProcess, psutil.AccessDenied):
-                pass
-        try:
-            parent.terminate()
-        except (psutil.NoSuchProcess, psutil.AccessDenied):
-            pass
-        _, alive = psutil.wait_procs(children + [parent], timeout=timeout)
+            _signal_process(child, force=force)
+        if include_parent:
+            _signal_process(parent, force=force)
+
+        targets = children + ([parent] if include_parent else [])
+        _, alive = psutil.wait_procs(targets, timeout=timeout)
         for p in alive:
-            try:
-                p.kill()
-            except (psutil.NoSuchProcess, psutil.AccessDenied):
-                pass
+            _signal_process(p, force=True)
         return True
-    except (psutil.NoSuchProcess, psutil.AccessDenied):
+    except psutil.Error:
         return False
     except Exception:
         return False
@@ -970,6 +979,105 @@ def check_system_service_conflict(port: int, engine: str = "") -> Optional[str]:
         except Exception:
             pass
     return None
+
+
+_LINUX_PKG_MANAGERS: Tuple[Tuple[str, str, Tuple[str, ...]], ...] = (
+    ("apt", "apt-get", ("install", "-y")),
+    ("dnf", "dnf", ("install", "-y")),
+    ("pacman", "pacman", ("-S", "--noconfirm")),
+    ("zypper", "zypper", ("install", "-y")),
+    ("yum", "yum", ("install", "-y")),
+)
+
+
+def _normalize_linux_packages(packages: Any) -> Dict[str, List[str]]:
+    if isinstance(packages, dict):
+        normalized: Dict[str, List[str]] = {}
+        for key, value in packages.items():
+            norm_key = "apt" if key == "apt-get" else str(key)
+            if isinstance(value, str):
+                pkg_list = [value] if value else []
+            else:
+                pkg_list = [str(p) for p in value if p]
+            if pkg_list:
+                normalized[norm_key] = pkg_list
+        return normalized
+
+    if isinstance(packages, str):
+        pkg_list = [packages] if packages else []
+    else:
+        pkg_list = [str(p) for p in packages if p]
+    return {mgr_key: pkg_list for mgr_key, _, _ in _LINUX_PKG_MANAGERS} if pkg_list else {}
+
+
+def _select_linux_pkg_manager(pkg_map: Dict[str, List[str]]):
+    for mgr_key, bin_name, install_args in _LINUX_PKG_MANAGERS:
+        if mgr_key not in pkg_map:
+            continue
+        mgr_bin = shutil.which(bin_name)
+        if mgr_bin:
+            return mgr_key, mgr_bin, install_args, pkg_map[mgr_key]
+    return None
+
+
+def _build_pkg_install_result(status: str, returncode: Optional[int], stderr: str, pkg_manager: Optional[str]) -> Dict[str, Any]:
+    return {
+        "status": status,
+        "returncode": returncode,
+        "stderr": stderr,
+        "pkg_manager": pkg_manager,
+    }
+
+
+def install_linux_system_package(
+    packages: Any,
+    timeout: int = 120,
+    on_updating: Optional[Any] = None,
+    on_before_install: Optional[Any] = None,
+    update_runner: Optional[Any] = None,
+    install_runner: Optional[Any] = None,
+) -> Dict[str, Any]:
+    """
+    Menginstal paket sistem Linux melalui pkexec menggunakan package manager distro
+    yang tersedia (apt-get, dnf, pacman, zypper, atau yum) dengan timeout eksplisit.
+    """
+    pkexec = shutil.which("pkexec")
+    if not pkexec:
+        return _build_pkg_install_result("no_pkexec", None, "", None)
+
+    selected = _select_linux_pkg_manager(_normalize_linux_packages(packages))
+    if not selected:
+        return _build_pkg_install_result("unsupported", None, "", None)
+
+    mgr_key, mgr_bin, install_args, pkg_list = selected
+    run_update = update_runner or run_silent_command
+    run_install = install_runner or subprocess.run
+
+    try:
+        if on_updating:
+            on_updating()
+        if mgr_key == "apt":
+            run_update([pkexec, mgr_bin, "update"], timeout=timeout)
+        if on_before_install:
+            on_before_install()
+
+        res = run_install(
+            [pkexec, mgr_bin, *install_args, *pkg_list],
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+        )
+        stderr_text = res.stderr.strip() if getattr(res, "stderr", None) else ""
+        if res.returncode in (126, 127):
+            status = "cancelled"
+        elif res.returncode != 0:
+            status = "error"
+        else:
+            status = "success"
+        return _build_pkg_install_result(status, res.returncode, stderr_text, mgr_key)
+    except Exception as e:
+        return _build_pkg_install_result("error", None, str(e), mgr_key)
+
 
 
 

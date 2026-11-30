@@ -430,6 +430,26 @@ def test_install_git_linux_auth_cancelled(git_manager):
         assert res['message'] == 'backend.git.install_cancelled'
 
 
+def test_install_git_linux_supports_zypper_and_unsupported(git_manager):
+    which_zypper = {"pkexec": "/usr/bin/pkexec", "zypper": "/usr/bin/zypper"}
+    with patch('core.services.git_manager.sys.platform', 'linux'), \
+         patch('core.utils.system_utils.shutil.which', side_effect=which_zypper.get), \
+         patch('core.services.git_manager.subprocess.run', return_value=MagicMock(returncode=0, stderr="")) as mock_run:
+        res_ok = git_manager.install_git("system", "git", "system")
+    assert res_ok["status"] == "success"
+    mock_run.assert_called_once_with(
+        ["/usr/bin/pkexec", "/usr/bin/zypper", "install", "-y", "git"],
+        capture_output=True,
+        text=True,
+        timeout=120,
+    )
+
+    with patch('core.services.git_manager.sys.platform', 'linux'), \
+         patch('core.utils.system_utils.shutil.which', side_effect=lambda x: "/usr/bin/pkexec" if x == "pkexec" else None):
+        res_unsup = git_manager.install_git("system", "git", "system")
+    assert res_unsup == {"status": "error", "message": "backend.git.unsupported_linux_distro"}
+
+
 # ==========================================
 # Unit tests for Git Account & Identity Management
 # ==========================================
@@ -1004,7 +1024,7 @@ def test_git_install_failure_never_emits_negative_progress(git_manager, mock_api
 
     mock_api.emit_progress.reset_mock()
     with patch("core.services.git_manager.shutil.which", side_effect=lambda x: f"/usr/bin/{x}" if x in ("pkexec", "apt-get") else None), \
-         patch.object(git_manager, "_run_linux_git_pkg_install", return_value=MagicMock(returncode=1, stderr="apt error")):
+         patch("core.services.git_manager.subprocess.run", side_effect=[MagicMock(returncode=0), MagicMock(returncode=1, stderr="apt error")]):
         res_linux = git_manager._install_git_linux("system")
     assert res_linux["status"] == "error"
     percents_linux = [c.args[0] for c in mock_api.emit_progress.call_args_list]

@@ -34,7 +34,9 @@ from core.utils.system_utils import (
     sync_theme_bootstrap_file,
     acquire_single_instance_lock,
     get_ipc_endpoint,
+    kill_process_tree,
 )
+from core.utils.file_utils import read_json
 from PIL import Image
 from pystray import MenuItem as item
 import webview.window
@@ -198,29 +200,16 @@ ERROR_ALREADY_EXISTS = 183
 
 # --- SINGLE INSTANCE & WINDOW MANAGEMENT ---
 
-def get_saved_theme() -> str:
+def _read_saved_settings() -> dict:
     settings_path = os.path.join(get_project_root(), 'data', 'settings.json')
-    if os.path.exists(settings_path):
-        try:
-            import json
-            with open(settings_path, 'r', encoding='utf-8') as f:
-                data = json.load(f)
-                return data.get("theme", "vyloserve-dark")
-        except Exception:
-            pass
-    return "vyloserve-dark"
+    return read_json(settings_path, dict)
+
+def get_saved_theme() -> str:
+    theme = _read_saved_settings().get("theme")
+    return theme if isinstance(theme, str) and theme.strip() else "vyloserve-dark"
 
 def get_saved_window_maximized() -> bool:
-    settings_path = os.path.join(get_project_root(), 'data', 'settings.json')
-    if os.path.exists(settings_path):
-        try:
-            import json
-            with open(settings_path, 'r', encoding='utf-8') as f:
-                data = json.load(f)
-                return bool(data.get("window_maximized", False))
-        except Exception:
-            pass
-    return False
+    return bool(_read_saved_settings().get("window_maximized", False))
 
 def get_theme_bg_color():
     theme = get_saved_theme()
@@ -437,23 +426,7 @@ class AppLifecycle:
         (misalnya subprocess runtime, child helper WebView2, dll.) diterminasi secara
         bersih sebelum proses keluar, mencegah timbulnya zombie processes.
         """
-        try:
-            import psutil
-            current_proc = psutil.Process(os.getpid())
-            children = current_proc.children(recursive=True)
-            for child in children:
-                try:
-                    child.terminate()
-                except Exception:
-                    pass
-            _, alive = psutil.wait_procs(children, timeout=0.5)
-            for child in alive:
-                try:
-                    child.kill()
-                except Exception:
-                    pass
-        except Exception:
-            pass
+        kill_process_tree(os.getpid(), timeout=0.5, include_parent=False)
 
     def perform_exit(self):
         """

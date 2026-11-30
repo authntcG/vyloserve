@@ -15,6 +15,7 @@ except ImportError:
 import ctypes
 import concurrent.futures
 
+from core.services.base_service import BaseService
 from core.utils.system_utils import (
     get_project_root,
     run_silent_command,
@@ -60,13 +61,13 @@ LINUX_PYTHON_BUILDS = {
     "3.11.18": "https://github.com/astral-sh/python-build-standalone/releases/download/20261026/cpython-3.11.18%2B20261026-x86_64-unknown-linux-gnu-install_only.tar.gz",
 }
 
-class RuntimesManager:
+class RuntimesManager(BaseService):
     """
     Manager terpusat untuk siklus hidup Runtimes & Engines Eksternal.
     Menangani Node.js, Python, Java (JDK), dan Go.
     """
     def __init__(self, api_ref):
-        self.api = api_ref
+        super().__init__(api_ref)
         self.root_dir = get_project_root()
         # Semua engine akan diinstal secara portable di dalam folder bin/
         self.bin_dir = os.path.join(self.root_dir, 'bin')
@@ -90,10 +91,10 @@ class RuntimesManager:
         write_json(self.config_file, config)
 
     def _emit_log(self, msg: str, level: str = "info", args: dict = None):
-        if hasattr(self, 'api'): self.api.emit_log(msg, level, args)
+        self._log(msg, level, args)
 
     def _emit_progress(self, percent: int, msg: str, args: dict = None):
-        if hasattr(self, 'api'): self.api.emit_progress(percent, msg, args)
+        self._progress(percent, msg, args)
     def _cleanup_failed_install(self, zip_path: str, e: Exception, name: str):
         import os
         if os.path.exists(zip_path): 

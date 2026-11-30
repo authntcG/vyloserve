@@ -11,6 +11,7 @@ import json
 from typing import Optional, Tuple, List
 
 # ---> IMPORT UTILITIES (DRY PRINCIPLE) <---
+from core.services.base_service import BaseService
 from core.utils.system_utils import (
     get_project_root,
     check_port_in_use,
@@ -18,6 +19,7 @@ from core.utils.system_utils import (
     run_silent_command,
     get_silent_flags,
     check_system_service_conflict,
+    open_path_in_file_manager,
 )
 from core.utils.file_utils import (
     read_json, write_json, download_advanced, extract_archive,
@@ -53,10 +55,10 @@ ENGINE_DISPLAY_NAMES = {"postgres": "PostgreSQL", "mysql": "MySQL", "redis": "Re
 VALID_ENGINES = ("mysql", "postgres", "redis")
 CONFIG_FILE_MAP = {"mysql": MY_INI, "redis": REDIS_CONF}
 
-class DatabaseManager:
+class DatabaseManager(BaseService):
     """Manager untuk siklus hidup Engine Database (MySQL, MariaDB, PostgreSQL, Redis)"""
     def __init__(self, api_ref):
-        self.api = api_ref
+        super().__init__(api_ref)
         self.root_dir = get_project_root()
         self.data_dir = os.path.join(self.root_dir, 'data')
         self.bin_dir = os.path.join(self.root_dir, 'bin', 'database') 
@@ -73,13 +75,6 @@ class DatabaseManager:
         os.makedirs(self.bin_dir, exist_ok=True)
         if not os.path.exists(self.config_path):
             write_json(self.config_path, [])
-
-    def _log(self, msg: str, level: str = "info", args: dict = None):
-        if hasattr(self, 'api') and self.api: self.api.emit_log(msg, level, args)
-
-    def _progress(self, percent: int, msg: str, args: dict = None):
-        if hasattr(self, 'api') and self.api:
-            self.api.emit_progress(percent, msg, args)
 
     # ---> FIX: Mengembalikan is_port_in_use dengan memanggil utility <---
     def is_port_in_use(self, port):
@@ -947,15 +942,6 @@ class DatabaseManager:
                 self._init_redis(db_obj['installDir'], db_obj['dataDir'])
         return target
 
-    @staticmethod
-    def _open_file_or_dir_os(target: str) -> None:
-        if sys.platform == 'win32':
-            os.startfile(target)
-        elif sys.platform == 'darwin':
-            subprocess.Popen(['open', target])
-        else:
-            subprocess.Popen(['xdg-open', target])
-
     def open_path(self, db_id: str, is_file: bool = False):
         db_obj = next((db for db in read_json(self.config_path) if db['id'] == db_id), None)
         if not db_obj:
@@ -966,7 +952,7 @@ class DatabaseManager:
             return {"status": "error", "message": "backend.database.target_not_created"}
 
         try:
-            self._open_file_or_dir_os(target)
+            open_path_in_file_manager(target)
             return {"status": "success", "message": "backend.database.opened_success"}
         except Exception as e:
             return {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
