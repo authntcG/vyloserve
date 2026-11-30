@@ -16,6 +16,9 @@ function ConsumerComponent() {
         enableAi,
         activeProvider,
         activeModel,
+        docModel,
+        effectiveDocModel,
+        setDocModel,
         availableModels,
         isLoadingModels,
         accountTier,
@@ -35,6 +38,8 @@ function ConsumerComponent() {
             <span data-testid="enable-ai">{String(enableAi)}</span>
             <span data-testid="active-provider">{activeProvider}</span>
             <span data-testid="active-model">{activeModel}</span>
+            <span data-testid="doc-model">{docModel}</span>
+            <span data-testid="effective-doc-model">{effectiveDocModel}</span>
             <span data-testid="is-generating">{String(isGenerating)}</span>
             <span data-testid="streaming-text">{streamingText}</span>
             <span data-testid="message-count">{messages.length}</span>
@@ -56,6 +61,9 @@ function ConsumerComponent() {
             </button>
             <button type="button" onClick={() => setActiveModel('custom-model-x')}>
                 switch-model-btn
+            </button>
+            <button type="button" onClick={() => setDocModel('gemini-3.5-pro')}>
+                switch-doc-model-btn
             </button>
             <button type="button" onClick={clearChat}>
                 clear-btn
@@ -334,6 +342,44 @@ describe('AiContext', () => {
         await waitFor(() => {
             expect(screen.getByTestId('action-state-m1')).toHaveTextContent('none');
             expect(localStorage.getItem('vylo_ai_action_states')).toBeNull();
+        });
+    });
+
+    it('manages docModel, effectiveDocModel, and resets docModel on provider change event', async () => {
+        renderWithProviders(<ConsumerComponent />);
+
+        await waitFor(() => {
+            expect(screen.getByTestId('active-model')).not.toHaveTextContent('');
+        });
+
+        // Initially docModel is empty, so effectiveDocModel falls back to activeModel
+        expect(screen.getByTestId('doc-model')).toHaveTextContent('');
+        expect(screen.getByTestId('effective-doc-model')).toHaveTextContent(
+            screen.getByTestId('active-model').textContent || ''
+        );
+
+        // Switching doc model updates docModel & saves ai_doc_model
+        fireEvent.click(screen.getByText('switch-doc-model-btn'));
+        await waitFor(() => {
+            expect(screen.getByTestId('doc-model')).toHaveTextContent('gemini-3.5-pro');
+            expect(screen.getByTestId('effective-doc-model')).toHaveTextContent('gemini-3.5-pro');
+        });
+        expect(window.pywebview!.api!.save_app_settings).toHaveBeenCalledWith({
+            ai_doc_model: 'gemini-3.5-pro',
+        });
+
+        // Provider change event without ai_doc_model resets docModel to empty
+        act(() => {
+            dispatchAppEvent('vylo_ai_settings_changed', {
+                ai_provider: 'ollama',
+                ai_model: 'llama3:latest',
+            });
+        });
+
+        await waitFor(() => {
+            expect(screen.getByTestId('active-provider')).toHaveTextContent('ollama');
+            expect(screen.getByTestId('doc-model')).toHaveTextContent('');
+            expect(screen.getByTestId('effective-doc-model')).toHaveTextContent('llama3:latest');
         });
     });
 

@@ -119,13 +119,13 @@ function DocActionBar({
     const { t } = useTranslation();
 
     return (
-        <div className="flex items-center gap-2 flex-wrap w-full min-[1233px]:w-auto min-[1233px]:shrink-0 -ml-2.5 min-[1233px]:ml-0">
+        <div className="flex items-center gap-1.5 flex-wrap w-full min-[1233px]:w-auto min-[1233px]:shrink-0">
             <button
                 type="button"
                 onClick={onCopyDoc}
                 title={t('tools.docs_reader.copy_markdown')}
                 aria-label={t('tools.docs_reader.copy_markdown')}
-                className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
+                className={`h-8 px-2.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${
                     isReaderDark
                         ? 'bg-slate-900 border-slate-800 text-slate-300 hover:text-white hover:bg-slate-800'
                         : 'bg-white border-slate-300 text-slate-700 hover:text-slate-900 hover:bg-slate-100 shadow-2xs'
@@ -144,7 +144,7 @@ function DocActionBar({
                     onClick={onToggleToc}
                     title={t('tools.docs_reader.table_of_contents')}
                     aria-label={`${t('tools.docs_reader.table_of_contents')} (${headingsCount})`}
-                    className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${getToggleBtnClass(showToc, isReaderDark)}`}
+                    className={`h-8 px-2.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${getToggleBtnClass(showToc, isReaderDark)}`}
                 >
                     <span className="material-symbols-outlined text-[16px]">format_list_bulleted</span>
                     <span>
@@ -155,7 +155,7 @@ function DocActionBar({
             <button
                 type="button"
                 onClick={onToggleTheme}
-                className={`p-1.5 rounded-lg border transition-colors flex items-center justify-center cursor-pointer ${
+                className={`h-8 w-8 rounded-lg border transition-colors flex items-center justify-center shrink-0 cursor-pointer ${
                     isReaderDark
                         ? 'bg-slate-900 border-slate-800 text-slate-400 hover:text-primary'
                         : 'bg-white border-slate-300 text-slate-600 hover:text-primary shadow-2xs'
@@ -170,7 +170,7 @@ function DocActionBar({
             <button
                 type="button"
                 onClick={onToggleFullscreen}
-                className={`p-1.5 rounded-lg border transition-colors flex items-center justify-center cursor-pointer ${
+                className={`h-8 w-8 rounded-lg border transition-colors flex items-center justify-center shrink-0 cursor-pointer ${
                     isReaderDark
                         ? 'bg-slate-900 border-slate-800 text-slate-400 hover:text-primary'
                         : 'bg-white border-slate-300 text-slate-600 hover:text-primary shadow-2xs'
@@ -188,7 +188,7 @@ function DocActionBar({
                 onClick={onToggleAiDrawer}
                 title={isCurrentFolderAiEnabled ? t('tools.docs_reader.ai_copilot') : t('tools.docs_reader.privacy_status_off')}
                 aria-label={isCurrentFolderAiEnabled ? t('tools.docs_reader.ai_copilot') : t('tools.docs_reader.privacy_status_off')}
-                className={`px-2.5 py-1.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${getToggleBtnClass(isAiDrawerOpen, isReaderDark)}`}
+                className={`h-8 px-2.5 rounded-lg border text-xs font-medium flex items-center gap-1.5 whitespace-nowrap transition-colors cursor-pointer ${getToggleBtnClass(isAiDrawerOpen, isReaderDark)}`}
             >
                 <span className="material-symbols-outlined text-[16px]">
                     {isCurrentFolderAiEnabled ? 'psychology' : 'lock'}

@@ -166,6 +166,7 @@ export function DocDockedTreePane({
 
 export interface DocPeekOverlayProps {
     readonly isPeeking: boolean;
+    readonly isPeekMounted?: boolean;
     readonly isReaderDark: boolean;
     readonly sidebarRightEdge: number;
     readonly treeData: TreeNode[];
@@ -182,6 +183,7 @@ export interface DocPeekOverlayProps {
 
 export function DocPeekOverlay({
     isPeeking,
+    isPeekMounted = false,
     isReaderDark,
     sidebarRightEdge,
     treeData,
@@ -225,12 +227,14 @@ export function DocPeekOverlay({
                 </button>
             </div>
 
-            {isPeeking && (
+            {(isPeeking || isPeekMounted) && (
                 <>
                     <button
                         type="button"
                         aria-label={t('tools.docs_reader.close_peek_drawer', 'Close peek drawer')}
-                        className="fixed inset-0 bg-black/20 z-40 transition-opacity cursor-default border-0 p-0"
+                        className={`fixed inset-0 bg-black/25 backdrop-blur-[1px] z-40 transition-opacity duration-300 cursor-default border-0 p-0 ${
+                            isPeeking ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
+                        }`}
                         onClick={onClosePeek}
                         onKeyDown={(e) => {
                             if (e.key === 'Escape') onClosePeek();
@@ -245,7 +249,11 @@ export function DocPeekOverlay({
                             width: '20rem',
                             zIndex: 50,
                         }}
-                        className="fixed bg-white dark:bg-slate-900 shadow-2xl border border-slate-200 dark:border-slate-800 rounded-xl flex flex-col p-3 animate-in slide-in-from-left duration-200"
+                        className={`fixed bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-2xl border border-slate-200/80 dark:border-slate-800/80 rounded-xl flex flex-col p-3 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                            isPeeking
+                                ? 'opacity-100 translate-x-0 scale-100 pointer-events-auto'
+                                : 'opacity-0 -translate-x-4 scale-[0.98] pointer-events-none'
+                        }`}
                         onMouseEnter={onPeekMouseEnter}
                         onMouseLeave={onPeekMouseLeave}
                     >

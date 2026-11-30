@@ -1,10 +1,14 @@
-import { useState, useEffect, useCallback, memo } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo, memo } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { useToast } from '../../../context/ToastContext';
+import { useOptionalAiAssistant, PROVIDER_MODELS } from '../../../context/AiContext';
 import DocAiInput from './DocAiInput';
+import DocAiModelSelector from './DocAiModelSelector';
 import Button from '../../../components/Button';
 import MarkdownRenderer from './MarkdownRenderer';
+import SkeletonChatMessage from '../../../components/skeleton/SkeletonChatMessage';
+import Skeleton from '../../../components/skeleton/Skeleton';
 import { copyToClipboard } from '../../../utils/clipboard';
 import { useDocumentTheme } from '../../../hooks/useDocumentTheme';
 
@@ -153,8 +157,10 @@ const handleQaChunk = (
                         ...last,
                         content: `${last.content}\n\n*(${t('common.error', 'Error')}: ${t(detail.error!) || detail.error})*`,
                     };
+                    return copy;
                 }
-                return copy;
+                const errId = detail.message_id ? `err-${detail.message_id}` : `err-${Date.now()}`;
+                return [...copy, { id: errId, role: 'assistant', content: `*(${t('common.error', 'Error')}: ${t(detail.error!) || detail.error})*` }];
             });
         }
     }
@@ -230,7 +236,7 @@ function DocSummaryTabView({
                 </div>
             )}
 
-            {!summary && !isSummaryLoading ? (
+            {!summary && !isSummaryLoading && (
                 <div className="flex-1 flex flex-col items-center justify-center p-3">
                     <div className="w-full rounded-2xl p-6 border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-center flex flex-col items-center gap-3.5 shadow-2xs">
                         <div className="w-12 h-12 rounded-xl bg-primary/10 dark:bg-primary/20 text-primary flex items-center justify-center">
@@ -254,7 +260,36 @@ function DocSummaryTabView({
                         </Button>
                     </div>
                 </div>
-            ) : (
+            )}
+            {!summary && isSummaryLoading && (
+                <div className="flex flex-col gap-2.5">
+                    <div className="flex items-center justify-between pb-1 border-b border-slate-100 dark:border-slate-800">
+                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">
+                            {t('tools.docs_reader.summary_generating')}
+                        </span>
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            icon="stop_circle"
+                            onClick={onStopGeneration}
+                        >
+                            {t('tools.docs_reader.stop_generating')}
+                        </Button>
+                    </div>
+                    <div className="text-xs text-slate-800 dark:text-slate-200 leading-relaxed bg-slate-50/70 dark:bg-slate-950/40 p-4 rounded-xl border border-slate-200/60 dark:border-slate-800/60 flex flex-col gap-3">
+                        <div className="flex items-center gap-2 text-primary font-medium text-xs">
+                            <span className="material-symbols-outlined text-[16px] animate-spin">sync</span>
+                            <span>{t('tools.docs_reader.summary_generating')}</span>
+                        </div>
+                        <Skeleton className="h-3.5 w-full rounded" />
+                        <Skeleton className="h-3.5 w-5/6 rounded" />
+                        <Skeleton className="h-3.5 w-4/6 rounded" />
+                        <Skeleton className="h-3.5 w-full rounded" />
+                        <Skeleton className="h-3.5 w-3/4 rounded" />
+                    </div>
+                </div>
+            )}
+            {Boolean(summary) && (
                 <div className="flex flex-col gap-2.5">
                     <div className="flex items-center justify-between pb-1 border-b border-slate-100 dark:border-slate-800">
                         <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">
@@ -294,7 +329,7 @@ function DocSummaryTabView({
                             )}
                         </div>
                     </div>
-                    <div className="text-xs text-slate-800 dark:text-slate-200 leading-relaxed bg-slate-50/70 dark:bg-slate-950/40 p-3 rounded-xl border border-slate-200/60 dark:border-slate-800/60">
+                    <div className="min-w-0 overflow-hidden break-words text-xs text-slate-800 dark:text-slate-200 leading-relaxed bg-slate-50/70 dark:bg-slate-950/40 p-3 rounded-xl border border-slate-200/60 dark:border-slate-800/60">
                         <MarkdownRenderer isCompact content={summary} rootPath={docPath || ''} readerTheme={readerTheme} />
                     </div>
                 </div>
@@ -330,8 +365,8 @@ function DocQaTabView({
 }: DocQaTabViewProps) {
     const { t } = useTranslation();
     return (
-        <div className="flex-1 flex flex-col min-h-0">
-            <div className="flex-1 overflow-y-auto p-3 flex flex-col gap-2.5 custom-scrollbar">
+        <div className="flex-1 flex flex-col min-h-0 min-w-0">
+            <div className="flex-1 overflow-y-auto overflow-x-hidden p-2.5 flex flex-col gap-2.5 custom-scrollbar">
                 {qaMessages.length === 0 ? (
                     <div className="flex-1 flex flex-col items-center justify-center p-3">
                         <div className="w-full rounded-2xl p-6 border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-center flex flex-col items-center gap-3.5 shadow-2xs">
@@ -375,10 +410,10 @@ function DocQaTabView({
                         msg.role === 'user' ? (
                             <div
                                 key={msg.id}
-                                className="flex flex-col gap-1 max-w-[85%] self-end group"
+                                className="flex flex-col gap-1 max-w-[85%] min-w-0 self-end group"
                             >
                                 <div className="px-3.5 py-2 rounded-2xl rounded-tr-xs bg-primary text-white text-xs leading-relaxed shadow-xs">
-                                    <p className="whitespace-pre-wrap">{msg.content}</p>
+                                    <p className="whitespace-pre-wrap break-words">{msg.content}</p>
                                 </div>
                             </div>
                         ) : (() => {
@@ -386,13 +421,13 @@ function DocQaTabView({
                             return (
                                 <div
                                     key={msg.id}
-                                    className="flex items-start gap-2 max-w-[95%] self-start group w-full"
+                                    className="flex items-start gap-2 w-full min-w-0 self-start group"
                                 >
                                     <div className="w-6 h-6 rounded-md bg-primary/10 dark:bg-primary/20 text-primary flex items-center justify-center shrink-0 mt-0.5 border border-primary/20">
                                         <span className="material-symbols-outlined text-[14px]">psychology</span>
                                     </div>
                                     <div className="flex-1 min-w-0 flex flex-col gap-1">
-                                        <div className="relative px-3.5 py-2.5 rounded-2xl rounded-tl-xs bg-white dark:bg-slate-800/95 border border-slate-200 dark:border-slate-700/70 text-slate-800 dark:text-slate-100 text-xs shadow-xs leading-relaxed">
+                                        <div className="relative px-3 py-2.5 rounded-2xl rounded-tl-xs bg-white dark:bg-slate-800/95 border border-slate-200 dark:border-slate-700/70 text-slate-800 dark:text-slate-100 text-xs shadow-xs leading-relaxed min-w-0 max-w-full overflow-hidden break-words">
                                             <MarkdownRenderer isCompact content={cleanContent} rootPath={docPath || ''} readerTheme={readerTheme} />
                                             {references.length > 0 && (
                                                 <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-700/60 flex flex-wrap items-center gap-1.5 text-[11px]">
@@ -434,6 +469,12 @@ function DocQaTabView({
                         })()
                     ))
                 )}
+
+                {isQaGenerating && (!qaMessages.length || qaMessages.at(-1)?.role === 'user') && (
+                    <div className="flex items-start gap-2 max-w-[95%] self-start w-full">
+                        <SkeletonChatMessage className="py-1" />
+                    </div>
+                )}
             </div>
 
             <DocAiInput
@@ -458,7 +499,29 @@ const DocAiDrawer = memo(function DocAiDrawer({
 }: DocAiDrawerProps) {
     const { t } = useTranslation();
     const { showToast } = useToast();
+    const aiCtx = useOptionalAiAssistant();
     const [activeTab, setActiveTab] = useState<'summary' | 'qa'>('summary');
+    const [localModelOverride, setLocalModelOverride] = useState<string>('');
+    const [isLocalRefreshingModels, setIsLocalRefreshingModels] = useState<boolean>(false);
+
+    useEffect(() => {
+        setLocalModelOverride('');
+    }, [providerInfo?.provider]);
+
+    const effectiveProvider = aiCtx?.activeProvider || providerInfo?.provider || '';
+    const effectiveModel = localModelOverride || aiCtx?.effectiveDocModel || providerInfo?.model || '';
+    const isLocal = aiCtx ? aiCtx.activeProvider === 'ollama' : Boolean(providerInfo?.is_local);
+
+    const modelOptions = useMemo(() => {
+        if (aiCtx?.availableModels && aiCtx.availableModels.length > 0) {
+            return aiCtx.availableModels;
+        }
+        const preset = PROVIDER_MODELS[effectiveProvider];
+        if (preset && preset.length > 0) {
+            return preset;
+        }
+        return effectiveModel ? [{ value: effectiveModel, label: effectiveModel }] : [];
+    }, [aiCtx?.availableModels, effectiveProvider, effectiveModel]);
 
     // Summary state
     const [summary, setSummary] = useState<string>(() => loadFolderHistory(folderPath).summary);
@@ -469,6 +532,20 @@ const DocAiDrawer = memo(function DocAiDrawer({
     // Q&A state
     const [qaMessages, setQaMessages] = useState<Message[]>(() => loadFolderHistory(folderPath).qaMessages);
     const [isQaGenerating, setIsQaGenerating] = useState<boolean>(false);
+    const qaTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const clearQaTimeout = useCallback(() => {
+        if (qaTimeoutRef.current) {
+            clearTimeout(qaTimeoutRef.current);
+            qaTimeoutRef.current = null;
+        }
+    }, []);
+
+    useEffect(() => {
+        return () => {
+            clearQaTimeout();
+        };
+    }, [clearQaTimeout]);
 
     // Sync state when folderPath changes
     useEffect(() => {
@@ -504,13 +581,16 @@ const DocAiDrawer = memo(function DocAiDrawer({
             if (isSummaryChunk) {
                 handleSummaryChunk(detail, t, setSummary, setIsSummaryLoading, setSummaryError);
             } else {
+                if (detail.chunk || detail.is_done) {
+                    clearQaTimeout();
+                }
                 handleQaChunk(detail, t, setQaMessages, setIsQaGenerating);
             }
         };
 
         window.addEventListener('vylo_doc_ai_chunk', handleChunk);
         return () => window.removeEventListener('vylo_doc_ai_chunk', handleChunk);
-    }, [activeTab, t]);
+    }, [activeTab, clearQaTimeout, t]);
 
     const handleGenerateSummary = useCallback(async () => {
         if (!isAiEnabled || !docContent.trim() || isSummaryLoading) return;
@@ -525,16 +605,24 @@ const DocAiDrawer = memo(function DocAiDrawer({
                 setIsSummaryLoading(false);
                 return;
             }
-            const res = await api.ai_doc_query('', docContent, 'summary');
+            const res = await api.ai_doc_query(
+                '',
+                docContent,
+                'summary',
+                effectiveModel,
+                effectiveProvider,
+                docPath || '',
+                folderPath || ''
+            );
             if (res?.status !== 'success') {
-                setSummaryError(t(res?.message || 'backend.error.unexpected'));
+                setSummaryError(t(res?.message || 'backend.error.unexpected', res?.args || {}) as string);
                 setIsSummaryLoading(false);
             }
         } catch (err: any) {
             setSummaryError(err?.message || t('tools.docs_reader.summary_start_failed', 'Failed to start summary generation.'));
             setIsSummaryLoading(false);
         }
-    }, [isAiEnabled, docContent, isSummaryLoading, t]);
+    }, [isAiEnabled, docContent, isSummaryLoading, effectiveModel, effectiveProvider, docPath, folderPath, t]);
 
     const handleSendQa = useCallback(async (promptText: string) => {
         if (!isAiEnabled || !docContent.trim() || isQaGenerating) return;
@@ -542,9 +630,29 @@ const DocAiDrawer = memo(function DocAiDrawer({
         setQaMessages((prev) => [...prev, userMsg]);
         setIsQaGenerating(true);
 
+        clearQaTimeout();
+        qaTimeoutRef.current = setTimeout(() => {
+            setIsQaGenerating(false);
+            setQaMessages((prev) => {
+                const last = prev.at(-1);
+                if (last?.role === 'assistant') {
+                    return prev;
+                }
+                return [
+                    ...prev,
+                    {
+                        id: `err_${Date.now()}`,
+                        role: 'assistant',
+                        content: `*(Error: ${t('tools.ai_assistant.timeout') || 'Request timed out'})*`
+                    }
+                ];
+            });
+        }, 45000);
+
         try {
             const api = (window as any).pywebview?.api;
             if (!api?.ai_doc_query) {
+                clearQaTimeout();
                 setQaMessages((prev) => [
                     ...prev,
                     { id: `err_${Date.now()}`, role: 'assistant', content: t('tools.docs_reader.backend_unavailable', 'Backend API not available.') }
@@ -552,24 +660,35 @@ const DocAiDrawer = memo(function DocAiDrawer({
                 setIsQaGenerating(false);
                 return;
             }
-            const res = await api.ai_doc_query(promptText, docContent, 'qa', '', '', docPath || '', folderPath || '');
+            const res = await api.ai_doc_query(
+                promptText,
+                docContent,
+                'qa',
+                effectiveModel,
+                effectiveProvider,
+                docPath || '',
+                folderPath || ''
+            );
             if (res?.status !== 'success') {
+                clearQaTimeout();
                 setQaMessages((prev) => [
                     ...prev,
-                    { id: `err_${Date.now()}`, role: 'assistant', content: t(res?.message || 'backend.error.unexpected') }
+                    { id: `err_${Date.now()}`, role: 'assistant', content: t(res?.message || 'backend.error.unexpected', res?.args || {}) as string }
                 ]);
                 setIsQaGenerating(false);
             }
         } catch (err: any) {
+            clearQaTimeout();
             setQaMessages((prev) => [
                 ...prev,
                 { id: `err_${Date.now()}`, role: 'assistant', content: err?.message || t('tools.docs_reader.qa_ask_failed', 'Failed to ask question.') }
             ]);
             setIsQaGenerating(false);
         }
-    }, [isAiEnabled, docContent, isQaGenerating, t, docPath, folderPath]);
+    }, [isAiEnabled, docContent, isQaGenerating, clearQaTimeout, t, effectiveModel, effectiveProvider, docPath, folderPath]);
 
     const handleStopGeneration = useCallback(async () => {
+        clearQaTimeout();
         try {
             const api = (window as any).pywebview?.api;
             if (api?.ai_abort_doc_generation) {
@@ -580,7 +699,7 @@ const DocAiDrawer = memo(function DocAiDrawer({
         }
         setIsSummaryLoading(false);
         setIsQaGenerating(false);
-    }, []);
+    }, [clearQaTimeout]);
 
     const handleCopySummary = useCallback(async () => {
         if (!summary) return;
@@ -598,7 +717,58 @@ const DocAiDrawer = memo(function DocAiDrawer({
         }
     }, [showToast, t]);
 
-    const isLocal = Boolean(providerInfo?.is_local);
+    const isStreaming = isSummaryLoading || isQaGenerating;
+
+    const handleModelChange = useCallback(async (newModel: string) => {
+        if (isStreaming || !newModel || newModel === effectiveModel) return;
+        try {
+            if (aiCtx?.setDocModel) {
+                await aiCtx.setDocModel(newModel);
+                setLocalModelOverride('');
+            } else {
+                setLocalModelOverride(newModel);
+                const api = (window as any).pywebview?.api;
+                if (api?.save_app_settings) {
+                    await api.save_app_settings({ ai_doc_model: newModel });
+                }
+            }
+            showToast(t('tools.docs_reader.ai_model_switched', { model: newModel }) as string, 'success');
+        } catch (err: any) {
+            showToast(String(err?.message || err), 'error');
+        }
+    }, [aiCtx, effectiveModel, isStreaming, showToast, t]);
+
+    const handleRefreshModels = useCallback(async () => {
+        if (isStreaming) return;
+        if (aiCtx?.fetchAvailableModels) {
+            await aiCtx.fetchAvailableModels(effectiveProvider, undefined, undefined, false);
+            return;
+        }
+        const api = (window as any).pywebview?.api;
+        if (!api?.ai_get_available_models) return;
+        setIsLocalRefreshingModels(true);
+        try {
+            const res = await api.ai_get_available_models(effectiveProvider, '', providerInfo?.base_url || '', '');
+            if (res?.status === 'success') {
+                showToast(t('ai.models_refreshed', 'Model list updated successfully.'), 'success');
+            } else {
+                showToast(t(res?.message || 'backend.ai.fetch_models_failed', res?.args || {}) as string, 'error');
+            }
+        } catch (err: any) {
+            showToast(String(err?.message || err), 'error');
+        } finally {
+            setIsLocalRefreshingModels(false);
+        }
+    }, [aiCtx, effectiveProvider, isStreaming, providerInfo?.base_url, showToast, t]);
+
+    const handleOpenAiSettings = useCallback(() => {
+        if (aiCtx?.openAiSettings) {
+            aiCtx.openAiSettings();
+        } else {
+            window.dispatchEvent(new CustomEvent('vylo_open_ai_settings'));
+        }
+    }, [aiCtx]);
+
     const readerTheme = useDocumentTheme();
 
     if (!isOpen) return null;
@@ -609,7 +779,7 @@ const DocAiDrawer = memo(function DocAiDrawer({
             className="w-full flex-1 min-h-0 flex flex-col h-full bg-white dark:bg-slate-900 shadow-xl overflow-hidden z-20"
         >
             {/* Unified Drawer Header */}
-            <div className="flex items-center justify-between px-3 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 shrink-0 gap-2">
+            <div className="flex items-center justify-between px-2.5 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 shrink-0 gap-1.5 min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
                     <span className="material-symbols-outlined text-[16px] text-primary shrink-0">
                         psychology
@@ -625,11 +795,20 @@ const DocAiDrawer = memo(function DocAiDrawer({
                     ) : (
                         <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200 dark:border-amber-800/50 shrink-0">
                             <span className="material-symbols-outlined text-[11px]">cloud</span>
-                            <span>{providerInfo?.provider?.toUpperCase() || t('tools.docs_reader.provider_cloud', 'Cloud')}</span>
+                            <span>{effectiveProvider ? effectiveProvider.toUpperCase() : t('tools.docs_reader.provider_cloud', 'Cloud')}</span>
                         </span>
                     )}
                 </div>
-                <div className="flex items-center gap-1 shrink-0">
+                <div className="flex items-center gap-0.5 shrink-0">
+                    <button
+                        type="button"
+                        onClick={handleOpenAiSettings}
+                        title={t('tools.docs_reader.ai_open_settings')}
+                        aria-label={t('tools.docs_reader.ai_open_settings')}
+                        className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-md hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                    >
+                        <span className="material-symbols-outlined text-[15px]">settings</span>
+                    </button>
                     <button
                         type="button"
                         onClick={onOpenPrivacyModal}
@@ -657,6 +836,17 @@ const DocAiDrawer = memo(function DocAiDrawer({
                 </div>
             </div>
 
+            {isAiEnabled && (
+                <DocAiModelSelector
+                    value={effectiveModel}
+                    options={modelOptions}
+                    isLoading={Boolean(aiCtx?.isLoadingModels) || isLocalRefreshingModels}
+                    isBusy={isStreaming}
+                    onChange={handleModelChange}
+                    onRefresh={handleRefreshModels}
+                />
+            )}
+
             {/* If Privacy is disabled, show Guard Screen */}
             {!isAiEnabled && <PrivacyGuardScreen onOpenPrivacyModal={onOpenPrivacyModal} />}
 
@@ -671,12 +861,12 @@ const DocAiDrawer = memo(function DocAiDrawer({
             {isAiEnabled && Boolean(docContent.trim()) && (
                 <>
                     {/* Segmented Control Tab Bar */}
-                    <div className="flex items-center justify-between px-3 py-1.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 shrink-0 gap-2">
-                        <div className="inline-flex p-0.5 rounded-lg bg-slate-200/70 dark:bg-slate-800 border border-slate-200/50 dark:border-slate-700/50">
+                    <div className="flex flex-wrap items-center justify-between px-2.5 py-1.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 shrink-0 gap-1.5 min-w-0">
+                        <div className="inline-flex items-center p-0.5 rounded-lg bg-slate-200/70 dark:bg-slate-800 border border-slate-200/50 dark:border-slate-700/50 min-w-0 max-w-full">
                             <button
                                 type="button"
                                 onClick={() => setActiveTab('summary')}
-                                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer ${
+                                className={`px-2 py-1 rounded-md text-[11px] sm:text-xs font-medium transition-all flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer ${
                                     activeTab === 'summary'
                                         ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs'
                                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -688,7 +878,7 @@ const DocAiDrawer = memo(function DocAiDrawer({
                             <button
                                 type="button"
                                 onClick={() => setActiveTab('qa')}
-                                className={`px-2.5 py-1 rounded-md text-xs font-medium transition-all flex items-center gap-1.5 cursor-pointer ${
+                                className={`px-2 py-1 rounded-md text-[11px] sm:text-xs font-medium transition-all flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer ${
                                     activeTab === 'qa'
                                         ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs'
                                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -700,7 +890,7 @@ const DocAiDrawer = memo(function DocAiDrawer({
                         </div>
 
                         {/* Trailing slot: Actions when on QA tab (Stop / Clear Chat) */}
-                        <div className="flex items-center gap-1 shrink-0">
+                        <div className="flex items-center gap-1 shrink-0 ml-auto">
                             {activeTab === 'qa' && (
                                 <>
                                     {isQaGenerating ? (
@@ -709,7 +899,7 @@ const DocAiDrawer = memo(function DocAiDrawer({
                                             onClick={handleStopGeneration}
                                             title={t('tools.docs_reader.stop_generating')}
                                             aria-label={t('tools.docs_reader.stop_generating')}
-                                            className="text-[11px] text-red-500 hover:text-red-600 dark:text-red-400 flex items-center gap-1 font-medium px-2 py-0.5 rounded hover:bg-red-50 dark:hover:bg-red-950/40 transition-colors cursor-pointer"
+                                            className="text-[11px] text-red-500 hover:text-red-600 dark:text-red-400 flex items-center gap-1 font-medium px-2 py-0.5 rounded hover:bg-red-50 dark:hover:bg-red-950/40 whitespace-nowrap transition-colors cursor-pointer"
                                         >
                                             <span aria-hidden="true" className="material-symbols-outlined text-[13px]">stop_circle</span>
                                             <span>{t('tools.docs_reader.stop_generating')}</span>
@@ -721,7 +911,7 @@ const DocAiDrawer = memo(function DocAiDrawer({
                                                 onClick={handleClearChat}
                                                 title={t('tools.docs_reader.clear_chat')}
                                                 aria-label={t('tools.docs_reader.clear_chat')}
-                                                className="text-[11px] text-slate-400 hover:text-red-500 dark:hover:text-red-400 flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+                                                className="text-[11px] text-slate-400 hover:text-red-500 dark:hover:text-red-400 flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap transition-colors cursor-pointer"
                                             >
                                                 <span aria-hidden="true" className="material-symbols-outlined text-[13px]">delete_sweep</span>
                                                 <span>{t('tools.docs_reader.clear_chat')}</span>

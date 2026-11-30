@@ -17,6 +17,8 @@ describe('MarkdownViewer Main', () => {
     beforeEach(() => {
         localStorage.clear();
         if (!window.pywebview?.api) window.pywebview = { api: {} };
+        window.pywebview!.api!.get_app_settings = vi.fn().mockResolvedValue({ status: 'success', data: {} });
+        window.pywebview!.api!.save_app_settings = vi.fn().mockResolvedValue({ status: 'success' });
     });
 
     it('renders empty state when no folder is selected', () => {
@@ -200,6 +202,21 @@ describe('MarkdownViewer Main', () => {
         await user.click(screen.getByRole('button', { name: 'tools.docs_reader.clear_recent' }));
         expect(screen.queryByText('C:\\projects\\past-docs')).not.toBeInTheDocument();
         expect(localStorage.getItem('vylo_recent_docs_folders')).toBeNull();
+        expect(window.pywebview!.api!.save_app_settings).toHaveBeenCalledWith({ md_viewer_recent_folders: [] });
+    });
+
+    it('hydrates recent folders from backend settings when localStorage is empty', async () => {
+        localStorage.clear();
+        window.pywebview!.api!.get_app_settings = vi.fn().mockResolvedValue({
+            status: 'success',
+            data: {
+                md_viewer_recent_folders: ['D:\\persisted\\docs-from-backend'],
+            },
+        });
+
+        renderWithToast(<MarkdownViewer />);
+        expect(await screen.findByText('D:\\persisted\\docs-from-backend')).toBeInTheDocument();
+        expect(JSON.parse(localStorage.getItem('vylo_recent_docs_folders') || '[]')).toContain('D:\\persisted\\docs-from-backend');
     });
 
     it('supports searching/filtering files in the tree view', async () => {
@@ -342,8 +359,10 @@ describe('MarkdownViewer Main', () => {
         expect(topBar).toHaveClass('min-[1233px]:items-center');
 
         const actionButtonsRow = copyBtn.closest('div');
-        expect(actionButtonsRow).toHaveClass('-ml-2.5');
-        expect(actionButtonsRow).toHaveClass('min-[1233px]:ml-0');
+        expect(actionButtonsRow).toHaveClass('flex-wrap');
+        expect(actionButtonsRow).toHaveClass('w-full');
+        expect(actionButtonsRow).toHaveClass('min-[1233px]:w-auto');
+        expect(actionButtonsRow).not.toHaveClass('-ml-2.5');
 
         const contentContainer = topBar?.parentElement;
         expect(contentContainer).toHaveClass('select-text');
@@ -590,11 +609,12 @@ describe('MarkdownViewer Main', () => {
 
         // Fast-forward for hover intent timer
         await waitFor(() => {
-            expect(screen.getByRole('button', { name: 'tools.docs_reader.pin_sidebar' })).toBeInTheDocument();
+            expect(screen.getAllByRole('button', { name: 'tools.docs_reader.pin_sidebar' }).length).toBeGreaterThan(0);
         });
 
         // Pin sidebar from peek overlay
-        await user.click(screen.getByRole('button', { name: 'tools.docs_reader.pin_sidebar' }));
+        const pinButtons = screen.getAllByRole('button', { name: 'tools.docs_reader.pin_sidebar' });
+        await user.click(pinButtons[0]);
         expect(screen.queryByRole('button', { name: 'tools.docs_reader.pin_sidebar' })).not.toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'tools.docs_reader.hide_sidebar' })).toBeInTheDocument();
     });
@@ -894,6 +914,67 @@ describe('MarkdownViewer Main', () => {
         } finally {
             document.body.removeChild(fakeNav);
         }
+    });
+
+    it('auto-reloads active document when refreshing directory tree without rendering header refresh button', async () => {
+        const user = userEvent.setup();
+        window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
+            status: 'success',
+            data: 'C:\\docs',
+        });
+        window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
+            status: 'success',
+            data: [{ name: 'README.md', path: 'C:\\docs\\README.md', type: 'file' }],
+        });
+        window.pywebview!.api!.md_read_file = vi.fn()
+            .mockResolvedValueOnce({ status: 'success', data: '# Tree Initial' })
+            .mockResolvedValueOnce({ status: 'success', data: '# Tree Auto Reloaded' });
+
+        renderWithToast(<MarkdownViewer />);
+        await user.click(screen.getByRole('button', { name: 'tools.docs_reader.btn_select' }));
+        expect(await screen.findByText('Tree Initial')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'tools.docs_reader.refresh_file' })).not.toBeInTheDocument();
+
+        await user.click(screen.getByRole('button', { name: 'tools.docs_reader.refresh_tree' }));
+        expect(await screen.findByText('Tree Auto Reloaded')).toBeInTheDocument();
+    });
+
+    it('updates PrivacyConsentModal providerInfo when vylo_ai_settings_changed is dispatched', async () => {
+        const user = userEvent.setup();
+        window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
+            status: 'success',
+            data: 'C:\\docs',
+        });
+        window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
+            status: 'success',
+            data: [{ name: 'README.md', path: 'C:\\docs\\README.md', type: 'file' }],
+        });
+        window.pywebview!.api!.md_read_file = vi.fn().mockResolvedValue({
+            status: 'success',
+            data: '# Doc',
+        });
+        window.pywebview!.api!.ai_get_doc_provider_info = vi.fn()
+            .mockResolvedValueOnce({
+                status: 'success',
+                data: { provider: 'ollama', model: 'llama3:latest', is_local: true, is_configured: true },
+            })
+            .mockResolvedValueOnce({
+                status: 'success',
+                data: { provider: 'gemini', model: 'gemini-3.5-flash-lite', is_local: false, is_configured: true },
+            });
+
+        renderWithToast(<MarkdownViewer />);
+        await user.click(screen.getByRole('button', { name: 'tools.docs_reader.btn_select' }));
+        expect(await screen.findByText('Doc')).toBeInTheDocument();
+
+        fireEvent(window, new CustomEvent('vylo_ai_settings_changed', { detail: { ai_provider: 'gemini' } }));
+
+        await waitFor(() => {
+            expect(window.pywebview!.api!.ai_get_doc_provider_info).toHaveBeenCalledTimes(2);
+        });
+
+        await user.click(screen.getByRole('button', { name: 'tools.docs_reader.privacy_status_off' }));
+        expect(await screen.findByText('tools.docs_reader.privacy_cloud_badge')).toBeInTheDocument();
     });
 
     it('ignores stale response from earlier slow file click when a newer file is selected rapidly', async () => {

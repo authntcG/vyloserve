@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '../../../context/ToastContext';
+import { useOptionalAiAssistant } from '../../../context/AiContext';
 import PageHeader from '../../../components/PageHeader';
 import Button from '../../../components/Button';
 import SkeletonDocument from '../../../components/skeleton/SkeletonDocument';
@@ -65,6 +66,7 @@ const findDefaultFile = (nodes: TreeNode[]): string | null => {
 export default function MarkdownViewer() {
     const { t } = useTranslation();
     const { showToast } = useToast();
+    const aiCtx = useOptionalAiAssistant();
 
     const [workspaceFolders, setWorkspaceFolders] = useState<WorkspaceFolder[]>([]);
     const [rootPath, setRootPath] = useState<string | null>(null);
@@ -73,6 +75,7 @@ export default function MarkdownViewer() {
     const [selectedFile, setSelectedFile] = useState<string | null>(null);
     const [mdContent, setMdContent] = useState<string>('');
     const [isFileLoading, setIsFileLoading] = useState<boolean>(false);
+    const [docRefreshKey, setDocRefreshKey] = useState<number>(0);
     const [isRefreshingTree, setIsRefreshingTree] = useState<boolean>(false);
     const [showToc, setShowToc] = useState<boolean>(false);
     const [tocFilter, setTocFilter] = useState<string>('');
@@ -123,8 +126,10 @@ export default function MarkdownViewer() {
     }, [isSidebarCollapsed]);
 
     const [isPeeking, setIsPeeking] = useState<boolean>(false);
+    const [isPeekMounted, setIsPeekMounted] = useState<boolean>(false);
     const peekEnterTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const peekLeaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+    const peekUnmountTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     useEffect(() => {
         isMountedRef.current = true;
@@ -133,6 +138,7 @@ export default function MarkdownViewer() {
             fileRequestIdRef.current += 1;
             if (peekEnterTimerRef.current) clearTimeout(peekEnterTimerRef.current);
             if (peekLeaveTimerRef.current) clearTimeout(peekLeaveTimerRef.current);
+            if (peekUnmountTimerRef.current) clearTimeout(peekUnmountTimerRef.current);
             if (copiedDocTimerRef.current) clearTimeout(copiedDocTimerRef.current);
         };
     }, []);
@@ -166,10 +172,15 @@ export default function MarkdownViewer() {
             clearTimeout(peekLeaveTimerRef.current);
             peekLeaveTimerRef.current = null;
         }
+        if (peekUnmountTimerRef.current) {
+            clearTimeout(peekUnmountTimerRef.current);
+            peekUnmountTimerRef.current = null;
+        }
+        setIsPeekMounted(true);
         if (!isPeeking) {
             peekEnterTimerRef.current = setTimeout(() => {
                 setIsPeeking(true);
-            }, 120);
+            }, 100);
         }
     }, [isPeeking]);
 
@@ -180,7 +191,10 @@ export default function MarkdownViewer() {
         }
         peekLeaveTimerRef.current = setTimeout(() => {
             setIsPeeking(false);
-        }, 350);
+            peekUnmountTimerRef.current = setTimeout(() => {
+                setIsPeekMounted(false);
+            }, 300);
+        }, 250);
     }, []);
 
     const handlePinSidebar = useCallback((e?: React.MouseEvent) => {
@@ -196,7 +210,12 @@ export default function MarkdownViewer() {
             clearTimeout(peekLeaveTimerRef.current);
             peekLeaveTimerRef.current = null;
         }
+        if (peekUnmountTimerRef.current) {
+            clearTimeout(peekUnmountTimerRef.current);
+            peekUnmountTimerRef.current = null;
+        }
         setIsPeeking(false);
+        setIsPeekMounted(false);
         setIsSidebarCollapsed(false);
     }, []);
 
@@ -229,8 +248,23 @@ export default function MarkdownViewer() {
             }
         };
         fetchProvider();
-        return () => { cancelled = true; };
+        window.addEventListener('vylo_ai_settings_changed', fetchProvider);
+        return () => {
+            cancelled = true;
+            window.removeEventListener('vylo_ai_settings_changed', fetchProvider);
+        };
     }, []);
+
+    const effectiveProviderInfo = useMemo(() => {
+        if (!aiCtx) return providerInfo;
+        return {
+            ...(providerInfo || {}),
+            provider: aiCtx.activeProvider,
+            model: aiCtx.effectiveDocModel,
+            is_local: aiCtx.activeProvider === 'ollama',
+            is_configured: aiCtx.hasApiKey || aiCtx.activeProvider === 'ollama',
+        };
+    }, [aiCtx, providerInfo]);
 
     const [recentFolders, setRecentFolders] = useState<string[]>(() => {
         try {
@@ -240,6 +274,31 @@ export default function MarkdownViewer() {
             return [];
         }
     });
+
+    useEffect(() => {
+        const syncRecentFromSettings = async () => {
+            try {
+                const api = (window as any).pywebview?.api;
+                if (!api?.get_app_settings) return;
+                const res = await api.get_app_settings();
+                if (res?.status === 'success' && Array.isArray(res?.data?.md_viewer_recent_folders)) {
+                    const backendFolders: string[] = res.data.md_viewer_recent_folders;
+                    setRecentFolders((prev) => {
+                        const merged = Array.from(new Set([...prev, ...backendFolders])).slice(0, 5);
+                        try {
+                            localStorage.setItem(RECENT_FOLDERS_KEY, JSON.stringify(merged));
+                        } catch {
+                            // ignore
+                        }
+                        return merged;
+                    });
+                }
+            } catch {
+                // ignore
+            }
+        };
+        syncRecentFromSettings();
+    }, []);
 
     const systemTheme = useDocumentTheme();
     const [readerTheme, setReaderTheme] = useState<'light' | 'dark'>(systemTheme);
@@ -251,20 +310,28 @@ export default function MarkdownViewer() {
 
     const saveRecentFolder = useCallback((folderPath: string) => {
         try {
-            setRecentFolders((prev) => {
-                const updated = [folderPath, ...prev.filter((f) => f !== folderPath)].slice(0, 5);
-                localStorage.setItem(RECENT_FOLDERS_KEY, JSON.stringify(updated));
-                return updated;
-            });
+            const updated = [folderPath, ...recentFolders.filter((f) => f !== folderPath)].slice(0, 5);
+            localStorage.setItem(RECENT_FOLDERS_KEY, JSON.stringify(updated));
+            setRecentFolders(updated);
+
+            const api = (window as any).pywebview?.api;
+            if (api?.save_app_settings) {
+                api.save_app_settings({ md_viewer_recent_folders: updated }).catch(() => {});
+            }
         } catch {
             // ignore
         }
-    }, []);
+    }, [recentFolders]);
 
     const handleClearRecent = () => {
         try {
             localStorage.removeItem(RECENT_FOLDERS_KEY);
             setRecentFolders([]);
+
+            const api = (window as any).pywebview?.api;
+            if (api?.save_app_settings) {
+                api.save_app_settings({ md_viewer_recent_folders: [] }).catch(() => {});
+            }
         } catch {
             // ignore
         }
@@ -399,6 +466,26 @@ export default function MarkdownViewer() {
         [workspaceFolders, selectedFile]
     );
 
+    const refreshActiveDocument = useCallback(async (targetFile: string) => {
+        const api = (window as any).pywebview?.api;
+        if (!api?.md_read_file) return;
+
+        try {
+            const res = await api.md_read_file(targetFile);
+            if (res?.status === 'success') {
+                setMdContent(res.data);
+                setDocRefreshKey((prev) => prev + 1);
+                setIsCopiedDoc(false);
+            } else {
+                const errMsg = t(res?.message || 'tools.docs_reader.file_load_error', res?.args || {}) as string;
+                showToast(errMsg, 'error');
+            }
+        } catch (err) {
+            console.error('Failed to refresh file', err);
+            showToast(t('tools.docs_reader.file_load_error'), 'error');
+        }
+    }, [showToast, t]);
+
     const handleRefreshFolder = useCallback(async (targetPath: string) => {
         try {
             const api = (window as any).pywebview?.api;
@@ -409,11 +496,14 @@ export default function MarkdownViewer() {
                 setWorkspaceFolders((prev) =>
                     prev.map((f) => (f.rootPath === targetPath ? { ...f, children: refreshedChildren } : f))
                 );
+                if (selectedFile && selectedFile.replaceAll('\\', '/').startsWith(targetPath.replaceAll('\\', '/'))) {
+                    await refreshActiveDocument(selectedFile);
+                }
             }
         } catch (err) {
             console.error('Failed to refresh folder', err);
         }
-    }, []);
+    }, [selectedFile, refreshActiveDocument]);
 
     const handleRefreshTree = async () => {
         if (!rootPath || isRefreshingTree) return;
@@ -437,6 +527,9 @@ export default function MarkdownViewer() {
                 if (treeRes?.status === 'success' && Array.isArray(treeRes.data)) {
                     setTreeData(treeRes.data);
                 }
+            }
+            if (selectedFile) {
+                await refreshActiveDocument(selectedFile);
             }
         } catch (err) {
             console.error('Failed to refresh folder tree', err);
@@ -629,6 +722,7 @@ export default function MarkdownViewer() {
                         rootPath={rootPath || ''}
                         readerTheme={readerTheme}
                         onLinkClick={handleLinkClick}
+                        refreshKey={docRefreshKey}
                     />
                 </div>
             </div>
@@ -694,7 +788,7 @@ export default function MarkdownViewer() {
                     )}
 
                     {isAiDrawerOpen && (
-                        <div className="w-full lg:col-span-4 h-full min-h-0 flex flex-col rounded-xl overflow-hidden shadow-xs border border-slate-200 dark:border-slate-800">
+                        <div className="w-full lg:col-span-4 min-w-0 h-full min-h-0 flex flex-col rounded-xl overflow-hidden shadow-xs border border-slate-200 dark:border-slate-800">
                             <DocAiDrawer
                                 isOpen={isAiDrawerOpen}
                                 onClose={() => setIsAiDrawerOpen(false)}
@@ -703,7 +797,7 @@ export default function MarkdownViewer() {
                                 folderPath={activeFolderRoot}
                                 isAiEnabled={isCurrentFolderAiEnabled}
                                 onOpenPrivacyModal={() => setIsPrivacyModalOpen(true)}
-                                providerInfo={providerInfo}
+                                providerInfo={effectiveProviderInfo}
                                 onOpenFile={handleFileClick}
                             />
                         </div>
@@ -714,6 +808,7 @@ export default function MarkdownViewer() {
             {isSidebarCollapsed && rootPath && !isFullscreen && (
                 <DocPeekOverlay
                     isPeeking={isPeeking}
+                    isPeekMounted={isPeekMounted}
                     isReaderDark={isReaderDark}
                     sidebarRightEdge={sidebarRightEdge}
                     treeData={treeData}
@@ -722,7 +817,10 @@ export default function MarkdownViewer() {
                     onPinSidebar={handlePinSidebar}
                     onPeekMouseEnter={handlePeekMouseEnter}
                     onPeekMouseLeave={handlePeekMouseLeave}
-                    onClosePeek={() => setIsPeeking(false)}
+                    onClosePeek={() => {
+                        setIsPeeking(false);
+                        setIsPeekMounted(false);
+                    }}
                     onSelectFile={handleFileClick}
                     onRemoveFolder={handleRemoveFolder}
                     onRefreshFolder={handleRefreshFolder}
@@ -748,7 +846,7 @@ export default function MarkdownViewer() {
                 onDisable={handleDisableAi}
                 isAiEnabled={isCurrentFolderAiEnabled}
                 folderPath={activeFolderRoot}
-                providerInfo={providerInfo}
+                providerInfo={effectiveProviderInfo}
             />
         </div>
     );

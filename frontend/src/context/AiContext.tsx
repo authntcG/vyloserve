@@ -81,6 +81,8 @@ export interface AiConfigContextValue {
     enableFloating: boolean;
     activeProvider: string;
     activeModel: string;
+    docModel: string;
+    effectiveDocModel: string;
     hasApiKey: boolean;
     availableModels: ModelOption[];
     isLoadingModels: boolean;
@@ -92,6 +94,7 @@ export interface AiConfigContextValue {
     setFloatingOpen: (open: boolean) => void;
     setFloatingPosition: (pos: { x: number; y: number }) => void;
     setActiveModel: (model: string) => Promise<void>;
+    setDocModel: (model: string) => Promise<void>;
     usageStats: AiUsageStats | null;
     refreshUsageStats: () => Promise<void>;
     resetUsageStats: () => Promise<void>;
@@ -141,6 +144,7 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
     const [enableFloating, setEnableFloating] = useState(true);
     const [activeProvider, setActiveProvider] = useState('gemini');
     const [currentModel, setCurrentModel] = useState('gemini-3.5-flash-lite');
+    const [docModel, setDocModelState] = useState('');
     const [hasApiKey, setHasApiKey] = useState(false);
     const [availableModels, setAvailableModels] = useState<ModelOption[]>(() => PROVIDER_MODELS['gemini'] || []);
     const [isLoadingModels, setIsLoadingModels] = useState(false);
@@ -298,17 +302,30 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
         if (!d) return;
         if (typeof d.enable_ai_assistant === 'boolean') setEnableAi(d.enable_ai_assistant);
         if (typeof d.enable_floating_ai === 'boolean') setEnableFloating(d.enable_floating_ai);
-        const prov = d.ai_provider || 'gemini';
+        const prevProv = activeProviderRef.current;
+        const prov = d.ai_provider || prevProv || 'gemini';
         if (d.ai_provider) {
             setActiveProvider(prov);
             activeProviderRef.current = prov;
         }
-        let m = d.ai_model || 'gemini-3.5-flash-lite';
-        if (prov === 'gemini' && (m === 'gemini-2.0-flash' || m === 'gemini-1.5-flash' || m === 'gemini-1.5-pro' || m === 'gemini-2.5-flash')) {
-            m = 'gemini-3.5-flash-lite';
+        const deprecatedGemini = new Set(['gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-1.5-pro', 'gemini-2.5-flash']);
+        if (d.ai_model !== undefined || d.ai_provider !== undefined) {
+            let m = d.ai_model || activeModelRef.current || 'gemini-3.5-flash-lite';
+            if (prov === 'gemini' && deprecatedGemini.has(m)) {
+                m = 'gemini-3.5-flash-lite';
+            }
+            setCurrentModel(m);
+            activeModelRef.current = m;
         }
-        setCurrentModel(m);
-        activeModelRef.current = m;
+        if (typeof d.ai_doc_model === 'string') {
+            let dm = d.ai_doc_model.trim();
+            if (prov === 'gemini' && deprecatedGemini.has(dm)) {
+                dm = 'gemini-3.5-flash-lite';
+            }
+            setDocModelState(dm);
+        } else if (d.ai_provider && d.ai_provider !== prevProv) {
+            setDocModelState('');
+        }
         if (d.ai_api_key !== undefined) {
             apiKeyRef.current = d.ai_api_key || '';
             setHasApiKey(prov === 'ollama' || Boolean(d.ai_api_key?.trim()));
@@ -369,9 +386,20 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
         }
     }, []);
 
+    const setDocModel = useCallback(async (newModel: string) => {
+        setDocModelState(newModel);
+        const api = window.pywebview?.api;
+        if (api?.save_app_settings) {
+            await api.save_app_settings({ ai_doc_model: newModel });
+            window.dispatchEvent(new CustomEvent('vylo_ai_settings_changed', { detail: { ai_doc_model: newModel } }));
+        }
+    }, []);
+
     const toggleFloatingOpen = useCallback(() => {
         setIsFloatingOpen((prev) => !prev);
     }, []);
+
+    const effectiveDocModel = docModel || currentModel;
 
     const configValue: AiConfigContextValue = useMemo(() => ({
         isFloatingOpen,
@@ -383,6 +411,8 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
         enableFloating,
         activeProvider,
         activeModel: currentModel,
+        docModel,
+        effectiveDocModel,
         hasApiKey,
         availableModels,
         isLoadingModels,
@@ -394,6 +424,7 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
         setFloatingOpen: setIsFloatingOpen,
         setFloatingPosition: updateFloatingPosition,
         setActiveModel,
+        setDocModel,
         usageStats,
         refreshUsageStats,
         resetUsageStats,
@@ -407,6 +438,8 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
         enableFloating,
         activeProvider,
         currentModel,
+        docModel,
+        effectiveDocModel,
         hasApiKey,
         availableModels,
         isLoadingModels,
@@ -417,6 +450,7 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
         toggleFloatingOpen,
         updateFloatingPosition,
         setActiveModel,
+        setDocModel,
         usageStats,
         refreshUsageStats,
         resetUsageStats,

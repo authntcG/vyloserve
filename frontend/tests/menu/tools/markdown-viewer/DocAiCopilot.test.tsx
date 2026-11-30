@@ -156,7 +156,11 @@ describe('DocAiCopilot & Privacy Guard Suite', () => {
             expect((window as any).pywebview.api.ai_doc_query).toHaveBeenCalledWith(
                 '',
                 '# Architecture\nOverview of the system',
-                'summary'
+                'summary',
+                'qwen',
+                'ollama',
+                '/path/arch.md',
+                '/path'
             );
 
             // Simulate incoming chunk
@@ -439,6 +443,184 @@ describe('DocAiCopilot & Privacy Guard Suite', () => {
 
             await user.click(chip1!);
             expect(onOpenFile).toHaveBeenCalledWith('/test/ref_folder/specs/oauth.md');
+        });
+
+        it('shows SkeletonChatMessage loading bubble while waiting for AI Q&A response', async () => {
+            const user = userEvent.setup();
+            renderWithToast(
+                <DocAiDrawer
+                    isOpen={true}
+                    onClose={vi.fn()}
+                    docContent={'# Doc'}
+                    docPath="/test/doc.md"
+                    folderPath="/test"
+                    isAiEnabled={true}
+                    onOpenPrivacyModal={vi.fn()}
+                />
+            );
+
+            await user.click(screen.getByRole('button', { name: 'tools.docs_reader.tab_qa' }));
+            const input = screen.getByRole('textbox', { name: 'tools.docs_reader.qa_placeholder' });
+            await user.type(input, 'Testing loading bubble');
+            await user.click(screen.getByRole('button', { name: 'tools.docs_reader.qa_send' }));
+
+            // Loading status skeleton should be visible
+            expect(screen.getByRole('status', { busy: true })).toBeInTheDocument();
+            expect(screen.getAllByText('ai.thinking').length).toBeGreaterThan(0);
+        });
+
+        it('displays error message bubble when stream finishes with error before receiving any chunk', async () => {
+            const user = userEvent.setup();
+            renderWithToast(
+                <DocAiDrawer
+                    isOpen={true}
+                    onClose={vi.fn()}
+                    docContent={'# Doc'}
+                    docPath="/test/doc.md"
+                    folderPath="/test"
+                    isAiEnabled={true}
+                    onOpenPrivacyModal={vi.fn()}
+                />
+            );
+
+            await user.click(screen.getByRole('button', { name: 'tools.docs_reader.tab_qa' }));
+            const input = screen.getByRole('textbox', { name: 'tools.docs_reader.qa_placeholder' });
+            await user.type(input, 'Will fail immediately');
+            await user.click(screen.getByRole('button', { name: 'tools.docs_reader.qa_send' }));
+
+            // Dispatch chunk with error directly without prior chunks
+            act(() => {
+                window.dispatchEvent(
+                    new CustomEvent('vylo_doc_ai_chunk', {
+                        detail: {
+                            is_done: true,
+                            error: 'backend.ai.quota_exceeded',
+                            message_id: 'err_qa_1',
+                        },
+                    })
+                );
+            });
+
+            // Error bubble should be rendered in message list
+            expect(await screen.findByText(/backend\.ai\.quota_exceeded/)).toBeInTheDocument();
+        });
+
+        it('renders summary skeleton loading block while isSummaryLoading is true and summary is empty', async () => {
+            const user = userEvent.setup();
+            renderWithToast(
+                <DocAiDrawer
+                    isOpen={true}
+                    onClose={vi.fn()}
+                    docContent={'# Architecture'}
+                    docPath="/test/arch.md"
+                    folderPath="/test"
+                    isAiEnabled={true}
+                    onOpenPrivacyModal={vi.fn()}
+                />
+            );
+
+            const summaryBtn = screen.getByRole('button', { name: 'tools.docs_reader.summary_btn' });
+            await user.click(summaryBtn);
+
+            // Skeleton loading block should be visible with generating label
+            expect(screen.getAllByText('tools.docs_reader.summary_generating').length).toBeGreaterThan(0);
+            expect(screen.getByRole('button', { name: 'tools.docs_reader.stop_generating' })).toBeInTheDocument();
+        });
+
+        it('renders DocAiModelSelector with accessible label, switches model via portal Select, and passes model_override', async () => {
+            const user = userEvent.setup();
+            (window as any).pywebview.api.save_app_settings = vi.fn().mockResolvedValue({ status: 'success' });
+            (window as any).pywebview.api.ai_get_available_models = vi.fn().mockResolvedValue({
+                status: 'success',
+                data: ['gemini-3.5-flash-lite', 'gemini-3.5-pro'],
+            });
+            (window as any).pywebview.api.get_app_settings = vi.fn().mockResolvedValue({
+                status: 'success',
+                data: { ai_provider: 'gemini', ai_api_key: 'test_key', ai_base_url: '' },
+            });
+
+            renderWithToast(
+                <DocAiDrawer
+                    isOpen={true}
+                    onClose={vi.fn()}
+                    docContent={'# Guide\nContent'}
+                    docPath="/test/guide.md"
+                    folderPath="/test"
+                    isAiEnabled={true}
+                    onOpenPrivacyModal={vi.fn()}
+                    providerInfo={{
+                        provider: 'gemini',
+                        model: 'gemini-3.5-flash-lite',
+                        is_local: false,
+                        is_configured: true,
+                    }}
+                />
+            );
+
+            // Accessible label associated with Select trigger
+            const selectTrigger = screen.getByLabelText('tools.docs_reader.ai_model_label');
+            expect(selectTrigger).toBeInTheDocument();
+
+            // Open Select portal and pick Gemini 3.8 Flash
+            fireEvent.click(selectTrigger);
+            const flashOption = await screen.findByRole('option', { name: 'Gemini 3.8 Flash (Latest Flagship)' });
+            fireEvent.click(flashOption);
+
+            await waitFor(() => {
+                expect((window as any).pywebview.api.save_app_settings).toHaveBeenCalledWith({
+                    ai_doc_model: 'gemini-3.8-flash',
+                });
+            });
+
+            // Trigger Summary -> passes selected model_override
+            const summaryBtn = screen.getByRole('button', { name: 'tools.docs_reader.summary_btn' });
+            await user.click(summaryBtn);
+
+            expect((window as any).pywebview.api.ai_doc_query).toHaveBeenCalledWith(
+                '',
+                '# Guide\nContent',
+                'summary',
+                'gemini-3.8-flash',
+                'gemini',
+                '/test/guide.md',
+                '/test'
+            );
+
+            // While streaming, selector is disabled
+            expect(screen.getByLabelText('tools.docs_reader.ai_model_label')).toBeDisabled();
+        });
+
+        it('supports custom model fallback option and header AI settings button', async () => {
+            const dispatchSpy = vi.spyOn(window, 'dispatchEvent');
+            renderWithToast(
+                <DocAiDrawer
+                    isOpen={true}
+                    onClose={vi.fn()}
+                    docContent={'# Custom Model'}
+                    docPath="/test/custom.md"
+                    folderPath="/test"
+                    isAiEnabled={true}
+                    onOpenPrivacyModal={vi.fn()}
+                    providerInfo={{
+                        provider: 'ollama',
+                        model: 'my-custom-finetune:latest',
+                        is_local: true,
+                        is_configured: true,
+                    }}
+                />
+            );
+
+            const selectTrigger = screen.getByLabelText('tools.docs_reader.ai_model_label');
+            expect(selectTrigger).toHaveTextContent('my-custom-finetune:latest');
+
+            const settingsBtn = screen.getByRole('button', { name: 'tools.docs_reader.ai_open_settings' });
+            fireEvent.click(settingsBtn);
+
+            const navCall = dispatchSpy.mock.calls.find(
+                (c) => (c[0] as CustomEvent)?.type === 'vylo_open_ai_settings'
+            );
+            expect(navCall).toBeDefined();
+            dispatchSpy.mockRestore();
         });
 
         it('dynamically updates MarkdownRenderer theme inside DocAiDrawer when document theme class changes', async () => {

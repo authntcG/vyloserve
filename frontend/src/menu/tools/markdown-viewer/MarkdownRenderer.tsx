@@ -37,6 +37,7 @@ interface MarkdownRendererProps {
     readonly readerTheme: 'light' | 'dark';
     readonly onLinkClick?: (href: string) => void;
     readonly isCompact?: boolean;
+    readonly refreshKey?: number;
 }
 
 interface MarkdownContextValue {
@@ -44,12 +45,14 @@ interface MarkdownContextValue {
     readonly readerTheme: 'light' | 'dark';
     readonly onLinkClick?: (href: string) => void;
     readonly isCompact?: boolean;
+    readonly refreshKey?: number;
 }
 
 const MarkdownContext = createContext<MarkdownContextValue>({
     rootPath: '',
     readerTheme: 'light',
     isCompact: false,
+    refreshKey: 0,
 });
 
 interface AdmonitionStyle {
@@ -563,7 +566,7 @@ interface ImageRendererProps {
 
 function ImageRenderer({ src, alt, ...props }: ImageRendererProps) {
     const { t } = useTranslation();
-    const { rootPath, readerTheme } = useContext(MarkdownContext);
+    const { rootPath, readerTheme, refreshKey = 0 } = useContext(MarkdownContext);
     const [imgSrc, setImgSrc] = useState<string>(src || '');
     const [isError, setIsError] = useState<boolean>(false);
 
@@ -573,6 +576,7 @@ function ImageRenderer({ src, alt, ...props }: ImageRendererProps) {
         }
 
         let isMounted = true;
+        setIsError(false);
         const fetchLocalMedia = async () => {
             try {
                 // Resolve path manually (assuming relative to rootPath or absolute)
@@ -593,7 +597,7 @@ function ImageRenderer({ src, alt, ...props }: ImageRendererProps) {
         fetchLocalMedia();
         
         return () => { isMounted = false; };
-    }, [src, rootPath]);
+    }, [src, rootPath, refreshKey]);
 
     if (isError) {
         return (
@@ -704,10 +708,10 @@ const MARKDOWN_COMPONENTS = {
 
 const REMARK_PLUGINS = [remarkGfm];
 
-const MarkdownRenderer = memo(function MarkdownRenderer({ content, rootPath, readerTheme, onLinkClick, isCompact }: MarkdownRendererProps) {
+const MarkdownRenderer = memo(function MarkdownRenderer({ content, rootPath, readerTheme, onLinkClick, isCompact, refreshKey = 0 }: MarkdownRendererProps) {
     const contextValue = useMemo<MarkdownContextValue>(
-        () => ({ rootPath, readerTheme, onLinkClick, isCompact }),
-        [rootPath, readerTheme, onLinkClick, isCompact]
+        () => ({ rootPath, readerTheme, onLinkClick, isCompact, refreshKey }),
+        [rootPath, readerTheme, onLinkClick, isCompact, refreshKey]
     );
 
     const processedContent = useMemo(() => preprocessAdmonitions(content), [content]);
