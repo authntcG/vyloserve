@@ -10,6 +10,7 @@ import FilterChips, { type FilterChipItem } from '../../../components/FilterChip
 import Select, { type SelectOption } from '../../../components/Select';
 import { useGit } from '../../../context/GitContext';
 import { useToast } from '../../../context/ToastContext';
+import { copyToClipboard } from '../../../utils/clipboard';
 
 export function GitInstallButton({
     installed,
@@ -449,10 +450,11 @@ export function GitAssignedProjectsCard() {
 
     const [visibilityFilter, setVisibilityFilter] = useState<'all' | 'private' | 'public' | 'internal'>('all');
 
-    const handleCopyUrl = (url: string) => {
+    const handleCopyUrl = async (url: string) => {
         if (!url) return;
-        navigator.clipboard.writeText(url);
-        showToast(t('tools.git.copied'), 'success');
+        if (await copyToClipboard(url)) {
+            showToast(t('tools.git.copied'), 'success');
+        }
     };
 
     const accountOptions: ReadonlyArray<SelectOption<string>> = useMemo(() => {

@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { copyToClipboard } from "../utils/clipboard";
 interface LogEntry {
     id: string;
     timestamp: string;
@@ -175,29 +176,11 @@ export default function LogsPanel() {
         }
     };
 
-    const copyLogsToClipboard = () => {
+    const copyLogsToClipboard = async () => {
         const logText = filteredLogs.map(l => `[${l.timestamp}] [${l.level.toUpperCase()}] ${l.message}`).join('\n');
-        try {
-            if (navigator.clipboard && window.isSecureContext) {
-                navigator.clipboard.writeText(logText);
-            } else {
-                // execCommand('copy') sudah deprecated, tapi ini satu-satunya fallback clipboard yang
-                // berfungsi di non-secure context (mis. window pywebview tanpa HTTPS). Tidak ada
-                // pengganti aman; dipertahankan dengan sengaja (lihat docs/known_bugs.md).
-                const textArea = document.createElement("textarea");
-                textArea.value = logText;
-                textArea.style.position = "fixed";
-                textArea.style.left = "-999999px";
-                document.body.appendChild(textArea);
-                textArea.focus();
-                textArea.select();
-                document.execCommand('copy'); // NOSONAR typescript:S1874
-                textArea.remove();
-            }
+        if (await copyToClipboard(logText)) {
             setIsCopied(true);
             setTimeout(() => setIsCopied(false), 2000);
-        } catch (err){ console.error(err);
-            console.error("Gagal menyalin log:", err);
         }
     };
 

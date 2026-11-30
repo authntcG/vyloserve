@@ -184,7 +184,7 @@ describe('AiChatMessage', () => {
         expect(confirmBtns).toHaveLength(2);
     });
 
-    it('copies clean content when clicking the message copy button', () => {
+    it('copies clean content when clicking the message copy button', async () => {
         renderMsg({
             id: 'a7',
             role: 'assistant',
@@ -196,7 +196,7 @@ describe('AiChatMessage', () => {
         fireEvent.click(copyBtn);
 
         expect(navigator.clipboard.writeText).toHaveBeenCalledWith('Here is the response without action blocks.');
-        expect(screen.getByText(/copied!/i)).toBeInTheDocument();
+        expect(await screen.findByText(/copied!/i)).toBeInTheDocument();
     });
 
     it('renders assistant message while streaming without footer copy button', () => {

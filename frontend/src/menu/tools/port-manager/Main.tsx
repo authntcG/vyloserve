@@ -348,7 +348,12 @@ export default function PortManagerMain() {
           isOpen={Boolean(killTarget)}
           onClose={() => !isKilling && setKillTarget(null)}
           title={t('tools.port_manager.modal_kill_title', 'Terminate Process')}
+          icon="warning"
           maxWidthClass="max-w-md"
+          onApply={handleKillProcess}
+          applyText={t('tools.port_manager.btn_confirm_kill', 'Kill Process')}
+          isDestructive={true}
+          isLoading={isKilling}
         >
           <div className="flex flex-col gap-4">
             <InfoBox tone="warning" icon="warning">
@@ -401,31 +406,6 @@ export default function PortManagerMain() {
               >
                 {t('tools.port_manager.label_force_kill', 'Force kill immediately (SIGKILL)')}
               </FieldLabel>
-            </div>
-
-            <div className="flex items-center justify-end gap-2 mt-2 pt-3 border-t border-slate-100 dark:border-slate-800">
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => setKillTarget(null)}
-                disabled={isKilling}
-              >
-                {t('common.cancel', 'Cancel')}
-              </Button>
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={handleKillProcess}
-                disabled={isKilling}
-                className="flex items-center gap-1.5"
-              >
-                {isKilling && (
-                  <span className="material-symbols-outlined text-[16px] animate-spin">
-                    progress_activity
-                  </span>
-                )}
-                {t('tools.port_manager.btn_confirm_kill', 'Kill Process')}
-              </Button>
             </div>
           </div>
         </Modal>

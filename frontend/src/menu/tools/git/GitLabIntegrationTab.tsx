@@ -13,6 +13,7 @@ import Select, { type SelectOption } from '../../../components/Select';
 import { useGitLab, type GitLabStatusData, type GitLabIssueItem, type GitLabProjectItem } from '../../../context/GitLabContext';
 import { useToast } from '../../../context/ToastContext';
 import GitLabAccountModal from './GitLabAccountModal';
+import { copyToClipboard } from '../../../utils/clipboard';
 
 interface GitLabIntegrationTabProps {
     readonly onStatusLoaded?: (status: GitLabStatusData) => void;
@@ -244,10 +245,11 @@ export default function GitLabIntegrationTab({ onStatusLoaded }: GitLabIntegrati
         onStatusLoaded?.(statusData);
     }, [statusData, onStatusLoaded]);
 
-    const handleCopyUrl = (url: string) => {
+    const handleCopyUrl = async (url: string) => {
         if (!url) return;
-        navigator.clipboard.writeText(url);
-        showToast(t('tools.git.copied'), 'success');
+        if (await copyToClipboard(url)) {
+            showToast(t('tools.git.copied'), 'success');
+        }
     };
 
     const accountOptions: ReadonlyArray<SelectOption<string>> = useMemo(() => {

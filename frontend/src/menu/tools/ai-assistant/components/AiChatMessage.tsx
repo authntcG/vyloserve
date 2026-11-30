@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import type { AiMessage } from '../../../../context/AiContext';
 import AiActionCard, { type VyloActionPayload } from './AiActionCard';
 import GitLabActionCard from './GitLabActionCard';
+import { copyToClipboard } from '../../../../utils/clipboard';
 
 const REMARK_PLUGINS = [remarkGfm];
 
@@ -89,10 +90,11 @@ function CodeBlock({ inline, className, children, ...props }: CodeBlockProps) {
     const lang = match ? match[1] : '';
     const codeContent = extractNodeText(children).replace(/\n$/, '');
 
-    const handleCopy = () => {
-        navigator.clipboard.writeText(codeContent);
-        setIsCopied(true);
-        setTimeout(() => setIsCopied(false), 2000);
+    const handleCopy = async () => {
+        if (await copyToClipboard(codeContent)) {
+            setIsCopied(true);
+            setTimeout(() => setIsCopied(false), 2000);
+        }
     };
 
     if (!inline && (match || codeContent.includes('\n'))) {
@@ -172,10 +174,11 @@ function UserChatMessage({ content, context, variant }: UserChatMessageProps) {
     const [isContextCopied, setIsContextCopied] = useState(false);
     const [showContext, setShowContext] = useState(false);
 
-    const handleCopyContext = (text: string) => {
-        navigator.clipboard.writeText(text);
-        setIsContextCopied(true);
-        setTimeout(() => setIsContextCopied(false), 2000);
+    const handleCopyContext = async (text: string) => {
+        if (await copyToClipboard(text)) {
+            setIsContextCopied(true);
+            setTimeout(() => setIsContextCopied(false), 2000);
+        }
     };
 
     return (
@@ -247,10 +250,11 @@ function AssistantChatMessage({ message, isStreaming, variant }: AssistantChatMe
     const { cleanContent: contentWithoutActions, actions } = extractVyloActions(message.content || '', isStreaming);
     const { cleanContent } = extractVyloSuggestions(contentWithoutActions, isStreaming);
 
-    const handleCopyMessage = (text: string) => {
-        navigator.clipboard.writeText(text);
-        setIsMessageCopied(true);
-        setTimeout(() => setIsMessageCopied(false), 2000);
+    const handleCopyMessage = async (text: string) => {
+        if (await copyToClipboard(text)) {
+            setIsMessageCopied(true);
+            setTimeout(() => setIsMessageCopied(false), 2000);
+        }
     };
 
     return (

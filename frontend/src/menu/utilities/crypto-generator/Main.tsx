@@ -8,6 +8,7 @@ import FieldLabel from '../../../components/FieldLabel';
 import InfoBox from '../../../components/InfoBox';
 import Select, { type SelectOption } from '../../../components/Select';
 import { useToast } from '../../../context/ToastContext';
+import { copyToClipboard } from '../../../utils/clipboard';
 
 export default function CryptoGeneratorMain() {
   const { t } = useTranslation();
@@ -75,10 +76,11 @@ export default function CryptoGeneratorMain() {
     { value: 'checksum', label: t('utilities.crypto_generator.tab_checksum', 'Text Checksum / Hashes') },
   ];
 
-  const handleCopy = (text: string) => {
+  const handleCopy = async (text: string) => {
     if (!text) return;
-    navigator.clipboard.writeText(text);
-    showToast(t('common.copied_to_clipboard', 'Copied to clipboard'), 'success');
+    if (await copyToClipboard(text)) {
+      showToast(t('common.copied_to_clipboard', 'Copied to clipboard'), 'success');
+    }
   };
 
   // Generate Bcrypt

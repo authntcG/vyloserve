@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm';
 import mermaid from 'mermaid';
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
 import { useTranslation } from 'react-i18next';
+import { copyToClipboard } from '../../../utils/clipboard';
 
 mermaid.initialize({
     startOnLoad: false,
@@ -452,11 +453,12 @@ const MarkdownPre = memo(function MarkdownPre({ children, ...props }: MarkdownPr
 
     const codeText = extractNodeText(codeProps?.children || children).replace(/\n$/, '');
 
-    const handleCopy = () => {
+    const handleCopy = async () => {
         if (!codeText) return;
-        navigator.clipboard.writeText(codeText);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
+        if (await copyToClipboard(codeText)) {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+        }
     };
 
     const isDark = readerTheme === 'dark';

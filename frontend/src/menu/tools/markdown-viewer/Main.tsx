@@ -10,6 +10,7 @@ import MarkdownRenderer from './MarkdownRenderer';
 import FolderTreeView, { type TreeNode, type WorkspaceFolder } from './FolderTreeView';
 import PrivacyConsentModal from './PrivacyConsentModal';
 import DocAiDrawer from './DocAiDrawer';
+import { copyToClipboard } from '../../../utils/clipboard';
 
 const RECENT_FOLDERS_KEY = 'vylo_recent_docs_folders';
 const CONSENTED_PATHS_KEY = 'vylo_docs_ai_consented_paths';
@@ -930,23 +931,19 @@ export default function MarkdownViewer() {
 
     const handleCopyDoc = useCallback(async () => {
         if (!mdContent) return;
-        try {
-            await navigator.clipboard.writeText(mdContent);
-            if (!isMountedRef.current) return;
-            setIsCopiedDoc(true);
-            showToast(t('tools.docs_reader.copy_success'), 'success');
-            if (copiedDocTimerRef.current) {
-                clearTimeout(copiedDocTimerRef.current);
-            }
-            copiedDocTimerRef.current = setTimeout(() => {
-                copiedDocTimerRef.current = null;
-                if (isMountedRef.current) {
-                    setIsCopiedDoc(false);
-                }
-            }, 2000);
-        } catch (err) {
-            console.error('Failed to copy document markdown', err);
+        const copied = await copyToClipboard(mdContent);
+        if (!copied || !isMountedRef.current) return;
+        setIsCopiedDoc(true);
+        showToast(t('tools.docs_reader.copy_success'), 'success');
+        if (copiedDocTimerRef.current) {
+            clearTimeout(copiedDocTimerRef.current);
         }
+        copiedDocTimerRef.current = setTimeout(() => {
+            copiedDocTimerRef.current = null;
+            if (isMountedRef.current) {
+                setIsCopiedDoc(false);
+            }
+        }, 2000);
     }, [mdContent, showToast, t]);
 
     // Parse Headings for TOC, excluding code blocks

@@ -3,6 +3,7 @@ import { Terminal } from "@xterm/xterm";
 import { FitAddon } from "@xterm/addon-fit";
 import TerminalContextMenu from "./TerminalContextMenu";
 import type { TerminalSession, TerminalSettings } from "../types";
+import { copyToClipboard } from "../../../../utils/clipboard";
 
 export function getTerminalBufferText(term: Terminal, maxLines: number = 1000): string {
     const buffer = term.buffer.active;
@@ -287,20 +288,22 @@ export default function TerminalInstance({
         hasSelection: false
     });
 
-    const handleCopy = useCallback(() => {
+    const handleCopy = useCallback(async () => {
         if (!termRef.current) return;
         const selection = termRef.current.getSelection();
         if (selection) {
-            navigator.clipboard.writeText(selection);
+            await copyToClipboard(selection);
         }
     }, []);
 
     const handlePaste = useCallback(() => {
-        navigator.clipboard.readText().then((text) => {
+        navigator.clipboard?.readText?.().then((text) => {
             if (text) {
                 const api = (window as any).pywebview?.api;
                 api?.send_terminal_input?.(session.id, text);
             }
+        }).catch(() => {
+            // Ignore clipboard read permission refusal
         });
     }, [session.id]);
 
@@ -401,9 +404,7 @@ export default function TerminalInstance({
             if (effectiveSettings?.copyOnSelect && term.hasSelection()) {
                 const text = term.getSelection();
                 if (text) {
-                    navigator.clipboard.writeText(text).catch(() => {
-                        // Ignore clipboard write permission refusal
-                    });
+                    void copyToClipboard(text);
                 }
             }
         });

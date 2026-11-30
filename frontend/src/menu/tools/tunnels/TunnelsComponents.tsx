@@ -6,6 +6,7 @@ import SkeletonCard from '../../../components/skeleton/SkeletonCard';
 import Button from '../../../components/Button';
 import InstalledBadge from '../../../components/InstalledBadge';
 import Select from '../../../components/Select';
+import Input from '../../../components/Input';
 import { useNetworkStatus } from '../../../context/NetworkContext';
 import {
     type ShareMode,
@@ -210,14 +211,13 @@ export function ZrokEnableForm({ token, isEnabling, onTokenChange, onEnable }: E
             <div className="flex gap-4">
                 <div className="flex-1">
                     <label htmlFor="zrok-token" className="sr-only">{t('tools.zrok.token_label')}</label>
-                    <input
+                    <Input
                         id="zrok-token"
                         type="text"
                         value={token}
                         onChange={(e) => onTokenChange(e.target.value)}
                         placeholder={t('tools.zrok.token_placeholder')}
                         disabled={!isOnline}
-                        className="w-full px-4 py-2 border rounded-lg dark:bg-slate-800 dark:border-slate-700 focus:ring-2 focus:ring-primary focus:border-primary outline-none text-slate-700 dark:text-slate-200 bg-white disabled:opacity-50"
                     />
                 </div>
                 <Button
@@ -360,13 +360,12 @@ export function ShareTargetField({
                     }}
                 />
             ) : (
-                <input
+                <Input
                     id="custom-target"
                     type="text"
                     value={customTarget}
                     onChange={(e) => onCustomTargetChange(e.target.value)}
                     placeholder="localhost:3000"
-                    className="w-full px-4 py-2 border rounded-lg dark:bg-slate-800 dark:border-slate-700 focus:ring-2 focus:ring-primary focus:border-primary outline-none text-slate-700 dark:text-slate-200 bg-white"
                 />
             )}
         </div>

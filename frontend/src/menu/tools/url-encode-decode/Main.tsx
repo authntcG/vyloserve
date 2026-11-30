@@ -4,6 +4,7 @@ import PageHeader from '../../../components/PageHeader';
 import Card from '../../../components/Card';
 import Tabs from '../../../components/Tabs';
 import { useToast } from '../../../context/ToastContext';
+import { copyToClipboard } from '../../../utils/clipboard';
 
 function safeDecode(str: string) {
     try {
@@ -70,16 +71,18 @@ export default function UrlMain() {
         }
     }, [input, mode, scope, spaceEncoding]);
 
-    const handleCopy = () => {
+    const handleCopy = async () => {
         if (!output) return;
-        navigator.clipboard.writeText(output);
-        showToast(t('tools.url.copy_success'), "success");
+        if (await copyToClipboard(output)) {
+            showToast(t('tools.url.copy_success'), "success");
+        }
     };
 
-    const handleCopyText = (text: string) => {
+    const handleCopyText = async (text: string) => {
         if (!text) return;
-        navigator.clipboard.writeText(text);
-        showToast(t('tools.url.copy_success'), "success");
+        if (await copyToClipboard(text)) {
+            showToast(t('tools.url.copy_success'), "success");
+        }
     };
 
     const handlePaste = async () => {

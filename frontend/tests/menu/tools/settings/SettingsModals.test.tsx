@@ -1,7 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { render, screen, waitFor } from '../../../test-utils';
-import { mockPywebviewApi } from '../../../test-utils';
+import { mockPywebviewApi, renderWithToast } from '../../../test-utils';
 import { ToastProvider } from '../../../../src/context/ToastContext';
 import { AlertProvider } from '../../../../src/context/AlertContext';
 import { AiProvider } from '../../../../src/context/AiContext';
@@ -369,10 +369,10 @@ describe('SettingsModals', () => {
             get_update_status: vi.fn().mockResolvedValue({ result: null, is_downloading: false, percent: 0 }),
         });
 
-        render(<SettingsModals activeModal="settings" defaultTab="updates" onClose={vi.fn()} />);
+        renderWithToast(<SettingsModals activeModal="settings" defaultTab="updates" onClose={vi.fn()} />);
 
-        const prereleaseSwitch = await screen.findByRole('switch');
-        expect(prereleaseSwitch).toHaveAttribute('aria-checked', 'false');
+        const prereleaseSwitch = await screen.findByRole('checkbox', { name: /Receive Pre-release Updates/i });
+        expect(prereleaseSwitch).not.toBeChecked();
 
         await user.click(prereleaseSwitch);
 
@@ -404,7 +404,7 @@ describe('SettingsModals', () => {
             get_update_status: vi.fn().mockResolvedValue({ result: null, is_downloading: false, percent: 0 }),
         });
 
-        render(<SettingsModals activeModal="settings" defaultTab="updates" onClose={vi.fn()} />);
+        renderWithToast(<SettingsModals activeModal="settings" defaultTab="updates" onClose={vi.fn()} />);
 
         const checkBtn = await screen.findByRole('button', { name: /Check for Updates/i });
         await user.click(checkBtn);
@@ -452,7 +452,7 @@ describe('SettingsModals', () => {
             get_update_status: vi.fn().mockResolvedValue({ result: null, is_downloading: false, percent: 0 }),
         });
 
-        render(<SettingsModals activeModal="settings" defaultTab="updates" onClose={vi.fn()} />);
+        renderWithToast(<SettingsModals activeModal="settings" defaultTab="updates" onClose={vi.fn()} />);
 
         const checkBtn = await screen.findByRole('button', { name: /Check for Updates/i });
         await user.click(checkBtn);
@@ -521,19 +521,51 @@ describe('SettingsModals', () => {
                 save_app_settings: vi.fn().mockRejectedValue(new Error('save failed')),
             });
 
-            const { unmount } = render(<SettingsModals activeModal="settings" defaultTab="updates" onClose={vi.fn()} />);
+            const { unmount } = renderWithToast(<SettingsModals activeModal="settings" defaultTab="updates" onClose={vi.fn()} />);
 
-            const prereleaseSwitch = await screen.findByRole('switch');
-            expect(prereleaseSwitch).toHaveAttribute('aria-checked', 'false');
+            const prereleaseSwitch = await screen.findByRole('checkbox', { name: /Receive Pre-release Updates/i });
+            expect(prereleaseSwitch).not.toBeChecked();
 
             await user.click(prereleaseSwitch);
             await waitFor(() => {
-                expect(prereleaseSwitch).toHaveAttribute('aria-checked', 'false');
+                expect(prereleaseSwitch).not.toBeChecked();
             });
 
             unmount();
         } finally {
             consoleErrorSpy.mockRestore();
         }
+    });
+
+    it('cancels update download via AlertProvider confirm modal instead of window.confirm', async () => {
+        const user = userEvent.setup();
+        const cancelInstallation = vi.fn().mockResolvedValue({ status: 'success' });
+        const confirmSpy = vi.spyOn(window, 'confirm');
+
+        mockPywebviewApi({
+            get_app_settings: vi.fn().mockResolvedValue({ status: 'success', data: {} }),
+            get_update_status: vi.fn().mockResolvedValue({
+                result: { status: 'success', is_update_available: true, version: '2.0.0', changelog: 'v2' },
+                is_downloading: true,
+                progress_percent: 45,
+                progress_text: 'backend.updater.downloading',
+            }),
+            cancel_installation: cancelInstallation,
+        });
+
+        renderWithToast(<SettingsModals activeModal="settings" defaultTab="updates" onClose={vi.fn()} />);
+
+        const cancelBtn = await screen.findByRole('button', { name: /common\.cancel|Cancel/i });
+        await user.click(cancelBtn);
+
+        expect(confirmSpy).not.toHaveBeenCalled();
+        expect(await screen.findByText('Are you sure you want to cancel the update download?')).toBeInTheDocument();
+
+        await user.click(screen.getByRole('button', { name: 'Yes' }));
+
+        await waitFor(() => {
+            expect(cancelInstallation).toHaveBeenCalledWith('updater');
+        });
+        confirmSpy.mockRestore();
     });
 });

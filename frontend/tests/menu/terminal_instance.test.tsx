@@ -239,6 +239,33 @@ describe("TerminalInstance & Context Menu & TabBar Detailed Coverage", () => {
         unmount();
     });
 
+    it("handles rejected navigator.clipboard.readText() on paste without throwing", async () => {
+        Object.defineProperty(navigator, "clipboard", {
+            value: {
+                writeText: vi.fn().mockResolvedValue(undefined),
+                readText: vi.fn().mockRejectedValue(new Error("Clipboard read denied")),
+            },
+            configurable: true,
+        });
+
+        const { unmount } = render(
+            <TerminalInstance
+                session={mockSession}
+                isActive={true}
+                settings={mockSettings}
+            />
+        );
+
+        const pasteEvent = new KeyboardEvent("keydown", { key: "v", ctrlKey: true, cancelable: true });
+        expect(lastCustomKeyHandler!(pasteEvent)).toBe(false);
+
+        await Promise.resolve();
+        await Promise.resolve();
+        expect((window as any).pywebview.api.send_terminal_input).not.toHaveBeenCalled();
+
+        unmount();
+    });
+
     it("handles vylo_terminal_output and vylo_terminal_exit events for matching session", async () => {
         const onSessionExit = vi.fn();
 

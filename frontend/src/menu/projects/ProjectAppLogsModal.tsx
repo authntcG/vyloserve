@@ -6,6 +6,7 @@ import FieldLabel from '../../components/FieldLabel';
 import EmptyState from '../../components/EmptyState';
 import Select, { type SelectOption } from '../../components/Select';
 import { useToast } from '../../context/ToastContext';
+import { copyToClipboard } from '../../utils/clipboard';
 
 export interface ProjectAppLogsModalProps {
   readonly isOpen: boolean;
@@ -177,10 +178,11 @@ export default function ProjectAppLogsModal({ isOpen, onClose, project }: Projec
     }
   };
 
-  const handleCopyLogs = () => {
+  const handleCopyLogs = async () => {
     if (filteredLines.length === 0) return;
-    navigator.clipboard.writeText(filteredLines.join('\n'));
-    showToast(t('common.copied_to_clipboard', 'Copied to clipboard'), 'success');
+    if (await copyToClipboard(filteredLines.join('\n'))) {
+      showToast(t('common.copied_to_clipboard', 'Copied to clipboard'), 'success');
+    }
   };
 
   // Filtered Lines based on severity and search query

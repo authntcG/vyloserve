@@ -7,6 +7,7 @@ import Button from '../../../components/Button';
 import InfoBox from '../../../components/InfoBox';
 import { useToast } from '../../../context/ToastContext';
 import { useGitLab, type GitLabAccountItem } from '../../../context/GitLabContext';
+import { copyToClipboard } from '../../../utils/clipboard';
 
 interface GitLabAccountModalProps {
     readonly isOpen: boolean;
@@ -60,10 +61,9 @@ export default function GitLabAccountModal({ isOpen, onClose, editingAccount }: 
         setShowToken(false);
     }, [editingAccount, isOpen, sshKeys]);
 
-    const handleCopyPublicKey = () => {
+    const handleCopyPublicKey = async () => {
         const found = sshKeys.find(k => k.path === selectedSshKey) || sshKeys[0];
-        if (found?.public_key) {
-            navigator.clipboard.writeText(found.public_key);
+        if (found?.public_key && await copyToClipboard(found.public_key)) {
             showToast(t('tools.gitlab.public_key_copied'), 'success');
         }
     };

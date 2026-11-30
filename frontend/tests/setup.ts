@@ -33,6 +33,12 @@ Object.defineProperty(window.navigator, 'userAgent', {
     writable: true,
 });
 
+Object.defineProperty(window, 'isSecureContext', {
+    value: true,
+    configurable: true,
+    writable: true,
+});
+
 /**
  * Mock global react-i18next.useTranslation() untuk semua test.
  *

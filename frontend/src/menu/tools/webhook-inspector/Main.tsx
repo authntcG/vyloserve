@@ -4,6 +4,7 @@ import PageHeader from '../../../components/PageHeader';
 import Modal from '../../../components/Modal';
 import Tabs, { type TabItem } from '../../../components/Tabs';
 import { useToast } from '../../../context/ToastContext';
+import { copyToClipboard } from '../../../utils/clipboard';
 import {
   type WebhookSummary,
   type WebhookDetail,
@@ -353,9 +354,11 @@ export default function WebhookInspectorMain() {
     }
   };
 
-  const handleCopy = (text: string) => {
-    navigator.clipboard.writeText(text);
-    showToastRef.current(t('tools.webhook_inspector.copied') as string, 'success');
+  const handleCopy = async (text: string) => {
+    if (!text) return;
+    if (await copyToClipboard(text)) {
+      showToastRef.current(t('tools.webhook_inspector.copied') as string, 'success');
+    }
   };
 
   const filteredHistory = useMemo(() => {

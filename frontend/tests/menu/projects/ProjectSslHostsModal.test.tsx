@@ -100,6 +100,33 @@ describe('ProjectSslHostsModal Component', () => {
     await user.click(copyButtons[0]);
 
     expect(writeTextMock).toHaveBeenCalledWith('C:/vyloserve/data/ssl/VyloServeRootCA.crt');
+    expect(await screen.findByText('Copied to clipboard')).toBeInTheDocument();
+  });
+
+  it('does not show copied toast when copyToClipboard fails', async () => {
+    const user = userEvent.setup();
+    const originalExecCommand = document.execCommand;
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) },
+      configurable: true,
+      writable: true,
+    });
+    document.execCommand = vi.fn().mockReturnValue(false);
+
+    try {
+      renderWithToast(<ProjectSslHostsModal isOpen={true} onClose={vi.fn()} />);
+
+      await waitFor(() => {
+        expect(screen.getByText('VyloServe Local Root CA')).toBeInTheDocument();
+      });
+
+      const copyButtons = screen.getAllByTitle(/Copy Path/i);
+      await user.click(copyButtons[0]);
+
+      expect(screen.queryByText('Copied to clipboard')).not.toBeInTheDocument();
+    } finally {
+      document.execCommand = originalExecCommand;
+    }
   });
 
   it('displays untrusted badge when Root CA is not installed', async () => {

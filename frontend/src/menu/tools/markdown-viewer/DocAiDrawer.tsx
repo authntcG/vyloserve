@@ -5,6 +5,7 @@ import { useToast } from '../../../context/ToastContext';
 import DocAiInput from './DocAiInput';
 import Button from '../../../components/Button';
 import MarkdownRenderer from './MarkdownRenderer';
+import { copyToClipboard } from '../../../utils/clipboard';
 
 interface ProviderInfo {
     readonly provider: string;
@@ -580,20 +581,20 @@ const DocAiDrawer = memo(function DocAiDrawer({
         setIsQaGenerating(false);
     }, []);
 
-    const handleCopySummary = useCallback(() => {
+    const handleCopySummary = useCallback(async () => {
         if (!summary) return;
-        navigator.clipboard.writeText(summary).then(() => {
+        if (await copyToClipboard(summary)) {
             setIsCopiedSummary(true);
             showToast(t('tools.docs_reader.copied'), 'success');
             setTimeout(() => setIsCopiedSummary(false), 2000);
-        });
+        }
     }, [showToast, summary, t]);
 
-    const handleCopyAnswer = useCallback((content: string) => {
+    const handleCopyAnswer = useCallback(async (content: string) => {
         if (!content) return;
-        navigator.clipboard.writeText(content).then(() => {
+        if (await copyToClipboard(content)) {
             showToast(t('tools.docs_reader.copied'), 'success');
-        });
+        }
     }, [showToast, t]);
 
     const isLocal = Boolean(providerInfo?.is_local);

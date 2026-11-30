@@ -7,6 +7,7 @@ import Select from '../../../components/Select';
 import ToggleSwitch from '../../../components/ToggleSwitch';
 import OfflineBanner from '../../../components/OfflineBanner';
 import { useNetworkStatus, isOfflineResponse } from '../../../context/NetworkContext';
+import { useAlert } from '../../../context/AlertContext';
 import appIcon from '../../../assets/icons-nobg.png';
 import { applyTheme, getCachedTheme } from '../../../utils/theme';
 
@@ -62,6 +63,7 @@ async function runGuardedCall<T>(
 function UpdatesTabContent() {
     const { t } = useTranslation();
     const { isOnline } = useNetworkStatus();
+    const { confirm } = useAlert();
     const [receivePrerelease, setReceivePrerelease] = useState(false);
     const [appVersion, setAppVersion] = useState<string>('');
     const [isCheckingUpdate, setIsCheckingUpdate] = useState(false);
@@ -186,7 +188,14 @@ function UpdatesTabContent() {
     };
 
     const handleCancelDownloadUpdate = async () => {
-        if (!window.confirm(t('common.cancel_download_confirm', 'Are you sure you want to cancel the update download?'))) return;
+        const confirmed = await confirm({
+            title: t('common.cancel_download_title', 'Cancel Download'),
+            message: t('common.cancel_download_confirm', 'Are you sure you want to cancel the update download?'),
+            type: 'warning',
+            confirmText: t('common.yes', 'Yes'),
+            cancelText: t('common.no', 'No'),
+        });
+        if (!confirmed) return;
 
         setIsCancellingUpdate(true);
         try {
@@ -303,19 +312,12 @@ function UpdatesTabContent() {
                         {t('settings.receive_prerelease_desc', 'Get early access to alpha and beta versions.')}
                     </span>
                 </div>
-                <button
-                    type="button"
-                    role="switch"
-                    aria-checked={receivePrerelease}
-                    onClick={handleTogglePrerelease}
+                <ToggleSwitch
+                    checked={receivePrerelease}
+                    onChange={handleTogglePrerelease}
                     disabled={isCheckingUpdate || isDownloadingUpdate || isReadyToInstall}
-                    className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full focus:outline-none transition-colors ${receivePrerelease ? 'bg-primary' : 'bg-slate-200 dark:bg-slate-700'}`}
-                >
-                    <span
-                        aria-hidden="true"
-                        className={`pointer-events-none inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow ring-0 transition duration-200 ease-in-out ${receivePrerelease ? 'translate-x-2' : '-translate-x-2'}`}
-                    />
-                </button>
+                    label={t('settings.receive_prerelease', 'Receive Pre-release Updates')}
+                />
             </div>
 
             {updateResult && (

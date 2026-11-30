@@ -59,7 +59,7 @@ A --> B
         });
     });
 
-    it('renders regular code block with copy button and copies snippet to clipboard', () => {
+    it('renders regular code block with copy button and copies snippet to clipboard', async () => {
         const writeTextMock = vi.fn().mockResolvedValue(undefined);
         Object.defineProperty(navigator, 'clipboard', {
             value: { writeText: writeTextMock },
@@ -87,7 +87,7 @@ const x = 10;
 
         fireEvent.click(copyBtn);
         expect(writeTextMock).toHaveBeenCalledWith('const x = 10;');
-        expect(screen.getByText(/tools\.docs_reader\.copied|Copied!/i)).toBeInTheDocument();
+        expect(await screen.findByText(/tools\.docs_reader\.copied|Copied!/i)).toBeInTheDocument();
     });
 
     it('strips HTML comments (including RAG section tags) outside code blocks while preserving comments inside code blocks', () => {

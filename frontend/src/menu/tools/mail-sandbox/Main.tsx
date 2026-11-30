@@ -4,6 +4,7 @@ import PageHeader from '../../../components/PageHeader';
 import Button from '../../../components/Button';
 import Modal from '../../../components/Modal';
 import { useToast } from '../../../context/ToastContext';
+import { copyToClipboard } from '../../../utils/clipboard';
 import {
   type EmailSummary,
   type EmailDetail,
@@ -233,9 +234,11 @@ export default function MailSandboxMain() {
     showToastRef.current(t('tools.mail_sandbox.download_eml') as string, 'success');
   };
 
-  const handleCopy = (text: string) => {
-    navigator.clipboard.writeText(text);
-    showToastRef.current(t('tools.mail_sandbox.copied') as string, 'success');
+  const handleCopy = async (text: string) => {
+    if (!text) return;
+    if (await copyToClipboard(text)) {
+      showToastRef.current(t('tools.mail_sandbox.copied') as string, 'success');
+    }
   };
 
   const filteredMessages = useMemo(() => {

@@ -6,6 +6,7 @@ import Tabs from '../../../components/Tabs';
 import Button from '../../../components/Button';
 import CompactFileDropzone from '../../../components/CompactFileDropzone';
 import { useToast } from '../../../context/ToastContext';
+import { copyToClipboard } from '../../../utils/clipboard';
 
 function getByteLength(str: string): number {
     return new TextEncoder().encode(str).length;
@@ -149,10 +150,11 @@ export default function Base64Main() {
         setFileDataUrl('');
     };
 
-    const handleCopy = () => {
+    const handleCopy = async () => {
         if (!outputText) return;
-        navigator.clipboard.writeText(outputText);
-        showToast(t('tools.base64.copied_to_clipboard'), 'success');
+        if (await copyToClipboard(outputText)) {
+            showToast(t('tools.base64.copied_to_clipboard'), 'success');
+        }
     };
 
     const handlePaste = async () => {

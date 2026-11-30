@@ -132,14 +132,17 @@ describe('LogsPanel', () => {
         expect(logArea).toHaveStyle({ height: '178px' });
     });
 
-    it('copies logs via navigator.clipboard in a secure context, then reverts the "copied" label after 2s', () => {
+    it('copies logs via navigator.clipboard in a secure context, then reverts the "copied" label after 2s', async () => {
         vi.useFakeTimers();
-        const writeText = vi.fn();
+        const writeText = vi.fn().mockResolvedValue(undefined);
         Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
         Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true });
         render(<LogsPanel />);
 
-        fireEvent.click(screen.getByText('components.logs.copy'));
+        await act(async () => {
+            fireEvent.click(screen.getByText('components.logs.copy'));
+            await Promise.resolve();
+        });
 
         expect(writeText).toHaveBeenCalledWith(expect.stringContaining('components.logs.backend_initialized'));
         expect(screen.getByText('components.logs.copied')).toBeInTheDocument();
@@ -151,13 +154,16 @@ describe('LogsPanel', () => {
         expect(screen.getByText('components.logs.copy')).toBeInTheDocument();
     });
 
-    it('falls back to document.execCommand("copy") outside a secure context', () => {
+    it('falls back to document.execCommand("copy") outside a secure context', async () => {
         Object.defineProperty(window, 'isSecureContext', { value: false, configurable: true });
-        const execCommand = vi.fn();
+        const execCommand = vi.fn().mockReturnValue(true);
         document.execCommand = execCommand;
         render(<LogsPanel />);
 
-        fireEvent.click(screen.getByText('components.logs.copy'));
+        await act(async () => {
+            fireEvent.click(screen.getByText('components.logs.copy'));
+            await Promise.resolve();
+        });
 
         expect(execCommand).toHaveBeenCalledWith('copy');
         expect(screen.getByText('components.logs.copied')).toBeInTheDocument();

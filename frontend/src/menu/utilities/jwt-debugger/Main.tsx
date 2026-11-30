@@ -9,6 +9,7 @@ import StatusBadge from '../../../components/StatusBadge';
 import EmptyState from '../../../components/EmptyState';
 import Select, { type SelectOption } from '../../../components/Select';
 import { useToast } from '../../../context/ToastContext';
+import { copyToClipboard } from '../../../utils/clipboard';
 import {
   decodeJwt,
   verifyJwtHmac,
@@ -86,10 +87,11 @@ export default function JwtDebuggerMain() {
     }
   };
 
-  const handleCopy = (text: string) => {
+  const handleCopy = async (text: string) => {
     if (!text) return;
-    navigator.clipboard.writeText(text);
-    showToast(t('common.copied_to_clipboard', 'Copied to clipboard'), 'success');
+    if (await copyToClipboard(text)) {
+      showToast(t('common.copied_to_clipboard', 'Copied to clipboard'), 'success');
+    }
   };
 
   return (

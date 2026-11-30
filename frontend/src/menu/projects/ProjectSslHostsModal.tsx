@@ -2,7 +2,9 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import Modal from '../../components/Modal';
 import Button from '../../components/Button';
+import Skeleton from '../../components/skeleton/Skeleton';
 import { useToast } from '../../context/ToastContext';
+import { copyToClipboard } from '../../utils/clipboard';
 
 export interface ProjectSslHostsModalProps {
     readonly isOpen: boolean;
@@ -43,10 +45,10 @@ function SslHostsTableBody({ isLoading, entries }: SslHostsTableBodyProps) {
         return (
             <>
                 {Array.from({ length: 3 }).map((_, i) => (
-                    <tr key={`loading-row-${i}`} className="animate-pulse">
-                        <td className="py-3 px-3.5"><div className="h-3.5 bg-slate-200 dark:bg-slate-800 rounded w-32" /></td>
-                        <td className="py-3 px-3.5"><div className="h-3.5 bg-slate-200 dark:bg-slate-800 rounded w-20" /></td>
-                        <td className="py-3 px-3.5 text-right"><div className="h-5 bg-slate-200 dark:bg-slate-800 rounded-full w-16 ml-auto" /></td>
+                    <tr key={`loading-row-${i}`}>
+                        <td className="py-3 px-3.5"><Skeleton className="h-3.5 w-32" /></td>
+                        <td className="py-3 px-3.5"><Skeleton className="h-3.5 w-20" /></td>
+                        <td className="py-3 px-3.5 text-right"><Skeleton className="h-5 rounded-full w-16 ml-auto" /></td>
                     </tr>
                 ))}
             </>
@@ -202,10 +204,11 @@ export default function ProjectSslHostsModal({ isOpen, onClose }: ProjectSslHost
         }
     };
 
-    const handleCopyPath = (text: string) => {
+    const handleCopyPath = async (text: string) => {
         if (!text) return;
-        navigator.clipboard.writeText(text);
-        showToast(t('common.copied_to_clipboard', 'Copied to clipboard'), 'info');
+        if (await copyToClipboard(text)) {
+            showToast(t('common.copied_to_clipboard', 'Copied to clipboard'), 'info');
+        }
     };
 
     const isCaInstalled = Boolean(overview?.ca?.installed);

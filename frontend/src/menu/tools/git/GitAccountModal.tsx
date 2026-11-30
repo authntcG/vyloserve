@@ -7,6 +7,7 @@ import Button from '../../../components/Button';
 import InfoBox from '../../../components/InfoBox';
 import { useToast } from '../../../context/ToastContext';
 import { useGit, type GitAccountItem } from '../../../context/GitContext';
+import { copyToClipboard } from '../../../utils/clipboard';
 
 export type GitAuthMode = 'pat' | 'credentials' | 'gcm' | 'ssh';
 
@@ -92,10 +93,9 @@ export default function GitAccountModal({ isOpen, onClose, editingAccount }: Git
         }
     };
 
-    const handleCopyPublicKey = () => {
+    const handleCopyPublicKey = async () => {
         const found = sshKeys.find(k => k.path === selectedSshKey) || sshKeys[0];
-        if (found?.public_key) {
-            navigator.clipboard.writeText(found.public_key);
+        if (found?.public_key && await copyToClipboard(found.public_key)) {
             showToast(t('tools.git.public_key_copied'), 'success');
         }
     };
