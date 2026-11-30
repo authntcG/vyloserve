@@ -378,8 +378,8 @@ export function DatabaseProvider({ children }: { readonly children: React.ReactN
         }
     }, [confirm]);
 
-    const fetchDbLogContent = useCallback(() => {
-        if (!logViewer) return Promise.resolve(undefined);
+    const fetchDbLogContent = useCallback(async () => {
+        if (!logViewer) return undefined;
         return window.pywebview?.api?.get_database_log_content(logViewer.dbId, logViewer.type);
     }, [logViewer]);
 

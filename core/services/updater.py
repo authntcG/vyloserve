@@ -6,14 +6,11 @@ import json
 import os
 import sys
 import subprocess
-import tempfile
 import re
 import threading
-import traceback
 from typing import Optional
 from core.services.base_service import BaseService
 from core.utils.file_utils import (
-    download_advanced,
     is_path_within,
     validate_https_url,
     validate_safe_identifier,

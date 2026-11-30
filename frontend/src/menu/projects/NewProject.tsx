@@ -148,7 +148,7 @@ const NewApacheProject = forwardRef<NewProjectRef, any>((props, ref) => {
         const fetchRuntimes = async () => {
             setIsLoadingVersions(true);
             try {
-                const api = window.pywebview?.api as any;
+                const api = window.pywebview?.api;
                 if (api && typeof api.get_installed_php === 'function') {
                     const versions = await api.get_installed_php();
                     if (cancelled) return;
@@ -176,7 +176,7 @@ const NewApacheProject = forwardRef<NewProjectRef, any>((props, ref) => {
     const activeRuntimeVersion = projectType === 'php' ? selectedVersion : (runtimesInfo[projectType]?.version || '');
 
     useEffect(() => {
-        const api = window.pywebview?.api as any;
+        const api = window.pywebview?.api;
         if (isExistingLocal || RAW_FRAMEWORKS.has(frameworkToInstall) || typeof api?.get_framework_versions !== 'function') {
             setFrameworkVersions([]);
             return;

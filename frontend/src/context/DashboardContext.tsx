@@ -467,7 +467,7 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
     };
 
     const handleOpenBrowser = async (domain: string, protocol?: 'http' | 'https') => {
-        const api = (window as any).pywebview?.api;
+        const api = window.pywebview?.api;
         const proto = protocol || await resolveApacheProtocol(api);
         const url = `${proto}://${domain}`;
         try {

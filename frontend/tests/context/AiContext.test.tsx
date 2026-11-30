@@ -190,7 +190,7 @@ describe('AiContext', () => {
         await waitFor(() => {
             expect(screen.getByTestId('is-generating')).toHaveTextContent('true');
         });
-        expect(window.pywebview.api.ai_send_message).toHaveBeenCalledWith(
+        expect(window.pywebview!.api!.ai_send_message).toHaveBeenCalledWith(
             'Hello AI',
             'Server status context',
             expect.any(String),
@@ -247,7 +247,7 @@ describe('AiContext', () => {
         fireEvent.click(screen.getByText('stop-btn'));
 
         await waitFor(() => {
-            expect(window.pywebview.api.ai_abort_generation).toHaveBeenCalledTimes(1);
+            expect(window.pywebview!.api!.ai_abort_generation).toHaveBeenCalledTimes(1);
         });
     });
 
@@ -259,7 +259,7 @@ describe('AiContext', () => {
         await waitFor(() => {
             expect(screen.getByTestId('active-model')).toHaveTextContent('custom-model-x');
         });
-        expect(window.pywebview.api.save_app_settings).toHaveBeenCalledWith({
+        expect(window.pywebview!.api!.save_app_settings).toHaveBeenCalledWith({
             ai_model: 'custom-model-x',
         });
     });
@@ -272,7 +272,7 @@ describe('AiContext', () => {
         await waitFor(() => {
             expect(screen.getByTestId('models-count')).toHaveTextContent('2');
         });
-        expect(window.pywebview.api.ai_get_available_models).toHaveBeenCalledWith(
+        expect(window.pywebview!.api!.ai_get_available_models).toHaveBeenCalledWith(
             'gemini',
             'valid-key',
             '',
@@ -288,7 +288,7 @@ describe('AiContext', () => {
         await waitFor(() => {
             expect(screen.getByTestId('account-tier')).toHaveTextContent('free');
         });
-        expect(window.pywebview.api.ai_detect_account_tier).toHaveBeenCalledWith(
+        expect(window.pywebview!.api!.ai_detect_account_tier).toHaveBeenCalledWith(
             'gemini',
             'valid-key',
             'http://localhost:11434/v1'
@@ -296,7 +296,7 @@ describe('AiContext', () => {
     });
 
     it('falls back to cached or default models if fetch fails', async () => {
-        (window.pywebview.api.ai_get_available_models as any).mockResolvedValueOnce({
+        (window.pywebview!.api!.ai_get_available_models as any).mockResolvedValueOnce({
             status: 'error',
             message: 'backend.ai.fetch_models_failed',
             args: { e: 'Network error' },
@@ -321,7 +321,7 @@ describe('AiContext', () => {
         await waitFor(() => {
             expect(screen.getByTestId('action-state-m1')).toHaveTextContent('success');
         });
-        expect(window.pywebview.api.ai_save_action_states).toHaveBeenCalledWith({
+        expect(window.pywebview!.api!.ai_save_action_states).toHaveBeenCalledWith({
             'm1:0': { status: 'success' },
         });
         expect(localStorage.getItem('vylo_ai_action_states')).toBe(JSON.stringify({ 'm1:0': { status: 'success' } }));
@@ -367,14 +367,14 @@ describe('AiContext', () => {
         );
 
         await waitFor(() => {
-            expect(window.pywebview.api.ai_get_chat_history).toHaveBeenCalled();
+            expect(window.pywebview!.api!.ai_get_chat_history).toHaveBeenCalled();
         });
 
         const rendersBeforeStream = onConfigCommit.mock.calls.length;
 
         fireEvent.click(screen.getByText('stream-send-btn'));
         await waitFor(() => {
-            expect(window.pywebview.api.ai_send_message).toHaveBeenCalled();
+            expect(window.pywebview!.api!.ai_send_message).toHaveBeenCalled();
         });
 
         act(() => {

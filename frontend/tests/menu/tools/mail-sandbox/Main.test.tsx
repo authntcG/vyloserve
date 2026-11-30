@@ -218,13 +218,13 @@ describe('MailSandboxMain Component', () => {
     await user.click(confirmBtn);
 
     await waitFor(() => {
-      expect(window.pywebview.api.clear_mail_sandbox_messages).toHaveBeenCalled();
+      expect(window.pywebview!.api!.clear_mail_sandbox_messages).toHaveBeenCalled();
     });
   });
 
   it('stops running server, sends test email, and responds to vylo_mail_received event', async () => {
     const user = userEvent.setup();
-    window.pywebview.api.get_mail_sandbox_status = vi.fn().mockResolvedValue({
+    window.pywebview!.api!.get_mail_sandbox_status = vi.fn().mockResolvedValue({
       status: 'success',
       running: true,
       host: '127.0.0.1',
@@ -244,7 +244,7 @@ describe('MailSandboxMain Component', () => {
     await user.click(sendTestBtn);
 
     await waitFor(() => {
-      expect(window.pywebview.api.send_test_mail).toHaveBeenCalled();
+      expect(window.pywebview!.api!.send_test_mail).toHaveBeenCalled();
     });
 
     // Dispatch event to simulate incoming mail
@@ -255,7 +255,7 @@ describe('MailSandboxMain Component', () => {
     await user.click(stopBtn);
 
     await waitFor(() => {
-      expect(window.pywebview.api.stop_mail_sandbox).toHaveBeenCalled();
+      expect(window.pywebview!.api!.stop_mail_sandbox).toHaveBeenCalled();
     });
   });
 
@@ -287,7 +287,7 @@ describe('MailSandboxMain Component', () => {
     await user.click(deleteBtns[0]);
 
     await waitFor(() => {
-      expect(window.pywebview.api.delete_mail_sandbox_message).toHaveBeenCalledWith('mail_1');
+      expect(window.pywebview!.api!.delete_mail_sandbox_message).toHaveBeenCalledWith('mail_1');
     });
   });
 
@@ -326,7 +326,7 @@ describe('MailSandboxMain Component', () => {
       attachments: [],
     };
 
-    window.pywebview.api.get_mail_sandbox_message_detail = vi.fn().mockImplementation((id: string) => {
+    window.pywebview!.api!.get_mail_sandbox_message_detail = vi.fn().mockImplementation((id: string) => {
       if (id === 'mail_1') return firstPromise;
       return Promise.resolve({ status: 'success', data: secondDetail });
     });

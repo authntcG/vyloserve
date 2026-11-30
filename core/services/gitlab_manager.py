@@ -12,7 +12,6 @@ from typing import Optional, Dict, Any, List, Tuple
 from core.services.base_service import BaseService
 from core.utils.system_utils import (
     get_project_root,
-    run_silent_command,
     get_silent_flags,
     is_in_user_path,
     modify_user_path,

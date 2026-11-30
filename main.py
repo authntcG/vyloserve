@@ -24,8 +24,6 @@ except ModuleNotFoundError:
 import traceback
 import threading
 import pystray
-import ssl
-import certifi
 import ctypes
 from core.utils.system_utils import (
     get_project_root,
@@ -551,7 +549,8 @@ def setup_systray(lifecycle: AppLifecycle, icon_path: str):
 
         # 1. Fallback Image System (Jika ikon gagal dimuat)
         if os.path.exists(icon_path):
-            image = Image.open(icon_path)
+            with Image.open(icon_path) as img:
+                image = img.copy()
         else:
             print("[WARNING] File ikon tidak ditemukan! Menggunakan ikon darurat (Kotak Biru)...")
             image = Image.new('RGB', (64, 64), color=(59, 130, 246))

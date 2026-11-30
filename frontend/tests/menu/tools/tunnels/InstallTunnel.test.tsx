@@ -1,6 +1,5 @@
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { render, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
 import React, { createRef } from 'react';
 import InstallTunnel, { type InstallTunnelRef } from '../../../../src/menu/tools/tunnels/InstallTunnel';
 import { ToastProvider } from '../../../../src/context/ToastContext';

@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import React from 'react';
 import { ToastProvider } from '../../../../../src/context/ToastContext';
 import { AlertProvider } from '../../../../../src/context/AlertContext';
 import { AiProvider } from '../../../../../src/context/AiContext';
@@ -94,7 +93,7 @@ describe('AiSettingsModal', () => {
         await user.tab();
 
         await waitFor(() => {
-            expect(window.pywebview.api.save_app_settings).toHaveBeenCalledWith({
+            expect(window.pywebview!.api!.save_app_settings).toHaveBeenCalledWith({
                 ai_api_key: 'AIzaSyFakeValidKey',
             });
         });
@@ -159,7 +158,7 @@ describe('AiSettingsModal', () => {
         await user.click(testBtn);
 
         await waitFor(() => {
-            expect(window.pywebview.api.ai_test_connection).toHaveBeenCalledWith(
+            expect(window.pywebview!.api!.ai_test_connection).toHaveBeenCalledWith(
                 'gemini',
                 'AIzaSyValidKey',
                 'gemini-3.5-flash-lite',
@@ -221,7 +220,7 @@ describe('AiSettingsModal', () => {
 
     it('toggles master enable ai assistant switch and saves setting', async () => {
         const user = userEvent.setup();
-        const { onClose } = renderAiSettingsModal();
+        renderAiSettingsModal();
 
         const toggle = await screen.findByRole('checkbox', { name: /settings\.enable_ai|enable ai/i });
         expect(toggle).toBeChecked();
@@ -229,7 +228,7 @@ describe('AiSettingsModal', () => {
         await user.click(toggle);
 
         await waitFor(() => {
-            expect(window.pywebview.api.save_app_settings).toHaveBeenCalledWith({
+            expect(window.pywebview!.api!.save_app_settings).toHaveBeenCalledWith({
                 enable_ai_assistant: false,
             });
         });
@@ -273,21 +272,21 @@ describe('AiSettingsModal', () => {
         const floatingToggle = await screen.findByRole('checkbox', { name: /settings\.enable_floating|enable floating/i });
         expect(floatingToggle).toBeChecked();
         await user.click(floatingToggle);
-        expect(window.pywebview.api.save_app_settings).toHaveBeenCalledWith({
+        expect(window.pywebview!.api!.save_app_settings).toHaveBeenCalledWith({
             enable_floating_ai: false,
         });
 
         // 2. Toggle Auto-Context
         const autoContextToggle = screen.getByRole('checkbox', { name: /settings\.ai_auto_context|auto-attach/i });
         await user.click(autoContextToggle);
-        expect(window.pywebview.api.save_app_settings).toHaveBeenCalledWith({
+        expect(window.pywebview!.api!.save_app_settings).toHaveBeenCalledWith({
             ai_auto_context: false,
         });
 
         // 3. Adjust Temperature range slider
         const tempSlider = screen.getByLabelText(/temperature/i);
         fireEvent.change(tempSlider, { target: { value: '0.4' } });
-        expect(window.pywebview.api.save_app_settings).toHaveBeenCalledWith({
+        expect(window.pywebview!.api!.save_app_settings).toHaveBeenCalledWith({
             ai_temperature: 0.4,
         });
     });
@@ -317,7 +316,7 @@ describe('AiSettingsModal', () => {
         const baseUrlInput = screen.getByLabelText(/API Base URL/i);
         fireEvent.change(baseUrlInput, { target: { value: 'http://127.0.0.1:11434/v1' } });
         fireEvent.blur(baseUrlInput);
-        expect(window.pywebview.api.save_app_settings).toHaveBeenCalledWith({
+        expect(window.pywebview!.api!.save_app_settings).toHaveBeenCalledWith({
             ai_base_url: 'http://127.0.0.1:11434/v1',
         });
 
@@ -330,7 +329,7 @@ describe('AiSettingsModal', () => {
         const customInput = await screen.findByPlaceholderText(/gpt-4o, claude-3-5-sonnet/i);
         fireEvent.change(customInput, { target: { value: 'llama3:8b' } });
         fireEvent.blur(customInput);
-        expect(window.pywebview.api.save_app_settings).toHaveBeenCalledWith({
+        expect(window.pywebview!.api!.save_app_settings).toHaveBeenCalledWith({
             ai_model: 'llama3:8b',
         });
 
@@ -346,7 +345,7 @@ describe('AiSettingsModal', () => {
 
         // Wait for initial load
         await waitFor(() => {
-            expect(window.pywebview.api.get_app_settings).toHaveBeenCalled();
+            expect(window.pywebview!.api!.get_app_settings).toHaveBeenCalled();
         });
 
         // Type an API key so Test Connection button becomes enabled
@@ -357,7 +356,7 @@ describe('AiSettingsModal', () => {
         const testBtn = await screen.findByRole('button', { name: /test connection/i });
         expect(testBtn).toBeEnabled();
         await user.click(testBtn);
-        expect(window.pywebview.api.ai_test_connection).toHaveBeenCalled();
+        expect(window.pywebview!.api!.ai_test_connection).toHaveBeenCalled();
         expect((await screen.findAllByText(/connection_success/i)).length).toBeGreaterThanOrEqual(1);
 
         // Clear chat history
@@ -369,7 +368,7 @@ describe('AiSettingsModal', () => {
         const allDeleteBtns = screen.getAllByRole('button', { name: /delete/i });
         await user.click(allDeleteBtns[allDeleteBtns.length - 1]);
 
-        expect(window.pywebview.api.ai_clear_chat_history).toHaveBeenCalled();
+        expect(window.pywebview!.api!.ai_clear_chat_history).toHaveBeenCalled();
     });
 
     it('handles rejected get_app_settings and save_app_settings calls gracefully without unhandled rejections', async () => {

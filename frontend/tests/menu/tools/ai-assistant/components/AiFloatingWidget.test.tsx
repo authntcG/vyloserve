@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, act, fireEvent, waitFor } from '@testing-library/react';
-import React from 'react';
 import AiFloatingWidget from '../../../../../src/menu/tools/ai-assistant/components/AiFloatingWidget';
 import { AiProvider } from '../../../../../src/context/AiContext';
 import { ToastProvider } from '../../../../../src/context/ToastContext';
@@ -134,7 +133,7 @@ describe('AiFloatingWidget', () => {
         fireEvent.keyDown(textarea, { key: 'Enter', shiftKey: false });
 
         await waitFor(() => {
-            expect(window.pywebview.api.ai_send_message).toHaveBeenCalledWith(
+            expect(window.pywebview!.api!.ai_send_message).toHaveBeenCalledWith(
                 'Floating question',
                 'Server ctx',
                 expect.any(String),
@@ -202,7 +201,7 @@ describe('AiFloatingWidget', () => {
         fireEvent.click(quickPromptBtn);
 
         await waitFor(() => {
-            expect(window.pywebview.api.ai_send_message).toHaveBeenCalled();
+            expect(window.pywebview!.api!.ai_send_message).toHaveBeenCalled();
         });
     });
 
@@ -326,7 +325,7 @@ describe('AiFloatingWidget', () => {
             fireEvent.keyDown(textarea, { key: 'Enter', shiftKey: false });
 
             await waitFor(() => {
-                expect(window.pywebview.api.ai_send_message).toHaveBeenCalledTimes(1);
+                expect(window.pywebview!.api!.ai_send_message).toHaveBeenCalledTimes(1);
             });
 
             act(() => {

@@ -5,14 +5,12 @@ import urllib.request
 import urllib.error
 
 import json
-import zipfile
 import shutil
 import subprocess
 try:
     import winreg
 except ImportError:
     winreg = None
-import ctypes
 import concurrent.futures
 
 from core.services.base_service import BaseService

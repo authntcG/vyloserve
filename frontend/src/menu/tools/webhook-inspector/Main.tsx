@@ -81,7 +81,7 @@ export default function WebhookInspectorMain() {
 
   const loadStatus = useCallback(async () => {
     try {
-      const api = (window as any).pywebview?.api;
+      const api = window.pywebview?.api;
       if (!api?.get_webhook_inspector_status) return;
       const res = await api.get_webhook_inspector_status();
       if (!isMountedRef.current) return;
@@ -101,7 +101,7 @@ export default function WebhookInspectorMain() {
 
   const loadHistory = useCallback(async () => {
     try {
-      const api = (window as any).pywebview?.api;
+      const api = window.pywebview?.api;
       if (!api?.get_webhook_history) return;
       const res = await api.get_webhook_history();
       if (!isMountedRef.current) return;
@@ -135,7 +135,7 @@ export default function WebhookInspectorMain() {
     const requestId = ++selectRequestIdRef.current;
     setSelectedId(id);
     try {
-      const api = (window as any).pywebview?.api;
+      const api = window.pywebview?.api;
       if (!api?.get_webhook_detail) return;
       const res = await api.get_webhook_detail(id);
       if (!isMountedRef.current || selectRequestIdRef.current !== requestId) return;
@@ -156,7 +156,7 @@ export default function WebhookInspectorMain() {
   const handleToggleListener = async () => {
     setIsTogglingListener(true);
     try {
-      const api = (window as any).pywebview?.api;
+      const api = window.pywebview?.api;
       if (status.running) {
         const res = await api?.stop_webhook_listener?.();
         if (res?.status === 'success') {
@@ -189,7 +189,7 @@ export default function WebhookInspectorMain() {
   const handleToggleTunnel = async () => {
     setIsTogglingTunnel(true);
     try {
-      const api = (window as any).pywebview?.api;
+      const api = window.pywebview?.api;
       if (status.tunnel_active) {
         const res = await api?.stop_webhook_public_tunnel?.();
         if (res?.status === 'success') {
@@ -222,7 +222,7 @@ export default function WebhookInspectorMain() {
   const handleSendSample = async () => {
     setIsSendingSample(true);
     try {
-      const api = (window as any).pywebview?.api;
+      const api = window.pywebview?.api;
       const res = await api?.send_sample_webhook?.();
       if (res?.status === 'success') {
         showToastRef.current(
@@ -249,7 +249,7 @@ export default function WebhookInspectorMain() {
 
   const handleClearHistory = async () => {
     try {
-      const api = (window as any).pywebview?.api;
+      const api = window.pywebview?.api;
       const res = await api?.clear_webhook_history?.();
       if (res?.status === 'success') {
         showToastRef.current(t(res.message, res.args || {}) as string, 'info');
@@ -267,7 +267,7 @@ export default function WebhookInspectorMain() {
 
   const handleSaveResponseConfig = async () => {
     try {
-      const api = (window as any).pywebview?.api;
+      const api = window.pywebview?.api;
       const res = await api?.set_webhook_response_config?.(
         respCodeInput,
         respContentTypeInput,
@@ -332,7 +332,7 @@ export default function WebhookInspectorMain() {
 
     setIsSendingHttp(true);
     try {
-      const api = (window as any).pywebview?.api;
+      const api = window.pywebview?.api;
       const headersMap: Record<string, string> = {};
       httpHeaders.forEach((h) => {
         if (h.key.trim()) headersMap[h.key.trim()] = h.value;

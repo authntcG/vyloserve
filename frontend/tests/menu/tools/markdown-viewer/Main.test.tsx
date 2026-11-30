@@ -7,7 +7,7 @@ import MarkdownViewer from '../../../../src/menu/tools/markdown-viewer/Main';
 vi.mock('mermaid', () => ({
     default: {
         initialize: vi.fn(),
-        render: vi.fn().mockImplementation((id: string, code: string) => {
+        render: vi.fn().mockImplementation((_id: string, code: string) => {
             return Promise.resolve({ svg: `<svg data-testid="mock-mermaid">${code}</svg>` });
         }),
     },
@@ -16,8 +16,7 @@ vi.mock('mermaid', () => ({
 describe('MarkdownViewer Main', () => {
     beforeEach(() => {
         localStorage.clear();
-        if (!window.pywebview) window.pywebview = { api: {} } as any;
-        if (!window.pywebview.api) window.pywebview.api = {};
+        if (!window.pywebview?.api) window.pywebview = { api: {} };
     });
 
     it('renders empty state when no folder is selected', () => {
@@ -29,18 +28,18 @@ describe('MarkdownViewer Main', () => {
 
     it('selects a folder and auto-loads README.md if present', async () => {
         const user = userEvent.setup();
-        window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
             status: 'success',
             data: 'C:\\projects\\my-app\\docs',
         });
-        window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
             status: 'success',
             data: [
                 { name: 'README.md', path: 'C:\\projects\\my-app\\docs\\README.md', type: 'file' },
                 { name: 'guide.md', path: 'C:\\projects\\my-app\\docs\\guide.md', type: 'file' },
             ],
         });
-        window.pywebview.api.md_read_file = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_read_file = vi.fn().mockResolvedValue({
             status: 'success',
             data: '# My Application Docs\n\nWelcome to documentation.\n\n## Section 1\nContent of section 1.',
         });
@@ -55,15 +54,15 @@ describe('MarkdownViewer Main', () => {
 
     it('displays and toggles table of contents (TOC)', async () => {
         const user = userEvent.setup();
-        window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
             status: 'success',
             data: 'C:\\docs',
         });
-        window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
             status: 'success',
             data: [{ name: 'index.md', path: 'C:\\docs\\index.md', type: 'file' }],
         });
-        window.pywebview.api.md_read_file = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_read_file = vi.fn().mockResolvedValue({
             status: 'success',
             data: '# Main Header\n\nSome text\n\n## Sub Section\n\nMore text',
         });
@@ -82,11 +81,11 @@ describe('MarkdownViewer Main', () => {
 
     it('handles large outline with 60+ headings with shrink-0 and supports outline filtering', async () => {
         const user = userEvent.setup();
-        window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
             status: 'success',
             data: 'C:\\docs',
         });
-        window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
             status: 'success',
             data: [{ name: 'README.md', path: 'C:\\docs\\README.md', type: 'file' }],
         });
@@ -96,7 +95,7 @@ describe('MarkdownViewer Main', () => {
         for (let i = 1; i <= 65; i++) {
             headingLines.push(`## Section Heading ${i}\n\nContent for section ${i}.`);
         }
-        window.pywebview.api.md_read_file = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_read_file = vi.fn().mockResolvedValue({
             status: 'success',
             data: `# Document Title\n\n${headingLines.join('\n\n')}`,
         });
@@ -131,11 +130,11 @@ describe('MarkdownViewer Main', () => {
 
     it('ignores code block comments from being parsed as headings', async () => {
         const user = userEvent.setup();
-        window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
             status: 'success',
             data: 'C:\\docs',
         });
-        window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
             status: 'success',
             data: [{ name: 'README.md', path: 'C:\\docs\\README.md', type: 'file' }],
         });
@@ -154,7 +153,7 @@ describe('MarkdownViewer Main', () => {
             '```',
         ].join('\n');
 
-        window.pywebview.api.md_read_file = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_read_file = vi.fn().mockResolvedValue({
             status: 'success',
             data: mdWithCode,
         });
@@ -174,11 +173,11 @@ describe('MarkdownViewer Main', () => {
         const user = userEvent.setup();
         localStorage.setItem('vylo_recent_docs_folders', JSON.stringify(['C:\\projects\\past-docs']));
 
-        window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
             status: 'success',
             data: [{ name: 'README.md', path: 'C:\\projects\\past-docs\\README.md', type: 'file' }],
         });
-        window.pywebview.api.md_read_file = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_read_file = vi.fn().mockResolvedValue({
             status: 'success',
             data: '# Past Docs Content',
         });
@@ -205,11 +204,11 @@ describe('MarkdownViewer Main', () => {
 
     it('supports searching/filtering files in the tree view', async () => {
         const user = userEvent.setup();
-        window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
             status: 'success',
             data: 'C:\\docs',
         });
-        window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
             status: 'success',
             data: [
                 { name: 'architecture.md', path: 'C:\\docs\\architecture.md', type: 'file' },
@@ -224,7 +223,7 @@ describe('MarkdownViewer Main', () => {
                 },
             ],
         });
-        window.pywebview.api.md_read_file = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_read_file = vi.fn().mockResolvedValue({
             status: 'success',
             data: '# Architecture',
         });
@@ -251,15 +250,15 @@ describe('MarkdownViewer Main', () => {
 
     it('supports refreshing the folder tree', async () => {
         const user = userEvent.setup();
-        window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
             status: 'success',
             data: 'C:\\docs',
         });
-        window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
             status: 'success',
             data: [{ name: 'file1.md', path: 'C:\\docs\\file1.md', type: 'file' }],
         });
-        window.pywebview.api.md_read_file = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_read_file = vi.fn().mockResolvedValue({
             status: 'success',
             data: '# File 1',
         });
@@ -270,7 +269,7 @@ describe('MarkdownViewer Main', () => {
         expect(await screen.findByText('file1.md')).toBeInTheDocument();
 
         // Refresh tree with new file added
-        window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
             status: 'success',
             data: [
                 { name: 'file1.md', path: 'C:\\docs\\file1.md', type: 'file' },
@@ -290,16 +289,16 @@ describe('MarkdownViewer Main', () => {
             configurable: true,
         });
 
-        window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
             status: 'success',
             data: 'C:\\docs',
         });
-        window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
             status: 'success',
             data: [{ name: 'README.md', path: 'C:\\docs\\README.md', type: 'file' }],
         });
         const docContent = '# Sample Title\n\nContent to copy.';
-        window.pywebview.api.md_read_file = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_read_file = vi.fn().mockResolvedValue({
             status: 'success',
             data: docContent,
         });
@@ -320,15 +319,15 @@ describe('MarkdownViewer Main', () => {
 
     it('renders responsive document top bar layout with breakpoint for < 1233px', async () => {
         const user = userEvent.setup();
-        window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
             status: 'success',
             data: 'C:\\docs',
         });
-        window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
             status: 'success',
             data: [{ name: 'README.md', path: 'C:\\docs\\README.md', type: 'file' }],
         });
-        window.pywebview.api.md_read_file = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_read_file = vi.fn().mockResolvedValue({
             status: 'success',
             data: '# Responsive Test Doc',
         });
@@ -352,15 +351,15 @@ describe('MarkdownViewer Main', () => {
 
     it('toggles fullscreen reader mode on button click and exits on Escape key', async () => {
         const user = userEvent.setup();
-        window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
             status: 'success',
             data: 'C:\\docs',
         });
-        window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
             status: 'success',
             data: [{ name: 'README.md', path: 'C:\\docs\\README.md', type: 'file' }],
         });
-        window.pywebview.api.md_read_file = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_read_file = vi.fn().mockResolvedValue({
             status: 'success',
             data: '# Fullscreen Test',
         });
@@ -382,15 +381,15 @@ describe('MarkdownViewer Main', () => {
 
     it('simplifies PageHeader to only open folder and close workspace when active', async () => {
         const user = userEvent.setup();
-        window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
             status: 'success',
             data: 'C:\\docs',
         });
-        window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
             status: 'success',
             data: [{ name: 'README.md', path: 'C:\\docs\\README.md', type: 'file' }],
         });
-        window.pywebview.api.md_read_file = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_read_file = vi.fn().mockResolvedValue({
             status: 'success',
             data: '# Header Test',
         });
@@ -409,15 +408,15 @@ describe('MarkdownViewer Main', () => {
         const user = userEvent.setup();
         localStorage.clear();
 
-        window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
             status: 'success',
             data: 'C:\\docs',
         });
-        window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
             status: 'success',
             data: [{ name: 'README.md', path: 'C:\\docs\\README.md', type: 'file' }],
         });
-        window.pywebview.api.md_read_file = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_read_file = vi.fn().mockResolvedValue({
             status: 'success',
             data: '# Consent Test Doc',
         });
@@ -450,15 +449,15 @@ describe('MarkdownViewer Main', () => {
 
     it('supports collapsing and restoring the sidebar with adaptive grid col-span', async () => {
         const user = userEvent.setup();
-        window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
             status: 'success',
             data: 'C:\\docs',
         });
-        window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
             status: 'success',
             data: [{ name: 'README.md', path: 'C:\\docs\\README.md', type: 'file' }],
         });
-        window.pywebview.api.md_read_file = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_read_file = vi.fn().mockResolvedValue({
             status: 'success',
             data: '# Collapse Test Doc',
         });
@@ -491,15 +490,15 @@ describe('MarkdownViewer Main', () => {
         const user = userEvent.setup();
         localStorage.setItem('vylo_docs_ai_consented_paths', JSON.stringify(['C:\\docs']));
 
-        window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
             status: 'success',
             data: 'C:\\docs',
         });
-        window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
             status: 'success',
             data: [{ name: 'README.md', path: 'C:\\docs\\README.md', type: 'file' }],
         });
-        window.pywebview.api.md_read_file = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_read_file = vi.fn().mockResolvedValue({
             status: 'success',
             data: '# Auto Collapse AI Doc',
         });
@@ -525,15 +524,15 @@ describe('MarkdownViewer Main', () => {
 
     it('applies high-contrast theme-aware styling to header buttons in light and dark reader modes', async () => {
         const user = userEvent.setup();
-        window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
             status: 'success',
             data: 'C:\\docs',
         });
-        window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
             status: 'success',
             data: [{ name: 'README.md', path: 'C:\\docs\\README.md', type: 'file' }],
         });
-        window.pywebview.api.md_read_file = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_read_file = vi.fn().mockResolvedValue({
             status: 'success',
             data: '# Contrast Test Doc',
         });
@@ -561,18 +560,18 @@ describe('MarkdownViewer Main', () => {
 
     it('supports hover-peeking and auto-closing sidebar when selecting a file', async () => {
         const user = userEvent.setup();
-        window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
             status: 'success',
             data: 'C:\\docs',
         });
-        window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
             status: 'success',
             data: [
                 { name: 'README.md', path: 'C:\\docs\\README.md', type: 'file' },
                 { name: 'guide.md', path: 'C:\\docs\\guide.md', type: 'file' },
             ],
         });
-        window.pywebview.api.md_read_file = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_read_file = vi.fn().mockResolvedValue({
             status: 'success',
             data: '# Peek Test Doc',
         });
@@ -602,15 +601,15 @@ describe('MarkdownViewer Main', () => {
 
     it('renders edge peek handle and top bar restore button when file is open with collapsed sidebar', async () => {
         const user = userEvent.setup();
-        window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
             status: 'success',
             data: 'C:\\docs',
         });
-        window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
             status: 'success',
             data: [{ name: 'README.md', path: 'C:\\docs\\README.md', type: 'file' }],
         });
-        window.pywebview.api.md_read_file = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_read_file = vi.fn().mockResolvedValue({
             status: 'success',
             data: '# Opened File Reader',
         });
@@ -639,15 +638,15 @@ describe('MarkdownViewer Main', () => {
 
     it('positions edge arrow vertically centered at 50% and restores pinned sidebar when clicking edge arrow during popup state', async () => {
         const user = userEvent.setup();
-        window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
             status: 'success',
             data: 'C:\\docs',
         });
-        window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
             status: 'success',
             data: [{ name: 'README.md', path: 'C:\\docs\\README.md', type: 'file' }],
         });
-        window.pywebview.api.md_read_file = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_read_file = vi.fn().mockResolvedValue({
             status: 'success',
             data: '# Centered Edge Arrow Test',
         });
@@ -691,15 +690,15 @@ describe('MarkdownViewer Main', () => {
 
     it('applies dynamic height coordinating with system logs on treeview card', async () => {
         const user = userEvent.setup();
-        window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
             status: 'success',
             data: 'C:\\docs',
         });
-        window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
             status: 'success',
             data: [{ name: 'README.md', path: 'C:\\docs\\README.md', type: 'file' }],
         });
-        window.pywebview.api.md_read_file = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_read_file = vi.fn().mockResolvedValue({
             status: 'success',
             data: '# Dynamic Height Test',
         });
@@ -719,14 +718,14 @@ describe('MarkdownViewer Main', () => {
     });
 
     it('fetches AI provider info on mount and stores provider info state', async () => {
-        window.pywebview.api.ai_get_doc_provider_info = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.ai_get_doc_provider_info = vi.fn().mockResolvedValue({
             status: 'success',
             data: { provider: 'ollama', model: 'llama3:latest', status: 'ready' },
         });
 
         renderWithToast(<MarkdownViewer />);
         await waitFor(() => {
-            expect(window.pywebview.api.ai_get_doc_provider_info).toHaveBeenCalledTimes(1);
+            expect(window.pywebview!.api!.ai_get_doc_provider_info).toHaveBeenCalledTimes(1);
         });
     });
 
@@ -734,11 +733,11 @@ describe('MarkdownViewer Main', () => {
         const user = userEvent.setup();
         localStorage.setItem('vylo_docs_ai_consented_paths', JSON.stringify(['C:\\docs1']));
 
-        window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
             status: 'success',
             data: 'C:\\docs1',
         });
-        window.pywebview.api.md_get_tree = vi.fn().mockImplementation((path: string) => {
+        window.pywebview!.api!.md_get_tree = vi.fn().mockImplementation((path: string) => {
             if (path === 'C:\\docs1') {
                 return Promise.resolve({
                     status: 'success',
@@ -750,7 +749,7 @@ describe('MarkdownViewer Main', () => {
                 data: [{ name: 'doc2.md', path: 'C:\\docs2\\doc2.md', type: 'file' }],
             });
         });
-        window.pywebview.api.md_read_file = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_read_file = vi.fn().mockResolvedValue({
             status: 'success',
             data: '# Consent Switch Test',
         });
@@ -759,7 +758,7 @@ describe('MarkdownViewer Main', () => {
         await user.click(screen.getByRole('button', { name: 'tools.docs_reader.btn_select' }));
 
         // 1. Add unconsented folder C:\docs2 to workspace first while sidebar is open
-        window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
             status: 'success',
             data: 'C:\\docs2',
         });
@@ -788,15 +787,15 @@ describe('MarkdownViewer Main', () => {
 
     it('manages peek enter and leave timers cancelling early when hover changes rapidly', async () => {
         const user = userEvent.setup();
-        window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
             status: 'success',
             data: 'C:\\docs',
         });
-        window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
             status: 'success',
             data: [{ name: 'README.md', path: 'C:\\docs\\README.md', type: 'file' }],
         });
-        window.pywebview.api.md_read_file = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_read_file = vi.fn().mockResolvedValue({
             status: 'success',
             data: '# Timers Test Doc',
         });
@@ -827,11 +826,11 @@ describe('MarkdownViewer Main', () => {
 
     it('handles file read errors gracefully when API returns error status or throws exception', async () => {
         const user = userEvent.setup();
-        window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
             status: 'success',
             data: 'C:\\docs',
         });
-        window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
             status: 'success',
             data: [
                 { name: 'good.md', path: 'C:\\docs\\good.md', type: 'file' },
@@ -839,7 +838,7 @@ describe('MarkdownViewer Main', () => {
                 { name: 'fail.md', path: 'C:\\docs\\fail.md', type: 'file' },
             ],
         });
-        window.pywebview.api.md_read_file = vi.fn().mockImplementation((path: string) => {
+        window.pywebview!.api!.md_read_file = vi.fn().mockImplementation((path: string) => {
             if (path.endsWith('err.md')) {
                 return Promise.resolve({ status: 'error', message: 'Permission denied' });
             }
@@ -873,15 +872,15 @@ describe('MarkdownViewer Main', () => {
         document.body.appendChild(fakeNav);
 
         try {
-            window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+            window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
                 status: 'success',
                 data: 'C:\\docs',
             });
-            window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+            window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
                 status: 'success',
                 data: [{ name: 'README.md', path: 'C:\\docs\\README.md', type: 'file' }],
             });
-            window.pywebview.api.md_read_file = vi.fn().mockResolvedValue({
+            window.pywebview!.api!.md_read_file = vi.fn().mockResolvedValue({
                 status: 'success',
                 data: '# Nav Edge Test',
             });
@@ -904,18 +903,18 @@ describe('MarkdownViewer Main', () => {
             resolveSlow = resolve;
         });
 
-        window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
             status: 'success',
             data: 'C:\\docs',
         });
-        window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
             status: 'success',
             data: [
                 { name: 'slow.md', path: 'C:\\docs\\slow.md', type: 'file' },
                 { name: 'fast.md', path: 'C:\\docs\\fast.md', type: 'file' },
             ],
         });
-        window.pywebview.api.md_read_file = vi.fn().mockImplementation((path: string) => {
+        window.pywebview!.api!.md_read_file = vi.fn().mockImplementation((path: string) => {
             if (path.endsWith('slow.md')) return slowPromise;
             return Promise.resolve({ status: 'success', data: '# Fast Document' });
         });
@@ -942,15 +941,15 @@ describe('MarkdownViewer Main', () => {
             value: { writeText: vi.fn().mockResolvedValue(undefined) },
             configurable: true,
         });
-        window.pywebview.api.md_select_directory = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_select_directory = vi.fn().mockResolvedValue({
             status: 'success',
             data: 'C:\\docs',
         });
-        window.pywebview.api.md_get_tree = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_get_tree = vi.fn().mockResolvedValue({
             status: 'success',
             data: [{ name: 'README.md', path: 'C:\\docs\\README.md', type: 'file' }],
         });
-        window.pywebview.api.md_read_file = vi.fn().mockResolvedValue({
+        window.pywebview!.api!.md_read_file = vi.fn().mockResolvedValue({
             status: 'success',
             data: '# Copy Timer Doc',
         });

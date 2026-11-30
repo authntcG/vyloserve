@@ -13,7 +13,7 @@ def mock_api():
 @pytest.fixture
 def db_mgr(mock_api, tmp_path):
     with patch('core.services.database.get_project_root', return_value=str(tmp_path)):
-        with patch('os.makedirs'):
+        with patch('core.services.database.os.makedirs'):
             mgr = DatabaseManager(mock_api)
             mgr._cache_dir = str(tmp_path / "cache")
             mgr._mariadb_cache_file = str(tmp_path / "cache" / "mariadb_versions.json")
@@ -197,11 +197,17 @@ def test_db_graceful_shutdown(db_mgr):
         with patch('sys.platform', 'win32'):
             db_mgr._graceful_shutdown({"engine": "mysql", "port": 3306, "installDir": "C:\\db", "dataDir": "C:\\data"})
             mock_run.assert_called_once()
-        
+            mysql_cmd = mock_run.call_args[0][0]
+            assert any("mysqladmin" in str(arg) for arg in mysql_cmd)
+            assert "--port=3306" in mysql_cmd and "shutdown" in mysql_cmd
+
         with patch('core.services.database.run_silent_command') as mock_run:
             with patch('sys.platform', 'win32'):
                 db_mgr._graceful_shutdown({"engine": "postgres", "installDir": "C:\\db", "dataDir": "data"})
                 mock_run.assert_called_once()
+                pg_cmd = mock_run.call_args[0][0]
+                assert any("pg_ctl" in str(arg) for arg in pg_cmd)
+                assert "stop" in pg_cmd and "-D" in pg_cmd and "data" in pg_cmd
 
 def test_db_resolve_mariadb_url(db_mgr):
     with patch('sys.platform', 'win32'):
@@ -315,8 +321,11 @@ def test_db_uninstall_database(db_mgr):
                     with patch('core.services.database.write_json') as mock_write:
                         res = db_mgr.uninstall_database("db_1", delete_data=True)
                         assert res['status'] == 'success'
-                        mock_rm.assert_called()
+                        removed_paths = [c[0][0] for c in mock_rm.call_args_list]
+                        assert "C:\\db" in removed_paths
+                        assert "C:\\data" in removed_paths
                         mock_write.assert_called_once()
+                        assert mock_write.call_args[0][1] == []
                         
 def test_db_parse_mysql_config(db_mgr):
     config = {}
@@ -391,6 +400,11 @@ def test_db_change_mysql_credentials(db_mgr):
         with patch('sys.platform', 'win32'):
             res = db_mgr._change_mysql_credentials({"installDir": "C:\\db", "port": 3306}, "root", "old", "new")
             assert res is None
+            mock_run.assert_called_once()
+            cmd = mock_run.call_args[0][0]
+            assert any("mysql" in str(arg) for arg in cmd)
+            assert any("ALTER USER" in str(arg) for arg in cmd)
+            assert mock_run.call_args.kwargs.get("env", {}).get("MYSQL_PWD") == "old"
 
 def test_db_change_postgres_credentials(db_mgr):
     with patch('core.services.database.run_silent_command') as mock_run:
@@ -398,6 +412,11 @@ def test_db_change_postgres_credentials(db_mgr):
         with patch('sys.platform', 'win32'):
             res = db_mgr._change_postgres_credentials({"installDir": "C:\\db", "port": 5432}, "postgres", "old", "new")
             assert res is None
+            mock_run.assert_called_once()
+            cmd = mock_run.call_args[0][0]
+            assert any("psql" in str(arg) for arg in cmd)
+            assert any("ALTER ROLE" in str(arg) for arg in cmd)
+            assert mock_run.call_args.kwargs.get("env", {}).get("PGPASSWORD") == "old"
 
 def test_db_start_stop_all(db_mgr):
     with patch.object(db_mgr, 'get_installed', return_value={"data": [{"id": "db_1", "engine": "mysql", "version": "8.0", "port": 3306}]}):

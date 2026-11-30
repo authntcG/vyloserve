@@ -15,7 +15,7 @@ import urllib.error
 import urllib.parse
 import concurrent.futures
 import threading
-from typing import Any, Callable, Dict, List, Optional, Tuple, Union
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from core.utils.cancellation import OperationCancelledError
 USER_AGENT_MOZILLA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
 MSG_EXTRACTION_CANCELLED = "Operasi ekstraksi dibatalkan pengguna."

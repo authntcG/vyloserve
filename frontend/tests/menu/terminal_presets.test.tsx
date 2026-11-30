@@ -67,7 +67,7 @@ describe("Terminal Presets, Workspaces & Scoping", () => {
                     Promise.resolve({ status: "success", workspace: { ...w, id: "w-new" } })
                 ),
                 delete_terminal_workspace: vi.fn().mockResolvedValue({ status: "success" }),
-                create_terminal_session: vi.fn().mockImplementation((shellId, cwd, title, envOverrides, envProfile) =>
+                create_terminal_session: vi.fn().mockImplementation((shellId, cwd, title, _envOverrides, _envProfile) =>
                     Promise.resolve({
                         status: "success",
                         session: {

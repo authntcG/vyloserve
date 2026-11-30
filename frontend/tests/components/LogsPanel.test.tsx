@@ -10,7 +10,6 @@ function dispatchLog(message: string, level?: string, args?: Record<string, unkn
 
 afterEach(() => {
     vi.restoreAllMocks();
-    vi.useRealTimers();
     resetPywebviewApi();
 });
 
@@ -133,7 +132,15 @@ describe('LogsPanel', () => {
     });
 
     it('copies logs via navigator.clipboard in a secure context, then reverts the "copied" label after 2s', async () => {
-        vi.useFakeTimers();
+        const scheduledReset: Array<() => void> = [];
+        const realSetTimeout = globalThis.setTimeout;
+        vi.spyOn(globalThis, 'setTimeout').mockImplementation(((cb: TimerHandler, delay?: number, ...args: unknown[]) => {
+            if (delay === 2000 && typeof cb === 'function') {
+                scheduledReset.push(() => cb(...args));
+                return 0 as unknown as ReturnType<typeof setTimeout>;
+            }
+            return realSetTimeout(cb, delay, ...args);
+        }) as typeof setTimeout);
         const writeText = vi.fn().mockResolvedValue(undefined);
         Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
         Object.defineProperty(window, 'isSecureContext', { value: true, configurable: true });
@@ -146,9 +153,10 @@ describe('LogsPanel', () => {
 
         expect(writeText).toHaveBeenCalledWith(expect.stringContaining('components.logs.backend_initialized'));
         expect(screen.getByText('components.logs.copied')).toBeInTheDocument();
+        expect(scheduledReset).toHaveLength(1);
 
         act(() => {
-            vi.advanceTimersByTime(2000);
+            scheduledReset[0]();
         });
 
         expect(screen.getByText('components.logs.copy')).toBeInTheDocument();

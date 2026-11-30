@@ -165,7 +165,6 @@ describe('Select', () => {
     });
 
     it('shows loadingText and a disabled trigger (no panel) while loading', async () => {
-        const user = userEvent.setup();
         render(<Select options={OPTIONS} value={null} onChange={vi.fn()} placeholder="Select version" loading loadingText="Fetching versions..." />);
 
         expect(screen.getByText('Fetching versions...')).toBeInTheDocument();

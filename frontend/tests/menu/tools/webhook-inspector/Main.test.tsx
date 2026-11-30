@@ -236,7 +236,7 @@ describe('WebhookInspectorMain Component', () => {
     await user.click(confirmBtn);
 
     await waitFor(() => {
-      expect(window.pywebview.api.clear_webhook_history).toHaveBeenCalled();
+      expect(window.pywebview!.api!.clear_webhook_history).toHaveBeenCalled();
     });
   });
 
@@ -253,11 +253,11 @@ describe('WebhookInspectorMain Component', () => {
     await user.click(toggleListenerBtn);
 
     await waitFor(() => {
-      expect(window.pywebview.api.start_webhook_listener).toHaveBeenCalledWith(8787);
+      expect(window.pywebview!.api!.start_webhook_listener).toHaveBeenCalledWith(8787);
     });
 
     // Update status to running with tunnel active
-    window.pywebview.api.get_webhook_inspector_status = vi.fn().mockResolvedValue({
+    window.pywebview!.api!.get_webhook_inspector_status = vi.fn().mockResolvedValue({
       status: 'success',
       running: true,
       host: '127.0.0.1',
@@ -281,7 +281,7 @@ describe('WebhookInspectorMain Component', () => {
     await user.click(tunnelBtn);
 
     await waitFor(() => {
-      expect(window.pywebview.api.start_webhook_public_tunnel).toHaveBeenCalled();
+      expect(window.pywebview!.api!.start_webhook_public_tunnel).toHaveBeenCalled();
     });
 
     // Send sample webhook
@@ -289,7 +289,7 @@ describe('WebhookInspectorMain Component', () => {
     await user.click(sampleBtn);
 
     await waitFor(() => {
-      expect(window.pywebview.api.send_sample_webhook).toHaveBeenCalled();
+      expect(window.pywebview!.api!.send_sample_webhook).toHaveBeenCalled();
     });
 
     // Stop listener
@@ -297,7 +297,7 @@ describe('WebhookInspectorMain Component', () => {
     await user.click(stopListenerBtn);
 
     await waitFor(() => {
-      expect(window.pywebview.api.stop_webhook_listener).toHaveBeenCalled();
+      expect(window.pywebview!.api!.stop_webhook_listener).toHaveBeenCalled();
     });
   });
 
@@ -317,7 +317,7 @@ describe('WebhookInspectorMain Component', () => {
     await user.click(saveBtn);
 
     await waitFor(() => {
-      expect(window.pywebview.api.set_webhook_response_config).toHaveBeenCalled();
+      expect(window.pywebview!.api!.set_webhook_response_config).toHaveBeenCalled();
     });
   });
 
@@ -334,7 +334,7 @@ describe('WebhookInspectorMain Component', () => {
     await user.click(sendBtn);
 
     // API should not be called with empty URL
-    expect(window.pywebview.api.send_http_request).not.toHaveBeenCalled();
+    expect(window.pywebview!.api!.send_http_request).not.toHaveBeenCalled();
 
     // Add a header
     const addHeaderBtn = screen.getByRole('button', { name: /Add Header/i });
@@ -405,7 +405,7 @@ describe('WebhookInspectorMain Component', () => {
       json_data: { health: 'ok' },
     };
 
-    window.pywebview.api.get_webhook_detail = vi.fn().mockImplementation((id: string) => {
+    window.pywebview!.api!.get_webhook_detail = vi.fn().mockImplementation((id: string) => {
       if (id === 'wh_1') return firstPromise;
       return Promise.resolve({ status: 'success', data: secondDetail });
     });

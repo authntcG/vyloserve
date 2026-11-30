@@ -15,10 +15,9 @@ from core.services.base_service import BaseService
 from core.utils.system_utils import (
     get_project_root,
     run_silent_command,
-    start_silent_process,
     get_silent_flags,
 )
-from core.utils.file_utils import download_advanced, extract_archive
+from core.utils.file_utils import extract_archive
 from core.utils.network_utils import is_network_error
 from core.utils.cancellation import InstallationManager, OperationCancelledError
 

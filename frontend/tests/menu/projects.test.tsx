@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { screen, waitFor, act } from '../test-utils';
+import { screen, waitFor } from '../test-utils';
 import { mockPywebviewApi, renderWithToast } from '../test-utils';
 import ProjectsMain from '../../src/menu/projects/Main';
 import type { ProjectData } from '../../src/context/ProjectContext';

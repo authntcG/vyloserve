@@ -12,41 +12,41 @@ def mock_api():
 @pytest.fixture
 def php_mgr(mock_api, tmp_path):
     with patch('core.services.php.get_project_root', return_value=str(tmp_path)):
-        with patch('os.makedirs'):
+        with patch('core.services.php.os.makedirs'):
             return PhpManager(mock_api)
 
 def test_init(php_mgr):
     assert php_mgr is not None
 
-@patch('os.path.exists', return_value=True)
+@patch('core.services.php.os.path.exists', return_value=True)
 def test_php_open_path_file(mock_exists, php_mgr):
     with patch('sys.platform', 'win32'):
-        with patch('os.startfile') as mock_startfile:
+        with patch('core.services.php.os.startfile') as mock_startfile:
             res = php_mgr.open_path("8.1", is_file=True)
             assert res['status'] == 'success'
             mock_startfile.assert_called_once()
             
-@patch('os.path.exists', return_value=True)
+@patch('core.services.php.os.path.exists', return_value=True)
 def test_php_open_path_dir(mock_exists, php_mgr):
     with patch('sys.platform', 'darwin'):
-        with patch('subprocess.Popen') as mock_popen:
+        with patch('core.services.php.subprocess.Popen') as mock_popen:
             res = php_mgr.open_path("8.1", is_file=False)
             assert res['status'] == 'success'
             mock_popen.assert_called_once()
             
-@patch('os.path.exists', return_value=False)
+@patch('core.services.php.os.path.exists', return_value=False)
 def test_php_open_path_not_found(mock_exists, php_mgr):
     res = php_mgr.open_path("8.1")
     assert res['status'] == 'error'
 
-@patch('os.path.exists', return_value=True)
+@patch('core.services.php.os.path.exists', return_value=True)
 @patch('core.services.php.safe_rmtree')
 def test_php_uninstall_version(mock_rmtree, mock_exists, php_mgr):
     res = php_mgr.uninstall_version("8.1")
     assert res['status'] == 'success'
     mock_rmtree.assert_called_once()
     
-@patch('os.path.exists', return_value=False)
+@patch('core.services.php.os.path.exists', return_value=False)
 def test_php_uninstall_not_found(mock_exists, php_mgr):
     res = php_mgr.uninstall_version("8.1")
     assert res['status'] == 'error'
@@ -62,7 +62,7 @@ def test_php_start_php(mock_start, mock_update, mock_patch, mock_get_port, mock_
     mock_proc.pid = 1234
     mock_start.return_value = mock_proc
     
-    with patch('os.path.exists', return_value=True):
+    with patch('core.services.php.os.path.exists', return_value=True):
         res = php_mgr.start_php("8.1")
         assert res['status'] == 'success'
         assert "8.1" in php_mgr.processes
@@ -91,7 +91,7 @@ def test_php_stop_php(mock_kill, mock_toggle, php_mgr):
     res = php_mgr.stop_php("8.1")
     assert res['status'] == 'success'
 
-@patch('os.path.exists', return_value=True)
+@patch('core.services.php.os.path.exists', return_value=True)
 def test_php_parse_php_ini_info(mock_exists, php_mgr):
     ini_content = "memory_limit = 256M\n; vyloserve_port = 9001\n"
     with patch('builtins.open', mock_open(read_data=ini_content)):
@@ -99,9 +99,9 @@ def test_php_parse_php_ini_info(mock_exists, php_mgr):
         assert port == 9001
         assert mem == "256M"
 
-@patch('os.path.exists', return_value=True)
-@patch('os.listdir', return_value=["8.1", "8.2"])
-@patch('os.path.isdir', return_value=True)
+@patch('core.services.php.os.path.exists', return_value=True)
+@patch('core.services.php.os.listdir', return_value=["8.1", "8.2"])
+@patch('core.services.php.os.path.isdir', return_value=True)
 def test_php_get_installed_instances(mock_isdir, mock_listdir, mock_exists, php_mgr):
     with patch.object(php_mgr, '_check_system_php', return_value={"exists": False}):
         with patch.object(php_mgr, '_parse_php_ini_info', return_value=(9001, "256M")):
@@ -143,7 +143,7 @@ def test_php_toggle_global_path(php_mgr):
                         mock_set.assert_called_once()
                         mock_send.assert_called_once()
 
-@patch('os.path.exists', return_value=True)
+@patch('core.services.php.os.path.exists', return_value=True)
 def test_php_verify_and_patch_ini(mock_exists, php_mgr):
     original_ini = "memory_limit = 128M\n;cgi.force_redirect = 1\n;cgi.fix_pathinfo = 0\n"
     with patch('builtins.open', mock_open(read_data=original_ini)) as mocked_file:
@@ -153,7 +153,7 @@ def test_php_verify_and_patch_ini(mock_exists, php_mgr):
         assert "cgi.force_redirect = 0" in written
         assert "cgi.fix_pathinfo = 1" in written
 
-@patch('os.path.exists', return_value=True)
+@patch('core.services.php.os.path.exists', return_value=True)
 def test_php_get_port_from_ini(mock_exists, php_mgr):
     with patch('builtins.open', mock_open(read_data="; vyloserve_port = 8080\n")):
         assert php_mgr._get_port_from_ini("php.ini") == 8080
@@ -285,7 +285,7 @@ def test_php_get_available_versions_linux(php_mgr):
         assert res['data'][0]['version'] == 'system'
         assert res['message'] == 'backend.php.release_load_success'
 
-@patch('os.path.exists')
+@patch('core.services.php.os.path.exists')
 @patch('urllib.request.urlopen')
 def test_php_get_available_versions_unexpected_error_returns_real_message(mock_urlopen, mock_exists, php_mgr):
     """
@@ -399,7 +399,7 @@ def test_parse_config_file_extracts_all_known_keys(php_mgr):
         ";extension=mysqli\n"
     )
     config, active_exts = {}, set()
-    with patch('os.path.exists', return_value=True):
+    with patch('core.services.php.os.path.exists', return_value=True):
         with patch('builtins.open', mock_open(read_data=ini_content)):
             php_mgr._parse_config_file("php.ini", config, active_exts)
 
@@ -408,21 +408,21 @@ def test_parse_config_file_extracts_all_known_keys(php_mgr):
 
 def test_parse_config_file_noop_when_missing(php_mgr):
     config, active_exts = {}, set()
-    with patch('os.path.exists', return_value=False):
+    with patch('core.services.php.os.path.exists', return_value=False):
         php_mgr._parse_config_file("php.ini", config, active_exts)
     assert config == {}
     assert active_exts == set()
 
 def test_get_available_exts_lists_dll_and_includes_active_not_on_disk(php_mgr):
-    with patch('os.path.exists', return_value=True):
-        with patch('os.listdir', return_value=["php_curl.dll", "php_mbstring.dll", "readme.txt"]):
+    with patch('core.services.php.os.path.exists', return_value=True):
+        with patch('core.services.php.os.listdir', return_value=["php_curl.dll", "php_mbstring.dll", "readme.txt"]):
             exts = php_mgr._get_available_exts("C:\\ext", {"curl", "sqlite3"})
 
     names = {e['name']: e['active'] for e in exts}
     assert names == {"curl": True, "mbstring": False, "sqlite3": True}
 
 def test_get_available_exts_empty_when_dir_missing(php_mgr):
-    with patch('os.path.exists', return_value=False):
+    with patch('core.services.php.os.path.exists', return_value=False):
         exts = php_mgr._get_available_exts("C:\\ext", set())
     assert exts == []
 
@@ -441,18 +441,18 @@ def test_get_config_combines_parsed_ini_and_extensions(php_mgr):
 # open_path — cabang linux & exception
 # ==========================================
 
-@patch('os.path.exists', return_value=True)
+@patch('core.services.php.os.path.exists', return_value=True)
 def test_php_open_path_linux_uses_xdg_open(mock_exists, php_mgr):
     with patch('sys.platform', 'linux'):
-        with patch('subprocess.Popen') as mock_popen:
+        with patch('core.services.php.subprocess.Popen') as mock_popen:
             res = php_mgr.open_path("8.1", is_file=False)
     assert res['status'] == 'success'
     mock_popen.assert_called_once_with(['xdg-open', os.path.join(php_mgr.base_dir, "8.1")])
 
-@patch('os.path.exists', return_value=True)
+@patch('core.services.php.os.path.exists', return_value=True)
 def test_php_open_path_handles_exception(mock_exists, php_mgr):
     with patch('sys.platform', 'win32'):
-        with patch('os.startfile', side_effect=OSError("access denied")):
+        with patch('core.services.php.os.startfile', side_effect=OSError("access denied")):
             res = php_mgr.open_path("8.1", is_file=True)
     assert res['status'] == 'error'
     assert res['message'] == 'backend.php.fatal_error'
@@ -464,7 +464,7 @@ def test_php_open_path_handles_exception(mock_exists, php_mgr):
 
 def test_verify_and_patch_ini_replaces_active_force_redirect(php_mgr):
     original_ini = "cgi.force_redirect = 1\ncgi.fix_pathinfo = 1\n"
-    with patch('os.path.exists', return_value=True):
+    with patch('core.services.php.os.path.exists', return_value=True):
         with patch('builtins.open', mock_open(read_data=original_ini)) as mocked_file:
             php_mgr._verify_and_patch_ini("php.ini")
     written = mocked_file().writelines.call_args[0][0] if mocked_file().writelines.called else []
@@ -478,7 +478,7 @@ def test_verify_and_patch_ini_normalizes_even_when_value_already_correct(php_mgr
     di-normalize ulang (ditulis ulang persis sama). Bukan bug, hanya idempoten tanpa short-circuit.
     """
     original_ini = "cgi.force_redirect = 0\ncgi.fix_pathinfo = 1\n"
-    with patch('os.path.exists', return_value=True):
+    with patch('core.services.php.os.path.exists', return_value=True):
         with patch('builtins.open', mock_open(read_data=original_ini)) as mocked_file:
             php_mgr._verify_and_patch_ini("php.ini")
     written = mocked_file().writelines.call_args[0][0]
@@ -502,7 +502,7 @@ def test_update_apache_proxy_silent_swallows_exception(php_mgr):
 # start_php — cabang tambahan
 # ==========================================
 
-@patch('os.path.exists', return_value=False)
+@patch('core.services.php.os.path.exists', return_value=False)
 def test_start_php_binary_not_found(mock_exists, php_mgr):
     res = php_mgr.start_php("8.1")
     assert res['status'] == 'error'
@@ -516,7 +516,7 @@ def test_start_php_cgi_process_dies_immediately(mock_start, mock_patch_ini, mock
     mock_proc = MagicMock()
     mock_proc.poll.return_value = 1  # proses langsung mati
     mock_start.return_value = mock_proc
-    with patch('os.path.exists', return_value=True):
+    with patch('core.services.php.os.path.exists', return_value=True):
         with patch('time.sleep'):
             res = php_mgr.start_php("8.1")
     assert res['status'] == 'error'
@@ -527,7 +527,7 @@ def test_start_php_cgi_process_dies_immediately(mock_start, mock_patch_ini, mock
 @patch('core.services.php.PhpManager._verify_and_patch_ini')
 @patch('core.services.php.start_silent_process', side_effect=OSError("php-cgi.exe crashed"))
 def test_start_php_handles_launch_exception(mock_start, mock_patch_ini, mock_get_port, mock_toggle, php_mgr):
-    with patch('os.path.exists', return_value=True):
+    with patch('core.services.php.os.path.exists', return_value=True):
         res = php_mgr.start_php("8.1")
     assert res['status'] == 'error'
     assert res['message'] == 'backend.error.unexpected'
@@ -563,14 +563,14 @@ def test_check_is_running_system_php_linux(php_mgr):
 # ==========================================
 
 def test_get_installed_versions_lists_dirs(php_mgr):
-    with patch('os.path.exists', return_value=True):
-        with patch('os.listdir', return_value=["8.1", "8.2", "readme.txt"]):
-            with patch('os.path.isdir', side_effect=lambda p: not p.endswith('readme.txt')):
+    with patch('core.services.php.os.path.exists', return_value=True):
+        with patch('core.services.php.os.listdir', return_value=["8.1", "8.2", "readme.txt"]):
+            with patch('core.services.php.os.path.isdir', side_effect=lambda p: not p.endswith('readme.txt')):
                 versions = php_mgr.get_installed_versions()
     assert versions == ["8.1", "8.2"]
 
 def test_get_installed_versions_empty_when_base_dir_missing(php_mgr):
-    with patch('os.path.exists', return_value=False):
+    with patch('core.services.php.os.path.exists', return_value=False):
         assert php_mgr.get_installed_versions() == []
 
 # ==========================================
@@ -735,7 +735,7 @@ def test_check_system_php_linux_found_running(php_mgr):
                     assert info["status"] == "running"
 
 
-@patch('os.path.exists', return_value=False)
+@patch('core.services.php.os.path.exists', return_value=False)
 def test_php_get_installed_instances_includes_system_php(mock_exists, php_mgr):
     system_info = {
         "exists": True,
@@ -757,7 +757,7 @@ def test_php_get_installed_instances_includes_system_php(mock_exists, php_mgr):
 
 
 def test_install_php_linux_success(php_mgr):
-    with patch('shutil.which', side_effect=lambda x: f"/usr/bin/{x}" if x in ("pkexec", "apt-get") else None), \
+    with patch('core.services.php.shutil.which', side_effect=lambda x: f"/usr/bin/{x}" if x in ("pkexec", "apt-get") else None), \
          patch('core.services.php.run_silent_command', return_value=MagicMock(returncode=0)), \
          patch('core.services.php.subprocess.run', return_value=MagicMock(returncode=0)):
         res = php_mgr._install_php_linux()
@@ -766,7 +766,7 @@ def test_install_php_linux_success(php_mgr):
 
 
 def test_install_php_linux_auth_cancelled(php_mgr):
-    with patch('shutil.which', side_effect=lambda x: f"/usr/bin/{x}" if x in ("pkexec", "apt-get") else None), \
+    with patch('core.services.php.shutil.which', side_effect=lambda x: f"/usr/bin/{x}" if x in ("pkexec", "apt-get") else None), \
          patch('core.services.php.run_silent_command', return_value=MagicMock(returncode=0)), \
          patch('core.services.php.subprocess.run', return_value=MagicMock(returncode=126)):
         res = php_mgr._install_php_linux()
@@ -775,7 +775,7 @@ def test_install_php_linux_auth_cancelled(php_mgr):
 
 
 def test_install_php_linux_no_pkexec(php_mgr):
-    with patch('shutil.which', return_value=None):
+    with patch('core.services.php.shutil.which', return_value=None):
         res = php_mgr._install_php_linux()
         assert res['status'] == 'error'
         assert res['message'] == 'backend.php.no_pkexec'
@@ -820,9 +820,9 @@ def test_ensure_vyloserve_fpm_pool_linux(php_mgr, tmp_path):
     with patch('sys.platform', 'linux'):
         with patch('core.utils.system_utils.get_current_username', return_value='testuser'):
             with patch('core.utils.system_utils.get_current_user_group', return_value='testgroup'):
-                with patch('os.path.isdir', side_effect=lambda d: d == target_pool):
-                    with patch('shutil.which', side_effect=lambda bin_name: f"/usr/bin/{bin_name}"):
-                        with patch('subprocess.run') as mock_sub:
+                with patch('core.services.php.os.path.isdir', side_effect=lambda d: d == target_pool):
+                    with patch('core.services.php.shutil.which', side_effect=lambda bin_name: f"/usr/bin/{bin_name}"):
+                        with patch('core.services.php.subprocess.run') as mock_sub:
                             mock_sub.return_value = MagicMock(returncode=0)
                             sock = php_mgr._ensure_vyloserve_fpm_pool("8.3")
                             assert sock == "/run/php/php8.3-fpm-vyloserve.sock"

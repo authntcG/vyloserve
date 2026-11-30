@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
-import React from 'react';
 import AiAssistantMain from '../../../../src/menu/tools/ai-assistant/Main';
 import { AiProvider } from '../../../../src/context/AiContext';
 import { ToastProvider } from '../../../../src/context/ToastContext';
@@ -98,7 +97,7 @@ describe('AiAssistantMain', () => {
         fireEvent.keyDown(textarea, { key: 'Enter', shiftKey: false });
 
         await waitFor(() => {
-            expect(window.pywebview.api.ai_send_message).toHaveBeenCalledWith(
+            expect(window.pywebview!.api!.ai_send_message).toHaveBeenCalledWith(
                 'How to restart PHP?',
                 'Server ctx',
                 expect.any(String),
@@ -145,7 +144,7 @@ describe('AiAssistantMain', () => {
             fireEvent.keyDown(textarea, { key: 'Enter', shiftKey: false });
 
             await waitFor(() => {
-                expect(window.pywebview.api.ai_send_message).toHaveBeenCalledTimes(1);
+                expect(window.pywebview!.api!.ai_send_message).toHaveBeenCalledTimes(1);
             });
 
             act(() => {

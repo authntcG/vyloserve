@@ -75,7 +75,7 @@ export default function ApacheSettings() {
         }
     };
 
-    const fetchApacheLogContent = useCallback(() => {
+    const fetchApacheLogContent = useCallback(async () => {
         const api = window.pywebview?.api;
         return api?.get_apache_log_content(logViewerType);
     }, [logViewerType]);

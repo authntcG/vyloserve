@@ -155,7 +155,7 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
     const activeModelRef = useRef('gemini-3.5-flash-lite');
 
     const refreshUsageStats = useCallback(async () => {
-        const api = (window as any).pywebview?.api;
+        const api = window.pywebview?.api;
         if (!api?.ai_get_usage_stats) return;
         try {
             const res = await api.ai_get_usage_stats(activeProviderRef.current);
@@ -177,7 +177,7 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
         });
         if (!ok) return;
 
-        const api = (window as any).pywebview?.api;
+        const api = window.pywebview?.api;
         if (!api?.ai_reset_usage_stats) return;
         try {
             const res = await api.ai_reset_usage_stats();
@@ -199,7 +199,7 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
         const targetKey = key ?? apiKeyRef.current;
         const targetUrl = url ?? baseUrlRef.current;
 
-        const api = (window as any).pywebview?.api;
+        const api = window.pywebview?.api;
         if (!api?.ai_detect_account_tier) {
             return { status: 'error', tier: 'unknown', is_pro: false };
         }
@@ -260,7 +260,7 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
 
         const fallback = PROVIDER_MODELS[targetProv] || [{ value: activeModelRef.current, label: activeModelRef.current }];
 
-        const api = (window as any).pywebview?.api;
+        const api = window.pywebview?.api;
         if (!api?.ai_get_available_models) {
             setAvailableModels(fallback);
             return fallback;
@@ -363,7 +363,7 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
     const setActiveModel = useCallback(async (newModel: string) => {
         setCurrentModel(newModel);
         activeModelRef.current = newModel;
-        const api = (window as any).pywebview?.api;
+        const api = window.pywebview?.api;
         if (api?.save_app_settings) {
             await api.save_app_settings({ ai_model: newModel });
         }

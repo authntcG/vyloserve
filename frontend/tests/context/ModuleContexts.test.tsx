@@ -2,8 +2,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { renderHook, act } from '@testing-library/react';
 import { ApacheProvider, useApache } from '../../src/context/ApacheContext';
 import { PhpProvider, usePhp } from '../../src/context/PhpContext';
-import { DatabaseProvider, useDatabase } from '../../src/context/DatabaseContext';
-import { DashboardProvider, useDashboard } from '../../src/context/DashboardContext';
 import { RuntimesProvider, useRuntimes } from '../../src/context/RuntimesContext';
 import { TunnelsProvider, useTunnels } from '../../src/context/TunnelsContext';
 import { GitProvider, useGit } from '../../src/context/GitContext';
@@ -166,7 +164,8 @@ describe('Module Contexts error boundaries and initialization', () => {
                 wrapper: ({ children }) => wrapper({ children: <ProjectProvider>{children}</ProjectProvider> })
             });
 
-            act(() => {
+            await act(async () => {
+                await Promise.resolve();
                 window.dispatchEvent(new CustomEvent('project_list_updated'));
                 window.dispatchEvent(new CustomEvent('vylo_dev_server_state', {
                     detail: { project_id: 'proj_1', status: 'running', port: 3000 }
@@ -177,6 +176,7 @@ describe('Module Contexts error boundaries and initialization', () => {
                 window.dispatchEvent(new CustomEvent('vylo_progress', {
                     detail: { source: 'ProjectManager', percent: 75, text: 'Installing deps...' }
                 }));
+                await Promise.resolve();
             });
 
             expect(result.current.progress).toBe(75);
@@ -265,7 +265,7 @@ describe('Module Contexts error boundaries and initialization', () => {
                 wrapper: ({ children }) => wrapper({ children: <RuntimesProvider>{children}</RuntimesProvider> })
             });
 
-            act(() => {
+            await act(async () => {
                 window.dispatchEvent(new CustomEvent('vylo_progress', {
                     detail: { source: 'RuntimesManager', percent: 85, text: 'Configuring Node...' }
                 }));

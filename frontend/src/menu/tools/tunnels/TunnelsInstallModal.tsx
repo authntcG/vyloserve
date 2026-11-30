@@ -59,8 +59,8 @@ export default function TunnelsInstallModal() {
                 {activeTab === 'cloudflare' ? (
                     <InstallTunnel
                         ref={cfInstallRef}
-                        fetchVersionsApi={() => window.pywebview?.api?.get_available_cloudflare_versions()}
-                        installApi={(version) => window.pywebview?.api?.install_cloudflare(version)}
+                        fetchVersionsApi={async () => window.pywebview?.api?.get_available_cloudflare_versions()}
+                        installApi={async (version) => window.pywebview?.api?.install_cloudflare(version)}
                         translations={{
                             fetchFailed: 'backend.cloudflare.release_not_found',
                             installSuccess: 'backend.cloudflare.install_success',
@@ -73,8 +73,8 @@ export default function TunnelsInstallModal() {
                 ) : (
                     <InstallTunnel
                         ref={zrokInstallRef}
-                        fetchVersionsApi={() => window.pywebview?.api?.get_available_zrok_versions()}
-                        installApi={(version) => window.pywebview?.api?.install_zrok(version)}
+                        fetchVersionsApi={async () => window.pywebview?.api?.get_available_zrok_versions()}
+                        installApi={async (version) => window.pywebview?.api?.install_zrok(version)}
                         translations={{
                             fetchFailed: 'tools.zrok.fetch_versions_failed',
                             installSuccess: 'tools.zrok.install_success',

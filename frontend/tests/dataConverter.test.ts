@@ -4,12 +4,10 @@ import {
   parseJsonTable,
   generateSqlInsert,
   generateMarkdownTable,
-  generateCsv,
   csvToJson,
   jsonToCsv,
   detectDelimiter,
   SAMPLE_CSV,
-  SAMPLE_JSON,
 } from '../src/utils/dataConverter';
 
 describe('dataConverter Utility', () => {

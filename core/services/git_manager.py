@@ -7,7 +7,6 @@ try:
     import winreg
 except ImportError:
     winreg = None
-import ctypes
 import urllib.request
 import urllib.error
 import urllib.parse
@@ -18,7 +17,6 @@ import concurrent.futures
 from core.services.base_service import BaseService
 from core.utils.system_utils import (
     get_project_root,
-    run_silent_command,
     get_silent_flags,
     is_in_user_path,
     modify_user_path,

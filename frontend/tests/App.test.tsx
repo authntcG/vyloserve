@@ -53,24 +53,17 @@ describe('App', () => {
     });
 
     it('renders the shell once test_connection becomes available, and polls via interval until then', async () => {
-        vi.useFakeTimers();
-        try {
-            render(<App />);
-            expect(screen.getByText('common.connecting_engine')).toBeInTheDocument();
+        render(<App />);
+        expect(screen.getByText('common.connecting_engine')).toBeInTheDocument();
 
-            window.pywebview = { api: { test_connection: vi.fn() } };
-            act(() => {
-                vi.advanceTimersByTime(100);
-            });
-
+        window.pywebview = { api: { test_connection: vi.fn() } };
+        await waitFor(() => {
             expect(screen.getByText('dashboard-main')).toBeInTheDocument();
-            expect(screen.queryByText('common.connecting_engine')).not.toBeInTheDocument();
-        } finally {
-            vi.useRealTimers();
-        }
+        }, { timeout: 1000 });
+        expect(screen.queryByText('common.connecting_engine')).not.toBeInTheDocument();
     });
 
-    it('becomes ready immediately when window.pywebview.api.test_connection is already present on mount', () => {
+    it('becomes ready immediately when window.pywebview!.api!.test_connection is already present on mount', () => {
         window.pywebview = { api: { test_connection: vi.fn() } };
         render(<App />);
 
@@ -265,11 +258,14 @@ describe('App', () => {
             },
         };
 
-        render(<App />);
+        await act(async () => {
+            render(<App />);
+            await Promise.resolve();
+        });
 
         await waitFor(() => {
             expect(screen.getByText('dashboard-main')).toBeInTheDocument();
-            expect(window.pywebview.api.get_app_settings).toHaveBeenCalled();
+            expect(window.pywebview!.api!.get_app_settings).toHaveBeenCalled();
         });
 
         // Allow initial provider effects to settle before counting renders during streaming
@@ -279,13 +275,13 @@ describe('App', () => {
 
         const rendersBeforeStream = logsPanelRenderCount;
 
-        act(() => {
+        await act(async () => {
             window.dispatchEvent(new CustomEvent('vylo_ai_chunk', { detail: { chunk: 'tok1 ', is_done: false } }));
         });
-        act(() => {
+        await act(async () => {
             window.dispatchEvent(new CustomEvent('vylo_ai_chunk', { detail: { chunk: 'tok2 ', is_done: false } }));
         });
-        act(() => {
+        await act(async () => {
             window.dispatchEvent(new CustomEvent('vylo_ai_chunk', { detail: { chunk: 'tok3', is_done: false } }));
         });
 

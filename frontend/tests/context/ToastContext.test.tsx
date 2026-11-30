@@ -39,7 +39,15 @@ describe('ToastContext', () => {
     });
 
     it('removes the toast automatically after the display timeout elapses', () => {
-        vi.useFakeTimers();
+        const scheduledDismiss: Array<() => void> = [];
+        const realSetTimeout = globalThis.setTimeout;
+        const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((cb: TimerHandler, delay?: number, ...args: unknown[]) => {
+            if ((delay === 4000 || delay === 300) && typeof cb === 'function') {
+                scheduledDismiss.push(() => cb(...args));
+                return scheduledDismiss.length as unknown as ReturnType<typeof setTimeout>;
+            }
+            return realSetTimeout(cb, delay, ...args);
+        }) as typeof setTimeout);
         try {
             render(
                 <ToastProvider>
@@ -49,12 +57,14 @@ describe('ToastContext', () => {
             expect(screen.getByText('auto-dismiss me')).toBeInTheDocument();
 
             act(() => {
-                vi.advanceTimersByTime(4300);
+                while (scheduledDismiss.length > 0) {
+                    scheduledDismiss.shift()?.();
+                }
             });
 
             expect(screen.queryByText('auto-dismiss me')).not.toBeInTheDocument();
         } finally {
-            vi.useRealTimers();
+            spy.mockRestore();
         }
     });
 
@@ -119,7 +129,15 @@ describe('ToastContext', () => {
     });
 
     it('keeps the history entry after the toast auto-dismisses', () => {
-        vi.useFakeTimers();
+        const scheduledDismiss: Array<() => void> = [];
+        const realSetTimeout = globalThis.setTimeout;
+        const spy = vi.spyOn(globalThis, 'setTimeout').mockImplementation(((cb: TimerHandler, delay?: number, ...args: unknown[]) => {
+            if ((delay === 4000 || delay === 300) && typeof cb === 'function') {
+                scheduledDismiss.push(() => cb(...args));
+                return scheduledDismiss.length as unknown as ReturnType<typeof setTimeout>;
+            }
+            return realSetTimeout(cb, delay, ...args);
+        }) as typeof setTimeout);
         try {
             function Probe() {
                 const { showToast, history } = useToast();
@@ -136,13 +154,15 @@ describe('ToastContext', () => {
             );
 
             act(() => {
-                vi.advanceTimersByTime(4300);
+                while (scheduledDismiss.length > 0) {
+                    scheduledDismiss.shift()?.();
+                }
             });
 
             expect(screen.queryByText('stays in history')).not.toBeInTheDocument();
             expect(screen.getByTestId('history-count')).toHaveTextContent('1');
         } finally {
-            vi.useRealTimers();
+            spy.mockRestore();
         }
     });
 

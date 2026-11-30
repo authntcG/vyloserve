@@ -9,10 +9,18 @@ import Select from '../../../components/Select';
 import Input from '../../../components/Input';
 import { useNetworkStatus } from '../../../context/NetworkContext';
 import {
+    type ActiveTab,
+    type CloudflareStatus,
     type ShareMode,
     type ZrokStatus,
     pickShareTarget
 } from '../../../context/TunnelsContext';
+
+export interface TunnelProjectItem {
+    readonly id: string;
+    readonly domain: string;
+    readonly name: string;
+}
 
 export function TunnelOverviewCard({
     title,
@@ -310,7 +318,7 @@ export function ShareModeButton({
 
 export interface ShareTargetFieldProps {
     readonly shareMode: ShareMode;
-    readonly projects: any[];
+    readonly projects: TunnelProjectItem[];
     readonly selectedProject: string;
     readonly customTarget: string;
     readonly isStarting: boolean;
@@ -329,7 +337,7 @@ export function ShareTargetField({
 }: ShareTargetFieldProps) {
     const { t } = useTranslation();
     const isProjectMode = shareMode === 'project';
-    const projectOptions = useMemo(() => projects.map((p: any) => ({
+    const projectOptions = useMemo(() => projects.map((p) => ({
         value: p.id,
         label: p.domain,
         sublabel: p.name
@@ -416,7 +424,7 @@ export function ShareCard(props: ShareCardProps) {
 
 export interface ActiveSharesCardProps {
     readonly shares: { id: string; target?: string; project_id?: string; url: string }[];
-    readonly projects: any[];
+    readonly projects: TunnelProjectItem[];
     readonly onStop: (shareId: string) => void;
 }
 
@@ -467,7 +475,7 @@ export function ActiveSharesCard({ shares, projects, onStop }: ActiveSharesCardP
 
 export interface ZrokSectionsProps {
     readonly status: ZrokStatus;
-    readonly projects: any[];
+    readonly projects: TunnelProjectItem[];
     readonly account: EnableFormProps & { readonly onDisable: () => void };
     readonly share: Omit<ShareCardProps, 'projects'>;
     readonly onUninstall: () => void;
@@ -510,6 +518,17 @@ export function ZrokSections({
     );
 }
 
+export interface AllTunnelsTabProps {
+    readonly zrokStatus: ZrokStatus | null;
+    readonly cfStatus: CloudflareStatus | null;
+    readonly zrokUpdateAvailable?: string | null;
+    readonly cfUpdateAvailable?: string | null;
+    readonly onUpdateClick: (provider: 'zrok' | 'cloudflare', version: string | null) => void;
+    readonly onTabSwitch: (tab: ActiveTab) => void;
+    readonly onZrokUninstall: () => void;
+    readonly onCfUninstall: () => void;
+}
+
 export function AllTunnelsTab({
     zrokStatus,
     cfStatus,
@@ -519,7 +538,7 @@ export function AllTunnelsTab({
     onTabSwitch,
     onZrokUninstall,
     onCfUninstall
-}: any) {
+}: AllTunnelsTabProps) {
     const { t } = useTranslation();
     return (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-2">
@@ -532,7 +551,7 @@ export function AllTunnelsTab({
                 onManage={() => onTabSwitch('zrok')}
                 onUninstall={onZrokUninstall}
                 updateAvailable={zrokUpdateAvailable}
-                onUpdate={() => onUpdateClick('zrok', zrokUpdateAvailable)}
+                onUpdate={() => onUpdateClick('zrok', zrokUpdateAvailable ?? null)}
             />
             <TunnelOverviewCard
                 title="Cloudflare"
@@ -543,13 +562,21 @@ export function AllTunnelsTab({
                 onManage={() => onTabSwitch('cloudflare')}
                 onUninstall={onCfUninstall}
                 updateAvailable={cfUpdateAvailable}
-                onUpdate={() => onUpdateClick('cloudflare', cfUpdateAvailable)}
+                onUpdate={() => onUpdateClick('cloudflare', cfUpdateAvailable ?? null)}
             />
         </div>
     );
 }
 
-export function ZrokTunnelTab({ zrokStatus, zrokUpdateAvailable, onInstallClick, onUpdateClick, zrokProps }: any) {
+export interface ZrokTunnelTabProps {
+    readonly zrokStatus: ZrokStatus | null;
+    readonly zrokUpdateAvailable?: string | null;
+    readonly onInstallClick: () => void;
+    readonly onUpdateClick: (provider: 'zrok' | 'cloudflare', version: string | null) => void;
+    readonly zrokProps: Omit<ZrokSectionsProps, 'status' | 'updateAvailable' | 'onUpdate'>;
+}
+
+export function ZrokTunnelTab({ zrokStatus, zrokUpdateAvailable, onInstallClick, onUpdateClick, zrokProps }: ZrokTunnelTabProps) {
     const { t } = useTranslation();
     if (!zrokStatus?.installed) {
         return (
@@ -568,10 +595,21 @@ export function ZrokTunnelTab({ zrokStatus, zrokUpdateAvailable, onInstallClick,
         <ZrokSections
             status={zrokStatus}
             updateAvailable={zrokUpdateAvailable}
-            onUpdate={() => onUpdateClick('zrok', zrokUpdateAvailable)}
+            onUpdate={() => onUpdateClick('zrok', zrokUpdateAvailable ?? null)}
             {...zrokProps}
         />
     );
+}
+
+export interface CloudflareTunnelTabProps {
+    readonly cfStatus: CloudflareStatus | null;
+    readonly cfUpdateAvailable?: string | null;
+    readonly onInstallClick: () => void;
+    readonly onUpdateClick: (provider: 'zrok' | 'cloudflare', version: string | null) => void;
+    readonly onCfUninstall: () => void;
+    readonly onCfStopShare: (shareId: string) => void;
+    readonly projects: TunnelProjectItem[];
+    readonly cfShare: Omit<ShareCardProps, 'projects'>;
 }
 
 export function CloudflareTunnelTab({
@@ -583,7 +621,7 @@ export function CloudflareTunnelTab({
     onCfStopShare,
     projects,
     cfShare
-}: any) {
+}: CloudflareTunnelTabProps) {
     const { t } = useTranslation();
     if (!cfStatus?.installed) {
         return (
@@ -606,12 +644,28 @@ export function CloudflareTunnelTab({
                 version={cfStatus.version}
                 onUninstall={onCfUninstall}
                 updateAvailable={cfUpdateAvailable}
-                onUpdate={() => onUpdateClick('cloudflare', cfUpdateAvailable)}
+                onUpdate={() => onUpdateClick('cloudflare', cfUpdateAvailable ?? null)}
             />
             <ShareCard projects={projects} {...cfShare} />
             <ActiveSharesCard shares={cfStatus.active_shares} projects={projects} onStop={onCfStopShare} />
         </div>
     );
+}
+
+export interface TunnelsBodyProps extends Omit<ZrokSectionsProps, 'status' | 'updateAvailable' | 'onUpdate'> {
+    readonly activeTab: ActiveTab;
+    readonly zrokStatus: ZrokStatus | null;
+    readonly cfStatus: CloudflareStatus | null;
+    readonly zrokUpdateAvailable?: string | null;
+    readonly cfUpdateAvailable?: string | null;
+    readonly isZrokLoading: boolean;
+    readonly isCfLoading: boolean;
+    readonly onInstallClick: () => void;
+    readonly onUpdateClick: (provider: 'zrok' | 'cloudflare', version: string | null) => void;
+    readonly onTabSwitch: (tab: ActiveTab) => void;
+    readonly onCfUninstall: () => void;
+    readonly onCfStopShare: (shareId: string) => void;
+    readonly cfShare: Omit<ShareCardProps, 'projects'>;
 }
 
 export function TunnelsBody({
@@ -629,7 +683,7 @@ export function TunnelsBody({
     onCfStopShare,
     cfShare,
     ...zrokProps
-}: any) {
+}: TunnelsBodyProps) {
     if (activeTab === 'all') {
         if (isZrokLoading || isCfLoading) {
             return (

@@ -5,6 +5,7 @@ from core.utils.network_utils import (
     check_internet_connection,
     is_network_error,
     build_offline_error_response,
+    check_host_reachability,
     probe_hosts_reachability,
     MSG_NO_INTERNET,
 )
@@ -99,3 +100,53 @@ def test_probe_hosts_reachability_deduplicates_and_handles_errors():
     assert res == {"up.local": True, "down.local": False, "non_dict.local": False}
     assert len(calls) == 3
     assert all(t == 1.5 for _, t in calls)
+
+
+def test_check_host_reachability_all_branches():
+    assert check_host_reachability("") == {
+        "reachable": False,
+        "host": "",
+        "port": 443,
+        "error": "Empty host",
+    }
+    assert check_host_reachability("https://:8443/path") == {
+        "reachable": False,
+        "host": "",
+        "port": 8443,
+        "error": "Invalid host",
+    }
+
+    mock_conn = MagicMock()
+    mock_conn.__enter__.return_value = mock_conn
+    with patch("core.utils.network_utils.socket.create_connection", return_value=mock_conn) as mock_create:
+        res = check_host_reachability("https://git.internal:8443/api/v4", timeout=2.0)
+        assert res == {"reachable": True, "host": "git.internal", "port": 8443, "error": None}
+        mock_create.assert_called_once_with(("git.internal", 8443), timeout=2.0)
+
+    with patch("core.utils.network_utils.socket.create_connection", side_effect=OSError("refused")) as mock_create:
+        res = check_host_reachability("git.internal:badport", default_port=22, timeout=1.0)
+        assert res == {"reachable": False, "host": "git.internal", "port": 22, "error": "refused"}
+        mock_create.assert_called_once_with(("git.internal", 22), timeout=1.0)
+
+
+def test_probe_hosts_reachability_handles_future_exception():
+    class FailingFuture:
+        def result(self):
+            raise RuntimeError("executor failure")
+
+    class FakeExecutor:
+        def __init__(self, max_workers=8):
+            self.max_workers = max_workers
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, exc_type, exc, tb):
+            return False
+
+        def submit(self, fn, *args, **kwargs):
+            return FailingFuture()
+
+    with patch("core.utils.network_utils.concurrent.futures.as_completed", side_effect=lambda futs: list(futs)):
+        res = probe_hosts_reachability(["broken.local"], executor_cls=FakeExecutor)
+        assert res == {"broken.local": False}

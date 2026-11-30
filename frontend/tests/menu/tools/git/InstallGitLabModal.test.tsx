@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import React from 'react';
 import InstallGitLabModal from '../../../../src/menu/tools/git/InstallGitLabModal';
 import { ToastProvider } from '../../../../src/context/ToastContext';
 import { AlertProvider } from '../../../../src/context/AlertContext';

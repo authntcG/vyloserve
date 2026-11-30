@@ -1,4 +1,5 @@
 import os
+import sys
 import pytest
 from unittest.mock import patch, MagicMock
 
@@ -36,7 +37,7 @@ def test_get_openssl_paths_linux_local(ssl_manager):
         "system": False
     }
     with patch('sys.platform', 'linux'):
-        with patch('os.path.exists', return_value=True):
+        with patch('core.services.ssl_manager.os.path.exists', return_value=True):
             exe, cnf = ssl_manager._get_openssl_paths()
             assert exe.endswith("openssl")
             assert not exe.endswith(".exe")
@@ -50,7 +51,7 @@ def test_get_openssl_paths_linux_system(ssl_manager):
     }
     with patch('sys.platform', 'linux'):
         with patch('shutil.which', return_value="/usr/bin/openssl"):
-            with patch('os.path.exists', return_value=True):
+            with patch('core.services.ssl_manager.os.path.exists', return_value=True):
                 exe, cnf = ssl_manager._get_openssl_paths()
                 assert exe == "/usr/bin/openssl"
                 assert "openssl.cnf" in cnf
@@ -62,7 +63,7 @@ def test_setup_root_ca(mock_run, mock_shell, ssl_manager):
     mock_run.return_value = MagicMock(returncode=0)
     mock_shell.return_value = 42 # Success code > 32
     
-    with patch('os.path.exists', return_value=False):
+    with patch('core.services.ssl_manager.os.path.exists', return_value=False):
         res = ssl_manager.setup_root_ca()
         
         # It should run openssl twice (genrsa and req)
@@ -76,13 +77,13 @@ def test_setup_root_ca_failure(mock_run, mock_shell, ssl_manager):
     mock_run.return_value = MagicMock(returncode=0)
     mock_shell.return_value = 5 # Access Denied code <= 32
     
-    with patch('os.path.exists', return_value=False):
+    with patch('core.services.ssl_manager.os.path.exists', return_value=False):
         res = ssl_manager.setup_root_ca()
         assert res is False
         
     # Test exception handling
     mock_run.side_effect = Exception("OpenSSL error")
-    with patch('os.path.exists', return_value=False):
+    with patch('core.services.ssl_manager.os.path.exists', return_value=False):
         res = ssl_manager.setup_root_ca()
         assert res is False
 
@@ -94,13 +95,13 @@ def test_generate_domain_cert(mock_setup, mock_run, ssl_manager, tmp_path):
     os.makedirs(ssl_manager.ssl_dir, exist_ok=True)
     
     # 1. When it already exists
-    with patch('os.path.exists', return_value=True):
+    with patch('core.services.ssl_manager.os.path.exists', return_value=True):
         crt, key = ssl_manager.generate_domain_cert("test.local")
         assert crt.endswith("test.local.crt")
         assert key.endswith("test.local.key")
         
     # 2. When it does not exist (generate it)
-    with patch('os.path.exists', return_value=False):
+    with patch('core.services.ssl_manager.os.path.exists', return_value=False):
         from unittest.mock import mock_open as unittest_mock_open
         with patch('builtins.open', unittest_mock_open()) as mock_file:
             crt, key = ssl_manager.generate_domain_cert("new.local")
@@ -111,18 +112,18 @@ def test_generate_domain_cert(mock_setup, mock_run, ssl_manager, tmp_path):
             
     # 3. Test exception handling
     mock_run.side_effect = Exception("SSL Generation failed")
-    with patch('os.path.exists', return_value=False):
+    with patch('core.services.ssl_manager.os.path.exists', return_value=False):
         with pytest.raises(Exception, match="SSL Generation failed"):
             ssl_manager.generate_domain_cert("error.local")
 
 def test_delete_domain_cert(ssl_manager):
-    with patch('os.path.exists', return_value=True):
-        with patch('os.remove') as mock_remove:
+    with patch('core.services.ssl_manager.os.path.exists', return_value=True):
+        with patch('core.services.ssl_manager.os.remove') as mock_remove:
             ssl_manager.delete_domain_cert("delete.local")
             assert mock_remove.call_count == 4
             
-    with patch('os.path.exists', return_value=True):
-        with patch('os.remove', side_effect=Exception("Locked")):
+    with patch('core.services.ssl_manager.os.path.exists', return_value=True):
+        with patch('core.services.ssl_manager.os.remove', side_effect=Exception("Locked")):
             # Should not raise exception
             ssl_manager.delete_domain_cert("delete.local")
 
@@ -162,3 +163,19 @@ def test_generate_domain_cert_raises_on_nonzero_returncode(ssl_manager):
         with pytest.raises(RuntimeError, match="openssl x509 error"):
             ssl_manager.generate_domain_cert("broken.local")
 
+
+@pytest.mark.skipif(sys.platform != "win32", reason="Windows ctypes.windll only")
+def test_trust_ca_in_system_store_checks_shellexecute_args_and_failure(ssl_manager):
+    import ctypes
+
+    with patch.object(ctypes.windll.shell32, "ShellExecuteW", return_value=5) as mock_exec:
+        assert ssl_manager._trust_ca_in_system_store() is False
+        mock_exec.assert_called_once()
+        args = mock_exec.call_args[0]
+        assert args[1] == "runas"
+        assert args[2] == "cmd.exe"
+        assert "certutil -addstore -f" in args[3]
+
+    with patch.object(ctypes.windll.shell32, "ShellExecuteW", return_value=42) as mock_exec:
+        assert ssl_manager._trust_ca_in_system_store() is True
+        mock_exec.assert_called_once()

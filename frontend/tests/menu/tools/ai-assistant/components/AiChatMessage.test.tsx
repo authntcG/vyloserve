@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
-import React from 'react';
 import AiChatMessage from '../../../../../src/menu/tools/ai-assistant/components/AiChatMessage';
 import { ToastProvider } from '../../../../../src/context/ToastContext';
 import { AlertProvider } from '../../../../../src/context/AlertContext';

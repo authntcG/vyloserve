@@ -184,7 +184,7 @@ export function GitLabProvider({ children }: { readonly children: ReactNode }) {
     const fetchAccounts = useCallback(async () => {
         setIsLoadingAccounts(true);
         try {
-            const api = (window as any).pywebview?.api;
+            const api = window.pywebview?.api;
             if (api?.get_gitlab_accounts) {
                 const res = await api.get_gitlab_accounts();
                 if (res?.status === 'success' && Array.isArray(res.accounts)) {
@@ -200,7 +200,7 @@ export function GitLabProvider({ children }: { readonly children: ReactNode }) {
 
     const fetchSshKeys = useCallback(async () => {
         try {
-            const api = (window as any).pywebview?.api;
+            const api = window.pywebview?.api;
             if (api?.get_ssh_keys) {
                 const res = await api.get_ssh_keys();
                 if (res?.status === 'success' && Array.isArray(res.data)) {
@@ -215,7 +215,7 @@ export function GitLabProvider({ children }: { readonly children: ReactNode }) {
     const fetchStatus = useCallback(async (silent = false) => {
         if (!silent) setIsLoadingStatus(true);
         try {
-            const api = (window as any).pywebview?.api;
+            const api = window.pywebview?.api;
             if (api?.get_gitlab_status) {
                 const res = await api.get_gitlab_status(true);
                 if (res) {
@@ -254,7 +254,7 @@ export function GitLabProvider({ children }: { readonly children: ReactNode }) {
         }
         setIsLoadingIssues(true);
         try {
-            const api = (window as any).pywebview?.api;
+            const api = window.pywebview?.api;
             if (api?.get_gitlab_recent_issues) {
                 const res = await api.get_gitlab_recent_issues('', 5);
                 if (res?.status === 'success') {
@@ -279,7 +279,7 @@ export function GitLabProvider({ children }: { readonly children: ReactNode }) {
     const fetchProjects = useCallback(async (accId?: string) => {
         setIsLoadingProjects(true);
         try {
-            const api = (window as any).pywebview?.api;
+            const api = window.pywebview?.api;
             if (api?.get_gitlab_account_projects) {
                 const targetId = accId ?? selectedAccountId;
                 const res = await api.get_gitlab_account_projects(targetId);
@@ -308,7 +308,7 @@ export function GitLabProvider({ children }: { readonly children: ReactNode }) {
     const handleOpenProjectInBrowser = useCallback(async (url: string) => {
         if (!url) return;
         try {
-            const api = (window as any).pywebview?.api;
+            const api = window.pywebview?.api;
             if (api?.open_browser) {
                 const res = await api.open_browser(url);
                 if (res?.status === 'error') {
@@ -365,7 +365,7 @@ export function GitLabProvider({ children }: { readonly children: ReactNode }) {
 
         setIsCancelling(true);
         try {
-            await (window as any).pywebview?.api?.cancel_gitlab_install();
+            await window.pywebview?.api?.cancel_gitlab_install();
         } catch (e) {
             console.error(e);
             setIsCancelling(false);
@@ -386,7 +386,7 @@ export function GitLabProvider({ children }: { readonly children: ReactNode }) {
         setProgressText(t('common.preparing'));
 
         try {
-            const api = (window as any).pywebview?.api;
+            const api = window.pywebview?.api;
             const res = await api?.install_gitlab_cli(update.version_text);
             if (res?.status === 'success') {
                 showToast(t(res.message || 'tools.gitlab.install_success', res.args || {}) as string, 'success');
@@ -406,7 +406,7 @@ export function GitLabProvider({ children }: { readonly children: ReactNode }) {
         setProgress(100);
         setProgressText(t('tools.gitlab.uninstalling'));
         try {
-            const res = await (window as any).pywebview?.api?.uninstall_gitlab_cli();
+            const res = await window.pywebview?.api?.uninstall_gitlab_cli();
             if (res?.status === 'success') {
                 showToast(t(res.message || 'tools.gitlab.uninstall_success', res.args || {}) as string, 'success');
                 setIsUninstallModalOpen(false);
@@ -428,7 +428,7 @@ export function GitLabProvider({ children }: { readonly children: ReactNode }) {
         }
         setIsProcessing(true);
         try {
-            const api = (window as any).pywebview?.api;
+            const api = window.pywebview?.api;
             const res = await api?.toggle_gitlab_path(enable);
             if (res?.status === 'success') {
                 setStatusData(prev => ({ ...prev, in_path: enable }));
@@ -446,7 +446,7 @@ export function GitLabProvider({ children }: { readonly children: ReactNode }) {
     const handleSaveAccount = async (accountData: any) => {
         setIsProcessing(true);
         try {
-            const api = (window as any).pywebview?.api;
+            const api = window.pywebview?.api;
             const res = await api?.authenticate_gitlab(
                 accountData.host || 'gitlab.com',
                 accountData.token || '',
@@ -495,7 +495,7 @@ export function GitLabProvider({ children }: { readonly children: ReactNode }) {
         }
         setIsProcessing(true);
         try {
-            const api = (window as any).pywebview?.api;
+            const api = window.pywebview?.api;
             const res = await api?.remove_gitlab_account(accountId);
             if (res?.status === 'success') {
                 showToast(t(res.message || 'backend.gitlab.logout_success', res.args || {}) as string, 'success');
@@ -517,7 +517,7 @@ export function GitLabProvider({ children }: { readonly children: ReactNode }) {
     const handleSetDefaultAccount = async (accountId: string, syncGit: boolean = true) => {
         setIsProcessing(true);
         try {
-            const api = (window as any).pywebview?.api;
+            const api = window.pywebview?.api;
             const res = await api?.set_default_gitlab_account(accountId, syncGit);
             if (res?.status === 'success') {
                 showToast(t(res.message || 'backend.gitlab.account_switched', res.args || {}) as string, 'success');

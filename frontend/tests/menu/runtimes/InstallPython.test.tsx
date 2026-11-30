@@ -1,7 +1,7 @@
 import { createRef } from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { act, screen, waitFor } from '../../test-utils';
+import { act, screen } from '../../test-utils';
 import { mockPywebviewApi, renderWithToast } from '../../test-utils';
 import InstallPython, { type InstallPythonRef } from '../../../src/menu/runtimes/InstallPython';
 import { describeRuntimeInstallSuite } from './installRuntimeTestKit';

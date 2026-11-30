@@ -52,32 +52,7 @@ function PhpMainView() {
         return map;
     }, [instances, availableVersions]);
 
-    return (
-        <>
-            <div className="flex flex-col w-full">
-                <PageHeader
-                    icon="php"
-                    title={t('php.php_engines')}
-                    subtitle={
-                        <>
-                            <span className="material-symbols-outlined text-[14px]">info</span>
-                            {instances.length}{t('php.instances_installed')}
-                        </>
-                    }
-                    actions={
-                        <div className="flex items-center gap-2">
-                            {instances.length > 0 && (
-                                <ViewModeToggle mode={viewMode} onChange={setViewMode} />
-                            )}
-                            <Button variant="primary" icon="add" onClick={openNewInstanceModal} className="shadow-sm">
-                                {t('php.add_version')}
-                            </Button>
-                        </div>
-                    }
-                />
-
-                <div className="mt-6">
-                    {(() => {
+    const renderPhpContent = () => {
                         if (isLoading) {
                             return (
                                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-4.5 pb-8">
@@ -209,7 +184,34 @@ function PhpMainView() {
                                 })}
                             </div>
                         );
-                    })()}
+                        };
+
+    return (
+        <>
+            <div className="flex flex-col w-full">
+                <PageHeader
+                    icon="php"
+                    title={t('php.php_engines')}
+                    subtitle={
+                        <>
+                            <span className="material-symbols-outlined text-[14px]">info</span>
+                            {instances.length}{t('php.instances_installed')}
+                        </>
+                    }
+                    actions={
+                        <div className="flex items-center gap-2">
+                            {instances.length > 0 && (
+                                <ViewModeToggle mode={viewMode} onChange={setViewMode} />
+                            )}
+                            <Button variant="primary" icon="add" onClick={openNewInstanceModal} className="shadow-sm">
+                                {t('php.add_version')}
+                            </Button>
+                        </div>
+                    }
+                />
+
+                <div className="mt-6">
+                    {renderPhpContent()}
                 </div>
             </div>
 

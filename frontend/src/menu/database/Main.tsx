@@ -91,31 +91,7 @@ function DatabaseMainView() {
         { id: 'redis' as const, label: t('database.redis', 'Redis'), count: engineCounts.redis },
     ];
 
-    return (
-        <>
-            <div className="flex flex-col w-full">
-                <PageHeader
-                    icon="database"
-                    title={t('database.db_engine')}
-                    subtitle={
-                        <>
-                            <span className="material-symbols-outlined text-[14px]">info</span>
-                            {dbInstances.length}{t('database.instances_installed')}
-                        </>
-                    }
-                    actions={
-                        <div className="flex items-center gap-2">
-                            {dbInstances.length > 0 && (
-                                <ViewModeToggle mode={viewMode} onChange={setViewMode} />
-                            )}
-                            <Button variant="primary" icon="add" onClick={openNewInstanceModal} className="shadow-sm">
-                                {t('database.add_engine')}
-                            </Button>
-                        </div>
-                    }
-                />
-
-                {(() => {
+    const renderDbContent = () => {
                     if (isLoading) {
                         return (
                             <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-4.5 pb-8">
@@ -370,7 +346,33 @@ function DatabaseMainView() {
                     )}
                 </>
             );
-        })()}
+            };
+
+    return (
+        <>
+            <div className="flex flex-col w-full">
+                <PageHeader
+                    icon="database"
+                    title={t('database.db_engine')}
+                    subtitle={
+                        <>
+                            <span className="material-symbols-outlined text-[14px]">info</span>
+                            {dbInstances.length}{t('database.instances_installed')}
+                        </>
+                    }
+                    actions={
+                        <div className="flex items-center gap-2">
+                            {dbInstances.length > 0 && (
+                                <ViewModeToggle mode={viewMode} onChange={setViewMode} />
+                            )}
+                            <Button variant="primary" icon="add" onClick={openNewInstanceModal} className="shadow-sm">
+                                {t('database.add_engine')}
+                            </Button>
+                        </div>
+                    }
+                />
+
+                {renderDbContent()}
             </div>
 
             <LogFileViewerModal

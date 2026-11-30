@@ -81,8 +81,8 @@ def test_apache_patch_httpd_content(apache_manager):
 @patch('core.services.apache.ApacheManager.get_status')
 @patch('core.services.apache.ApacheManager._patch_httpd_content')
 @patch('core.services.apache.ApacheManager.update_global_php_proxy')
-@patch('os.makedirs')
-@patch('os.path.exists')
+@patch('core.services.apache.os.makedirs')
+@patch('core.services.apache.os.path.exists')
 def test_verify_and_patch_httpd(mock_exists, mock_makedirs, mock_update_php, mock_patch_content, mock_status, apache_manager):
     # 1. Not installed
     mock_status.return_value = {"installed": False}
@@ -112,25 +112,25 @@ def test_verify_and_patch_httpd(mock_exists, mock_makedirs, mock_update_php, moc
     apache_manager._verify_and_patch_httpd()
 
 def test_move_apache_extract(apache_manager):
-    with patch('shutil.move') as mock_move:
-        with patch('os.path.exists', return_value=True):
+    with patch('core.services.apache.shutil.move') as mock_move:
+        with patch('core.services.apache.os.path.exists', return_value=True):
             with patch('core.services.apache.safe_rmtree') as mock_rm:
                 apache_manager._move_apache_extract("temp_dir", "target_dir")
                 mock_move.assert_called_once()
                 mock_rm.assert_called_once()
                 
-    with patch('shutil.move', side_effect=Exception("Locked")):
+    with patch('core.services.apache.shutil.move', side_effect=Exception("Locked")):
         with patch('time.sleep'):
             import pytest
             with pytest.raises(RuntimeError, match="Folder dikunci"):
                 apache_manager._move_apache_extract("temp_dir", "target_dir")
 
 @patch('core.services.apache.ApacheManager.get_status')
-@patch('os.makedirs')
+@patch('core.services.apache.os.makedirs')
 def test_apache_open_directory(mock_makedirs, mock_status, apache_manager):
     mock_status.return_value = {"installed": True, "path": "C:\\apache"}
     with patch('sys.platform', 'win32'):
-        with patch('os.startfile') as mock_startfile:
+        with patch('core.services.apache.os.startfile') as mock_startfile:
             res = apache_manager.open_directory()
             assert res['status'] == 'success'
             mock_startfile.assert_called_once_with("C:\\apache")
@@ -140,11 +140,11 @@ def test_apache_open_directory(mock_makedirs, mock_status, apache_manager):
     assert res['status'] == 'error'
 
 @patch('core.services.apache.ApacheManager.get_status')
-@patch('os.path.exists', return_value=True)
+@patch('core.services.apache.os.path.exists', return_value=True)
 def test_apache_open_config(mock_exists, mock_status, apache_manager):
     mock_status.return_value = {"installed": True, "path": "C:\\apache"}
     with patch('sys.platform', 'darwin'):
-        with patch('subprocess.Popen') as mock_popen:
+        with patch('core.services.apache.subprocess.Popen') as mock_popen:
             res = apache_manager.open_config()
             print("CONFIG RES:", res)
             assert res['status'] == 'success'
@@ -155,11 +155,11 @@ def test_apache_open_config(mock_exists, mock_status, apache_manager):
     assert res['status'] == 'error'
 
 @patch('core.services.apache.ApacheManager.get_status')
-@patch('os.path.exists', return_value=True)
+@patch('core.services.apache.os.path.exists', return_value=True)
 def test_apache_open_apache_file(mock_exists, mock_status, apache_manager):
     mock_status.return_value = {"installed": True, "path": "C:\\apache"}
     with patch('sys.platform', 'linux'):
-        with patch('subprocess.Popen') as mock_popen:
+        with patch('core.services.apache.subprocess.Popen') as mock_popen:
             res = apache_manager.open_apache_file("vhosts")
             assert res['status'] == 'success'
             mock_popen.assert_called_once()
@@ -173,11 +173,11 @@ def test_apache_open_apache_file(mock_exists, mock_status, apache_manager):
     assert res['status'] == 'error'
 
 def test_apache_uninstall(apache_manager):
-    with patch('os.path.exists', side_effect=[True, True]): # base_dir, json_file
-        with patch('os.listdir', return_value=["dir1", "file1.txt"]):
-            with patch('os.path.isdir', side_effect=lambda x: "dir1" in x):
+    with patch('core.services.apache.os.path.exists', side_effect=[True, True]): # base_dir, json_file
+        with patch('core.services.apache.os.listdir', return_value=["dir1", "file1.txt"]):
+            with patch('core.services.apache.os.path.isdir', side_effect=lambda x: "dir1" in x):
                 with patch('core.services.apache.safe_rmtree') as mock_rmtree:
-                    with patch('os.remove') as mock_remove:
+                    with patch('core.services.apache.os.remove') as mock_remove:
                         res = apache_manager.uninstall()
                         assert res['status'] == 'success'
                         mock_rmtree.assert_called_once()
@@ -185,7 +185,7 @@ def test_apache_uninstall(apache_manager):
                         assert mock_remove.call_count == 2
                         
     # Test exception
-    with patch('os.path.exists', side_effect=Exception("Failed")):
+    with patch('core.services.apache.os.path.exists', side_effect=Exception("Failed")):
         res = apache_manager.uninstall()
         assert res['status'] == 'error'
 
@@ -423,14 +423,14 @@ def test_check_is_running_uses_psutil_handles_exceptions(apache_manager):
 # ==========================================
 
 def test_get_installed_folders_excludes_temp_and_non_dirs(apache_manager):
-    with patch('os.path.exists', return_value=True):
-        with patch('os.listdir', return_value=["2.4.58", "temp_2.4.58", "readme.txt"]):
-            with patch('os.path.isdir', side_effect=lambda p: not p.endswith('readme.txt')):
+    with patch('core.services.apache.os.path.exists', return_value=True):
+        with patch('core.services.apache.os.listdir', return_value=["2.4.58", "temp_2.4.58", "readme.txt"]):
+            with patch('core.services.apache.os.path.isdir', side_effect=lambda p: not p.endswith('readme.txt')):
                 folders = apache_manager._get_installed_folders()
     assert folders == {"2.4.58": "2.4.58"}
 
 def test_get_installed_folders_empty_when_base_dir_missing(apache_manager):
-    with patch('os.path.exists', return_value=False):
+    with patch('core.services.apache.os.path.exists', return_value=False):
         assert apache_manager._get_installed_folders() == {}
 
 # ==========================================
@@ -458,8 +458,8 @@ def test_check_system_apache_windows(apache_manager):
 
 def test_check_system_apache_found(apache_manager):
     with patch('sys.platform', 'linux'), \
-         patch('shutil.which', return_value="/usr/sbin/apache2"), \
-         patch('subprocess.run', return_value=MagicMock(stdout="Server version: Apache/2.4.58 (Ubuntu)\n", stderr="")):
+         patch('core.services.apache.shutil.which', return_value="/usr/sbin/apache2"), \
+         patch('core.services.apache.subprocess.run', return_value=MagicMock(stdout="Server version: Apache/2.4.58 (Ubuntu)\n", stderr="")):
         res = apache_manager._check_system_apache()
         assert res["exists"] is True
         assert res["version"] == "2.4.58"
@@ -467,7 +467,7 @@ def test_check_system_apache_found(apache_manager):
 
 def test_check_system_apache_not_found(apache_manager):
     with patch('sys.platform', 'linux'), \
-         patch('shutil.which', return_value=None):
+         patch('core.services.apache.shutil.which', return_value=None):
         res = apache_manager._check_system_apache()
         assert res["exists"] is False
 
@@ -535,8 +535,8 @@ def test_configure_httpd_appends_servername_when_no_pattern_matches(apache_manag
 # ==========================================
 
 def test_ensure_default_htdocs_creates_files_when_missing(apache_manager):
-    with patch('os.makedirs'):
-        with patch('os.path.exists', return_value=False):
+    with patch('core.services.apache.os.makedirs'):
+        with patch('core.services.apache.os.path.exists', return_value=False):
             m = mock_open()
             with patch('builtins.open', m):
                 www_dir = apache_manager._ensure_default_htdocs()
@@ -547,8 +547,8 @@ def test_ensure_default_htdocs_creates_files_when_missing(apache_manager):
     assert any('phpinfo()' in w for w in written)
 
 def test_ensure_default_htdocs_skips_when_files_already_exist(apache_manager):
-    with patch('os.makedirs'):
-        with patch('os.path.exists', return_value=True):
+    with patch('core.services.apache.os.makedirs'):
+        with patch('core.services.apache.os.path.exists', return_value=True):
             with patch('builtins.open') as mock_open_fn:
                 apache_manager._ensure_default_htdocs()
     mock_open_fn.assert_not_called()
@@ -681,19 +681,19 @@ def test_install_version_cancelled_cleans_up_and_returns_cancelled(apache_manage
 
 def test_open_directory_linux_branch(apache_manager):
     with patch.object(apache_manager, 'get_status', return_value={"installed": True, "path": "/opt/apache"}):
-        with patch('os.makedirs'), patch('os.path.exists', return_value=True):
+        with patch('core.services.apache.os.makedirs'), patch('core.services.apache.os.path.exists', return_value=True):
             with patch('sys.platform', 'linux'):
-                with patch('subprocess.Popen') as mock_popen:
+                with patch('core.services.apache.subprocess.Popen') as mock_popen:
                     res = apache_manager.open_directory()
     assert res['status'] == 'success'
     mock_popen.assert_called_once_with(['xdg-open', '/opt/apache'])
 
 @patch('core.services.apache.ApacheManager.get_status')
-@patch('os.path.exists', return_value=True)
+@patch('core.services.apache.os.path.exists', return_value=True)
 def test_apache_open_config_linux_branch(mock_exists, mock_status, apache_manager):
     mock_status.return_value = {"installed": True, "path": "C:\\apache"}
     with patch('sys.platform', 'linux'):
-        with patch('subprocess.Popen') as mock_popen:
+        with patch('core.services.apache.subprocess.Popen') as mock_popen:
             res = apache_manager.open_config()
     assert res['status'] == 'success'
     mock_popen.assert_called_once()
@@ -706,11 +706,11 @@ def test_apache_open_config_handles_exception(apache_manager):
 @patch('core.services.apache.ApacheManager.get_status')
 def test_apache_open_apache_file_error_type_creates_log_if_missing(mock_status, apache_manager):
     mock_status.return_value = {"installed": True, "path": "C:\\apache"}
-    with patch('os.path.exists', side_effect=[False, True]):
-        with patch('os.makedirs') as mock_makedirs:
+    with patch('core.services.apache.os.path.exists', side_effect=[False, True]):
+        with patch('core.services.apache.os.makedirs') as mock_makedirs:
             with patch('builtins.open', mock_open()) as mock_file:
                 with patch('sys.platform', 'win32'):
-                    with patch('os.startfile'):
+                    with patch('core.services.apache.os.startfile'):
                         res = apache_manager.open_apache_file('error')
     assert res['status'] == 'success'
     mock_makedirs.assert_called_once()
@@ -768,8 +768,8 @@ def test_apache_open_apache_file_error_path_uses_real_apache_filename(apache_man
     membuat file kosong baru alih-alih membuka log Apache yang asli.
     """
     with patch.object(apache_manager, 'get_status', return_value={"installed": True, "path": "C:\\apache"}):
-        with patch('os.path.exists', return_value=True):
-            with patch('sys.platform', 'win32'), patch('os.startfile') as mock_startfile:
+        with patch('core.services.apache.os.path.exists', return_value=True):
+            with patch('sys.platform', 'win32'), patch('core.services.apache.os.startfile') as mock_startfile:
                 apache_manager.open_apache_file('error')
     opened_path = mock_startfile.call_args[0][0]
     assert opened_path.endswith(os.path.join('logs', 'error_log'))
@@ -928,7 +928,7 @@ def test_apache_open_htdocs(apache_manager):
 def test_apache_open_conf_dir(apache_manager):
     with patch.object(apache_manager, 'get_status', return_value={"installed": True, "path": "C:\\apache"}), \
          patch.object(apache_manager, '_open_path_os', return_value={"status": "success"}) as mock_open, \
-         patch('os.makedirs'):
+         patch('core.services.apache.os.makedirs'):
         res = apache_manager.open_conf_dir()
         assert res['status'] == 'success'
         mock_open.assert_called_once_with(os.path.join("C:\\apache", "conf"))
@@ -942,7 +942,7 @@ def test_apache_open_conf_dir_not_installed(apache_manager):
 def test_apache_open_logs_dir(apache_manager):
     with patch.object(apache_manager, 'get_status', return_value={"installed": True, "path": "C:\\apache"}), \
          patch.object(apache_manager, '_open_path_os', return_value={"status": "success"}) as mock_open, \
-         patch('os.makedirs'):
+         patch('core.services.apache.os.makedirs'):
         res = apache_manager.open_logs_dir()
         assert res['status'] == 'success'
         mock_open.assert_called_once_with(os.path.join("C:\\apache", "logs"))
@@ -973,7 +973,7 @@ def test_apache_get_ports_status(apache_manager):
 
 
 def test_install_apache_linux_success(apache_manager):
-    with patch('shutil.which', side_effect=lambda x: f"/usr/bin/{x}" if x in ("pkexec", "apt-get") else None), \
+    with patch('core.services.apache.shutil.which', side_effect=lambda x: f"/usr/bin/{x}" if x in ("pkexec", "apt-get") else None), \
          patch('core.services.apache.run_silent_command', return_value=MagicMock(returncode=0)), \
          patch('core.services.apache.subprocess.run', return_value=MagicMock(returncode=0)):
         res = apache_manager._install_apache_linux()
@@ -982,7 +982,7 @@ def test_install_apache_linux_success(apache_manager):
 
 
 def test_install_apache_linux_auth_cancelled(apache_manager):
-    with patch('shutil.which', side_effect=lambda x: f"/usr/bin/{x}" if x in ("pkexec", "apt-get") else None), \
+    with patch('core.services.apache.shutil.which', side_effect=lambda x: f"/usr/bin/{x}" if x in ("pkexec", "apt-get") else None), \
          patch('core.services.apache.run_silent_command', return_value=MagicMock(returncode=0)), \
          patch('core.services.apache.subprocess.run', return_value=MagicMock(returncode=126)):
         res = apache_manager._install_apache_linux()
@@ -991,7 +991,7 @@ def test_install_apache_linux_auth_cancelled(apache_manager):
 
 
 def test_install_apache_linux_no_pkexec(apache_manager):
-    with patch('shutil.which', return_value=None):
+    with patch('core.services.apache.shutil.which', return_value=None):
         res = apache_manager._install_apache_linux()
         assert res['status'] == 'error'
         assert res['message'] == 'backend.apache.no_pkexec'
@@ -1000,8 +1000,8 @@ def test_install_apache_linux_no_pkexec(apache_manager):
 def test_ensure_home_traversal_permission(apache_manager):
     mock_stat = MagicMock(st_mode=0o750)
     with patch('sys.platform', 'linux'), \
-         patch('os.stat', return_value=mock_stat), \
-         patch('os.chmod') as mock_chmod:
+         patch('core.services.apache.os.stat', return_value=mock_stat), \
+         patch('core.services.apache.os.chmod') as mock_chmod:
         apache_manager._ensure_home_traversal_permission()
         mock_chmod.assert_called_once()
         assert mock_chmod.call_args[0][1] & 0o001 == 1
@@ -1012,9 +1012,9 @@ def test_ensure_linux_apache_integration_debian(apache_manager, tmp_path):
     with patch('sys.platform', 'linux'), \
          patch('core.services.apache.get_project_root', return_value=str(tmp_path)), \
          patch.object(apache_manager, 'get_status', return_value={"installed": True, "path": "/usr/sbin/apache2", "system": True}), \
-         patch('os.path.isdir', side_effect=lambda d: True if d == "/etc/apache2" else orig_isdir(d)), \
-         patch('os.path.exists', return_value=False), \
-         patch('shutil.which', return_value="/usr/bin/pkexec"), \
+         patch('core.services.apache.os.path.isdir', side_effect=lambda d: True if d == "/etc/apache2" else orig_isdir(d)), \
+         patch('core.services.apache.os.path.exists', return_value=False), \
+         patch('core.services.apache.shutil.which', return_value="/usr/bin/pkexec"), \
          patch('core.services.apache.subprocess.run', return_value=MagicMock(returncode=0)) as mock_run:
         res = apache_manager._ensure_linux_apache_integration()
         assert res is True
@@ -1028,7 +1028,7 @@ def test_ensure_linux_apache_integration_debian(apache_manager, tmp_path):
 def test_reload_server_linux_systemctl(apache_manager):
     with patch('sys.platform', 'linux'), \
          patch.object(apache_manager, 'get_status', return_value={"installed": True, "path": "/usr/sbin/apache2", "system": True}), \
-         patch('shutil.which', side_effect=lambda x: f"/usr/bin/{x}" if x in ("systemctl", "pkexec", "apache2") else None), \
+         patch('core.services.apache.shutil.which', side_effect=lambda x: f"/usr/bin/{x}" if x in ("systemctl", "pkexec", "apache2") else None), \
          patch('core.services.apache.subprocess.run', return_value=MagicMock(returncode=0)) as mock_run:
         res = apache_manager.reload_server()
         assert res['status'] == 'success'

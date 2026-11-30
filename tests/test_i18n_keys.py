@@ -30,7 +30,8 @@ BACKEND_KEY_PATTERN = re.compile(r'["\'](backend\.[a-zA-Z0-9_]+(?:\.[a-zA-Z0-9_]
 
 def _collect_referenced_keys() -> set[str]:
     keys: set[str] = set()
-    for py_file in CORE_DIR.rglob("*.py"):
+    py_files = list(CORE_DIR.rglob("*.py")) + [REPO_ROOT / "main.py"]
+    for py_file in py_files:
         text = py_file.read_text(encoding="utf-8")
         for match in BACKEND_KEY_PATTERN.finditer(text):
             keys.add(match.group(1))

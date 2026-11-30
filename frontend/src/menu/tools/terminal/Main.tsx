@@ -108,7 +108,7 @@ export default function TerminalMain({ isActive = true }: TerminalMainProps) {
     // 1. Fetch available shells and saved presets/config from backend
     useEffect(() => {
         const fetchInitialData = async () => {
-            const api = (window as any).pywebview?.api;
+            const api = window.pywebview?.api;
             const { defaultProfile: loadedDefaultProfile, settings: loadedSettings } = await loadTerminalConfig(api);
             if (Object.keys(loadedDefaultProfile).length > 0) {
                 setDefaultProfile(loadedDefaultProfile);
@@ -151,7 +151,7 @@ export default function TerminalMain({ isActive = true }: TerminalMainProps) {
             icon?: string,
             historyBuffer?: string
         ) => {
-            const api = (window as any).pywebview?.api;
+            const api = window.pywebview?.api;
             if (!api?.create_terminal_session) return;
 
             const targetShell =
@@ -209,7 +209,7 @@ export default function TerminalMain({ isActive = true }: TerminalMainProps) {
     const handleCloseSession = useCallback(
         async (sessionId: string) => {
             bufferAccessorsRef.current.delete(sessionId);
-            const api = (window as any).pywebview?.api;
+            const api = window.pywebview?.api;
             if (api?.close_terminal_session) {
                 try {
                     await api.close_terminal_session(sessionId);
@@ -233,7 +233,7 @@ export default function TerminalMain({ isActive = true }: TerminalMainProps) {
             const target = sessions.find((s) => s.id === sessionId);
             if (!target) return;
 
-            const api = (window as any).pywebview?.api;
+            const api = window.pywebview?.api;
             if (api?.close_terminal_session) {
                 try {
                     await api.close_terminal_session(sessionId);
@@ -306,7 +306,7 @@ export default function TerminalMain({ isActive = true }: TerminalMainProps) {
 
         let isMounted = true;
         const checkActiveCwd = async () => {
-            const api = (window as any).pywebview?.api;
+            const api = window.pywebview?.api;
             if (!api?.get_terminal_session_cwd) return;
             try {
                 const res = await api.get_terminal_session_cwd(activeSessionId);
@@ -353,7 +353,7 @@ export default function TerminalMain({ isActive = true }: TerminalMainProps) {
     );
 
     const handleDeletePreset = useCallback(async (presetId: string) => {
-        const api = (window as any).pywebview?.api;
+        const api = window.pywebview?.api;
         if (api?.delete_terminal_preset) {
             try {
                 await api.delete_terminal_preset(presetId);
@@ -382,7 +382,7 @@ export default function TerminalMain({ isActive = true }: TerminalMainProps) {
     );
 
     const handleDeleteWorkspace = useCallback(async (workspaceId: string) => {
-        const api = (window as any).pywebview?.api;
+        const api = window.pywebview?.api;
         if (api?.delete_terminal_workspace) {
             try {
                 await api.delete_terminal_workspace(workspaceId);
@@ -404,7 +404,7 @@ export default function TerminalMain({ isActive = true }: TerminalMainProps) {
             color: string;
             icon: string;
         }) => {
-            const api = (window as any).pywebview?.api;
+            const api = window.pywebview?.api;
             if (api?.save_terminal_preset) {
                 try {
                     const res = await api.save_terminal_preset(presetData);
@@ -432,7 +432,7 @@ export default function TerminalMain({ isActive = true }: TerminalMainProps) {
             name: string;
             tabs: TerminalWorkspaceTab[];
         }) => {
-            const api = (window as any).pywebview?.api;
+            const api = window.pywebview?.api;
             if (api?.save_terminal_workspace) {
                 try {
                     const res = await api.save_terminal_workspace(workspaceData);
@@ -457,7 +457,7 @@ export default function TerminalMain({ isActive = true }: TerminalMainProps) {
 
     const handleSaveSettings = useCallback(async (newSettings: TerminalSettings) => {
         setTerminalSettings(newSettings);
-        const api = (window as any).pywebview?.api;
+        const api = window.pywebview?.api;
         if (api?.save_terminal_settings) {
             try {
                 await api.save_terminal_settings(newSettings);
@@ -474,7 +474,7 @@ export default function TerminalMain({ isActive = true }: TerminalMainProps) {
         setSaveModalMode("preset");
         let detected: string | undefined = undefined;
         if (activeSessionId) {
-            const api = (window as any).pywebview?.api;
+            const api = window.pywebview?.api;
             if (api?.get_terminal_session_cwd) {
                 try {
                     const res = await api.get_terminal_session_cwd(activeSessionId);
@@ -529,7 +529,7 @@ export default function TerminalMain({ isActive = true }: TerminalMainProps) {
                 setDefaultProfile(newProfile);
                 setRuntimeProfile(newProfile);
 
-                const api = (window as any).pywebview?.api;
+                const api = window.pywebview?.api;
                 if (api?.save_terminal_default_profile) {
                     api.save_terminal_default_profile(newProfile).catch(console.error);
                 }
@@ -679,7 +679,7 @@ export default function TerminalMain({ isActive = true }: TerminalMainProps) {
                                 if (pendingProfile) {
                                     setDefaultProfile(pendingProfile.profile);
                                     setRuntimeProfile(pendingProfile.profile);
-                                    const api = (window as any).pywebview?.api;
+                                    const api = window.pywebview?.api;
                                     if (api?.save_terminal_default_profile) {
                                         api.save_terminal_default_profile(pendingProfile.profile).catch(console.error);
                                     }

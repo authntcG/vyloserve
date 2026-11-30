@@ -1,13 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import React from 'react';
 import MarkdownRenderer, { stripHtmlComments } from '../../../../src/menu/tools/markdown-viewer/MarkdownRenderer';
 import { mockPywebviewApi, resetPywebviewApi } from '../../../test-utils';
 
 vi.mock('mermaid', () => ({
     default: {
         initialize: vi.fn(),
-        render: vi.fn().mockImplementation((id: string, code: string) => {
+        render: vi.fn().mockImplementation((_id: string, code: string) => {
             return Promise.resolve({ svg: `<svg data-testid="mock-mermaid">${code}</svg>` });
         }),
     },

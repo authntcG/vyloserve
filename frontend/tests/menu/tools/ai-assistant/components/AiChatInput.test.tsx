@@ -1,6 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, act } from '@testing-library/react';
-import React, { createRef } from 'react';
+import { createRef } from 'react';
 import AiChatInput, { type AiChatInputHandle } from '../../../../../src/menu/tools/ai-assistant/components/AiChatInput';
 
 describe('AiChatInput', () => {

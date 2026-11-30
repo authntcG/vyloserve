@@ -205,8 +205,8 @@ describe('QrMain', () => {
         const instance = qrInstances.at(-1)!;
 
         if (!window.pywebview) window.pywebview = { api: {} } as any;
-        if (!window.pywebview.api) window.pywebview.api = {};
-        window.pywebview.api.save_base64_file = vi.fn().mockResolvedValue({ 
+        if (!window.pywebview!.api!) window.pywebview!.api! = {};
+        window.pywebview!.api!.save_base64_file = vi.fn().mockResolvedValue({ 
             status: 'success', 
             message: 'backend.common.file_saved',
             args: { path: 'C:\\test\\qr.svg' }
@@ -218,7 +218,7 @@ describe('QrMain', () => {
 
         expect(instance.getRawData).toHaveBeenCalledWith('svg');
         expect(await screen.findByText(/backend.common.file_saved/)).toBeInTheDocument();
-        expect(window.pywebview.api.save_base64_file).toHaveBeenCalled();
+        expect(window.pywebview!.api!.save_base64_file).toHaveBeenCalled();
     });
 
     it('disables the logo-scale slider until a logo is uploaded', async () => {
@@ -369,8 +369,8 @@ describe('QrMain', () => {
         renderWithToast(<QrMain />);
 
         if (!window.pywebview) window.pywebview = { api: {} } as any;
-        if (!window.pywebview.api) window.pywebview.api = {};
-        window.pywebview.api.save_base64_file = vi.fn().mockResolvedValue({
+        if (!window.pywebview!.api!) window.pywebview!.api! = {};
+        window.pywebview!.api!.save_base64_file = vi.fn().mockResolvedValue({
             status: 'error',
             message: 'backend.common.error_saving'
         });
@@ -384,8 +384,8 @@ describe('QrMain', () => {
         renderWithToast(<QrMain />);
 
         if (!window.pywebview) window.pywebview = { api: {} } as any;
-        if (!window.pywebview.api) window.pywebview.api = {};
-        window.pywebview.api.save_base64_file = vi.fn().mockResolvedValue({
+        if (!window.pywebview!.api!) window.pywebview!.api! = {};
+        window.pywebview!.api!.save_base64_file = vi.fn().mockResolvedValue({
             status: 'success',
             message: 'backend.common.file_saved'
         });
@@ -400,7 +400,7 @@ describe('QrMain', () => {
         await user.click(screen.getByRole('button', { name: 'JPG' }));
         await user.click(screen.getByRole('option', { name: 'SVG' }));
         await user.click(screen.getByRole('button', { name: 'tools.qr.download' }));
-        expect(window.pywebview.api.save_base64_file).toHaveBeenCalledWith(
+        expect(window.pywebview!.api!.save_base64_file).toHaveBeenCalledWith(
             expect.stringMatching(/\.svg$/),
             expect.any(String),
             expect.any(Array)

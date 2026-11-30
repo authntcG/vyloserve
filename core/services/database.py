@@ -16,7 +16,6 @@ from core.services.base_service import BaseService
 from core.utils.system_utils import (
     get_project_root,
     check_port_in_use,
-    start_silent_process,
     run_silent_command,
     get_silent_flags,
     check_system_service_conflict,

@@ -79,7 +79,7 @@ function UpdatesTabContent() {
     useEffect(() => {
         let cancelled = false;
         isMountedRef.current = true;
-        const api = (window as any).pywebview?.api;
+        const api = window.pywebview?.api;
         if (!api) {
             return () => {
                 cancelled = true;
@@ -137,7 +137,7 @@ function UpdatesTabContent() {
     const handleTogglePrerelease = async () => {
         const newVal = !receivePrerelease;
         setReceivePrerelease(newVal);
-        const api = (window as any).pywebview?.api;
+        const api = window.pywebview?.api;
         if (!api) return;
         try {
             const res = await api.get_app_settings();
@@ -159,7 +159,7 @@ function UpdatesTabContent() {
     };
 
     const handleCheckUpdate = async () => {
-        const api = (window as any).pywebview?.api;
+        const api = window.pywebview?.api;
         if (!api) return;
         setIsCheckingUpdate(true);
         setUpdateResult(null);
@@ -175,7 +175,7 @@ function UpdatesTabContent() {
     };
 
     const handleDownloadUpdate = async () => {
-        const api = (window as any).pywebview?.api;
+        const api = window.pywebview?.api;
         if (!api || !updateResult?.asset_url) return;
         setIsDownloadingUpdate(true);
         setDownloadProgress(0);
@@ -199,7 +199,7 @@ function UpdatesTabContent() {
 
         setIsCancellingUpdate(true);
         try {
-            await (window as any).pywebview?.api?.cancel_installation('updater');
+            await window.pywebview?.api?.cancel_installation('updater');
             setIsDownloadingUpdate(false);
         } catch (e) {
             console.error(e);
@@ -209,7 +209,7 @@ function UpdatesTabContent() {
     };
 
     const handleInstallUpdate = async () => {
-        const api = (window as any).pywebview?.api;
+        const api = window.pywebview?.api;
         if (!api) return;
         try {
             await api.install_update();
@@ -385,7 +385,7 @@ export default function SettingsModals({ activeModal, defaultTab = 'general', on
         if (activeModal !== 'settings') return;
         let cancelled = false;
         setSelectedLang(i18n.language);
-        const api = (window as any).pywebview?.api;
+        const api = window.pywebview?.api;
         if (!api) return;
 
         const isCancelled = () => cancelled;
@@ -405,7 +405,7 @@ export default function SettingsModals({ activeModal, defaultTab = 'general', on
     // Helpers to save settings instantly
     const saveSettingsInstantly = async (updates: any) => {
         try {
-            const api = (window as any).pywebview?.api;
+            const api = window.pywebview?.api;
             if (api && typeof api.save_app_settings === 'function') {
                 await api.save_app_settings(updates);
             }
@@ -746,7 +746,7 @@ export default function SettingsModals({ activeModal, defaultTab = 'general', on
                 title={t('settings.quit')}
                 icon="power_settings_new"
                 onApply={() => {
-                    const api = (window as any).pywebview?.api;
+                    const api = window.pywebview?.api;
                     if (api) api.close_app();
                     onClose();
                 }}

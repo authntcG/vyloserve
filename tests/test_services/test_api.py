@@ -369,7 +369,7 @@ def test_emit_cli_events(api_instance):
     api_instance.emit_cli_state(True, "prompt line")
     assert mock_window.evaluate_js.call_count == 2
 
-@patch('os._exit')
+@patch('core.api.os._exit')
 def test_close_app(mock_exit, api_instance):
     api_instance.close_app()
     mock_exit.assert_called_once_with(0)
@@ -630,7 +630,7 @@ def test_show_native_notification_frozen_mode_resolves_via_meipass(mock_toast, m
     monkeypatch.setattr(sys, '_MEIPASS', r'C:\fake\frozen\meipass', raising=False)
     mock_thread_cls.return_value = MagicMock()
 
-    with patch('os.path.exists', return_value=True):
+    with patch('core.api.os.path.exists', return_value=True):
         api_instance.show_native_notification("Gagal koneksi", "error")
         run_fn = mock_thread_cls.call_args.kwargs['target']
         run_fn()

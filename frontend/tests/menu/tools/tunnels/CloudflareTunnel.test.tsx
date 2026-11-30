@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
-import { screen, waitFor, fireEvent } from '../../../test-utils';
+import { screen, waitFor } from '../../../test-utils';
 import { mockPywebviewApi, renderWithToast, resetPywebviewApi } from '../../../test-utils';
 import TunnelsMain from '../../../../src/menu/tools/tunnels/Main';
 

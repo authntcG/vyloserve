@@ -53,7 +53,7 @@ def test_get_entrypoint_production_uses_bundled_index_html():
 # AppLifecycle.perform_exit — regresi utama docs/known_bugs.md #6
 # ==========================================
 
-@patch('os._exit')
+@patch('main.os._exit')
 def test_perform_exit_stops_all_engines_before_exiting(mock_os_exit, mock_api):
     lifecycle = AppLifecycle(mock_api, is_production=True)
     mock_window = MagicMock()
@@ -72,7 +72,7 @@ def test_perform_exit_stops_all_engines_before_exiting(mock_os_exit, mock_api):
     mock_os_exit.assert_called_once_with(0)
     assert lifecycle.is_real_exit is True
 
-@patch('os._exit')
+@patch('main.os._exit')
 def test_perform_exit_swallows_log_watcher_stop_failure(mock_os_exit, mock_api):
     """Kegagalan menghentikan log watcher tidak boleh menghalangi cleanup engine lainnya."""
     lifecycle = AppLifecycle(mock_api, is_production=True)
@@ -84,7 +84,7 @@ def test_perform_exit_swallows_log_watcher_stop_failure(mock_os_exit, mock_api):
     mock_api.apache.stop_server.assert_called_once()
     mock_os_exit.assert_called_once_with(0)
 
-@patch('os._exit')
+@patch('main.os._exit')
 def test_perform_exit_swallows_individual_engine_failures(mock_os_exit, mock_api):
     """Jika salah satu engine gagal dihentikan, proses cleanup lain tetap lanjut jalan."""
     lifecycle = AppLifecycle(mock_api, is_production=True)
@@ -100,14 +100,14 @@ def test_perform_exit_swallows_individual_engine_failures(mock_os_exit, mock_api
     mock_window.destroy.assert_called_once()
     mock_os_exit.assert_called_once_with(0)
 
-@patch('os._exit')
+@patch('main.os._exit')
 def test_perform_exit_without_window_or_tray_set(mock_os_exit, mock_api):
     """Dipanggil sebelum window/tray sempat di-set (mis. gagal di tengah startup) -> tidak boleh crash."""
     lifecycle = AppLifecycle(mock_api, is_production=True)
     lifecycle.perform_exit()
     mock_os_exit.assert_called_once_with(0)
 
-@patch('os._exit')
+@patch('main.os._exit')
 def test_perform_exit_prevents_reentrancy(mock_os_exit, mock_api):
     """Jika perform_exit dipanggil berulang kali, hanya eksekusi pertama yang diproses."""
     lifecycle = AppLifecycle(mock_api, is_production=True)
@@ -118,7 +118,7 @@ def test_perform_exit_prevents_reentrancy(mock_os_exit, mock_api):
     mock_api.set_shutting_down.assert_not_called()
     mock_os_exit.assert_not_called()
 
-@patch('os._exit')
+@patch('main.os._exit')
 def test_perform_exit_calls_cleanup_child_processes(mock_os_exit, mock_api):
     """perform_exit harus memanggil _cleanup_child_processes sebelum os._exit(0)."""
     lifecycle = AppLifecycle(mock_api, is_production=True)
@@ -240,7 +240,7 @@ def test_on_closing_with_sigint_received_triggers_exit(mock_api):
 @patch('main.threading.Thread')
 @patch('main.pystray.Icon')
 @patch('main.Image.open')
-@patch('os.path.exists', return_value=True)
+@patch('main.os.path.exists', return_value=True)
 def test_setup_systray_registers_tray_icon(mock_exists, mock_image_open, mock_pystray_icon, mock_thread, mock_api):
     lifecycle = AppLifecycle(mock_api, is_production=True)
     lifecycle.set_window(MagicMock())
@@ -256,14 +256,14 @@ def test_setup_systray_registers_tray_icon(mock_exists, mock_image_open, mock_py
 @patch('main.threading.Thread')
 @patch('main.pystray.Icon')
 @patch('main.Image.new')
-@patch('os.path.exists', return_value=False)
+@patch('main.os.path.exists', return_value=False)
 def test_setup_systray_uses_fallback_image_when_icon_file_missing(mock_exists, mock_image_new, mock_pystray_icon, mock_thread, mock_api):
     lifecycle = AppLifecycle(mock_api, is_production=True)
     setup_systray(lifecycle, "C:\\does\\not\\exist.ico")
     mock_image_new.assert_called_once_with('RGB', (64, 64), color=(59, 130, 246))
 
 @patch('main.pystray.Icon', side_effect=RuntimeError("tray backend unavailable"))
-@patch('os.path.exists', return_value=True)
+@patch('main.os.path.exists', return_value=True)
 @patch('main.Image.open')
 def test_setup_systray_handles_init_exception_gracefully(mock_image_open, mock_exists, mock_pystray_icon, mock_api):
     """Kegagalan inisialisasi tray (mis. OS tidak mendukung) tidak boleh membuat aplikasi crash."""
@@ -274,7 +274,7 @@ def test_setup_systray_handles_init_exception_gracefully(mock_image_open, mock_e
 @patch('main.threading.Thread')
 @patch('main.pystray.Icon')
 @patch('main.Image.open')
-@patch('os.path.exists', return_value=True)
+@patch('main.os.path.exists', return_value=True)
 def test_setup_systray_exit_menu_item_calls_perform_exit_not_shortcut(mock_exists, mock_image_open, mock_pystray_icon, mock_thread, mock_api):
     """
     Regression test: tombol 'Exit Engine' di tray sebelumnya punya jalur exit sendiri
@@ -300,7 +300,7 @@ def test_setup_systray_exit_menu_item_calls_perform_exit_not_shortcut(mock_exist
 @patch('main.threading.Thread')
 @patch('main.pystray.Icon')
 @patch('main.Image.open')
-@patch('os.path.exists', return_value=True)
+@patch('main.os.path.exists', return_value=True)
 def test_setup_systray_show_menu_item_restores_window(mock_exists, mock_image_open, mock_pystray_icon, mock_thread, mock_api):
     mock_window = MagicMock()
     lifecycle = AppLifecycle(mock_api, is_production=True)
@@ -319,7 +319,7 @@ def test_setup_systray_show_menu_item_restores_window(mock_exists, mock_image_op
 @patch('main.threading.Thread')
 @patch('main.pystray.Icon')
 @patch('main.Image.open')
-@patch('os.path.exists', return_value=True)
+@patch('main.os.path.exists', return_value=True)
 def test_setup_systray_run_tray_swallows_icon_run_exception(mock_exists, mock_image_open, mock_pystray_icon, mock_thread, mock_api):
     """run_tray() (dijalankan di thread daemon terpisah) tidak boleh membuat thread crash tak tertangani."""
     mock_tray_instance = MagicMock()
@@ -381,7 +381,7 @@ def test_setup_signal_handlers_hooks_winforms_sigint_if_available(mock_api):
 # main() — wiring end-to-end (semua dependensi eksternal di-mock)
 # ==========================================
 
-@patch('os._exit')
+@patch('main.os._exit')
 @patch('main.check_single_instance', return_value=(True, None))
 @patch('main.setup_systray')
 @patch('main.start_ipc_server')
@@ -412,7 +412,7 @@ def test_main_wires_api_window_and_quit_callback(mock_api_class, mock_webview, m
     notification_icon_arg = mock_api_instance.set_notification_icon.call_args[0][0]
     assert notification_icon_arg.endswith('icons-nobg.png')
 
-@patch('os._exit')
+@patch('main.os._exit')
 @patch('main.check_single_instance', return_value=(True, None))
 @patch('main.setup_systray')
 @patch('main.webview')
@@ -429,7 +429,7 @@ def test_main_sets_up_systray_based_on_enable_tray_not_is_production(mock_api_cl
         main_module.main()
     mock_setup_systray.assert_called_once()
 
-@patch('os._exit')
+@patch('main.os._exit')
 @patch('main.check_single_instance', return_value=(True, None))
 @patch('main.setup_systray')
 @patch('main.webview')
@@ -443,7 +443,7 @@ def test_main_sets_up_systray_in_dev_mode_too(mock_api_class, mock_webview, mock
 
     mock_setup_systray.assert_called_once()
 
-@patch('os._exit')
+@patch('main.os._exit')
 @patch('main.check_single_instance', return_value=(True, None))
 @patch('main.setup_systray')
 @patch('main.start_ipc_server')
@@ -484,10 +484,13 @@ def test_main_hooks_minimized_and_restored_events_to_push_window_state(mock_api_
     mock_api_instance.emit_window_state.assert_called_with(minimized=False)
     mock_api_instance.settings.save_settings.assert_called_with({"window_maximized": False})
 
-@patch('os._exit')
+@patch('main.os._exit')
+@patch('main._run_bootstrap_splash', return_value=None)
+@patch('main.setup_systray')
+@patch('main.start_ipc_server')
 @patch('main.check_single_instance', return_value=(True, None))
 @patch('main.webview')
-def test_main_window_maximized_and_restored_with_real_api(mock_webview, mock_check_single, mock_os_exit, tmp_path):
+def test_main_window_maximized_and_restored_with_real_api(mock_webview, mock_check_single, mock_start_ipc, mock_setup_systray, mock_splash, mock_os_exit, tmp_path):
     """Memastikan handler maximized dan restored tidak menimbulkan AttributeError saat menggunakan instance Api nyata."""
     mock_window = MagicMock()
     mock_webview.create_window.return_value = mock_window
@@ -515,7 +518,7 @@ def test_main_handles_unexpected_startup_exception_without_crashing(mock_api_cla
     # Pastikan exception itu benar berasal dari upaya nyata memanggil Api(), bukan main() no-op
     mock_api_class.assert_called_once()
 
-@patch('os._exit')
+@patch('main.os._exit')
 @patch('main.check_single_instance', return_value=(True, None))
 @patch('main.setup_systray')
 @patch('main.start_ipc_server')
@@ -566,7 +569,7 @@ def test_get_theme_bg_color_fallback_when_settings_file_missing(tmp_path):
         assert get_theme_bg_color() == "#0f172a"
 
 
-@patch('os._exit')
+@patch('main.os._exit')
 @patch('main.check_single_instance', return_value=(True, None))
 @patch('main.setup_systray')
 @patch('main.start_ipc_server')
@@ -757,7 +760,7 @@ def test_start_ipc_server_handles_exception_gracefully(mock_api):
 
 def test_perform_exit_closes_ipc_listener(mock_api):
     """perform_exit harus menutup ipc_listener jika ada."""
-    with patch('os._exit'):
+    with patch('main.os._exit'):
         lifecycle = AppLifecycle(mock_api, is_production=True)
         mock_listener = MagicMock()
         lifecycle.set_ipc_listener(mock_listener)
@@ -781,7 +784,7 @@ def test_main_duplicate_instance_brings_to_front_and_exits(mock_exit, mock_webvi
     mock_webview.start.assert_not_called()
 
 
-@patch('os._exit')
+@patch('main.os._exit')
 @patch('main.check_single_instance', return_value=(True, MagicMock()))
 @patch('main.setup_systray')
 @patch('main.start_ipc_server')

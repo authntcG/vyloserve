@@ -15,7 +15,6 @@ from core.utils.system_utils import (
     get_project_root,
     get_silent_flags,
     check_port_in_use,
-    run_silent_command,
     open_path_in_file_manager,
     kill_process_tree,
     set_path_in_env,

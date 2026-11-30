@@ -9,7 +9,7 @@
 // supplies its own config plus any option unique to that runtime.
 import { createRef, type ForwardRefExoticComponent, type RefAttributes } from 'react';
 import { vi, expect, describe, it } from 'vitest';
-import { act, render, screen, waitFor } from '../../test-utils';
+import { act, render, screen } from '../../test-utils';
 import { mockPywebviewApi } from '../../test-utils';
 import { ToastProvider } from '../../../src/context/ToastContext';
 

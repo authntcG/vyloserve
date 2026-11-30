@@ -36,11 +36,6 @@ import { applyTheme, getCachedTheme } from './utils/theme';
 import AppSkeletonLayout from './components/skeleton/AppSkeletonLayout';
 import i18n from './i18n';
 
-declare global {
-  interface Window {
-    pywebview: any;
-  }
-}
 
 /**
  * Tampilkan alert "Update Available" dengan changelog dari rilis GitHub (lihat
@@ -70,7 +65,7 @@ async function handleUpdateAvailable(
   if (!wantsUpdate) return;
 
   window.dispatchEvent(new CustomEvent('vylo_open_settings_modal', { detail: { modal: 'updates' } }));
-  window.pywebview.api.start_download_update?.(upd.asset_url, upd.asset_name);
+  window.pywebview?.api?.start_download_update?.(upd.asset_url, upd.asset_name);
 }
 
 function useAppSettingsBootstrap() {

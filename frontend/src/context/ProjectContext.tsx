@@ -144,7 +144,7 @@ export function ProjectProvider({ children }: { readonly children: React.ReactNo
 
     const fetchRunningServers = useCallback(async () => {
         try {
-            const api = (window as any).pywebview?.api;
+            const api = window.pywebview?.api;
             if (api?.get_all_running_project_servers) {
                 const res = await api.get_all_running_project_servers();
                 if (res && typeof res === 'object') {
@@ -270,7 +270,7 @@ export function ProjectProvider({ children }: { readonly children: React.ReactNo
             [projectId]: { ...prev[projectId], running: false, starting: true }
         }));
         try {
-            const api = (window as any).pywebview?.api;
+            const api = window.pywebview?.api;
             if (api?.start_project_server) {
                 const res = await api.start_project_server(projectId);
                 if (res?.status === 'success' || res?.status === 'info') {
@@ -302,7 +302,7 @@ export function ProjectProvider({ children }: { readonly children: React.ReactNo
 
     const handleStopServer = useCallback(async (projectId: string) => {
         try {
-            const api = (window as any).pywebview?.api;
+            const api = window.pywebview?.api;
             if (api?.stop_project_server) {
                 const res = await api.stop_project_server(projectId);
                 if (res?.status === 'success' || res?.status === 'info') {
@@ -322,7 +322,7 @@ export function ProjectProvider({ children }: { readonly children: React.ReactNo
     }, [showToast]);
 
     const handleOpenBrowser = useCallback(async (domain: string, protocol?: 'http' | 'https') => {
-        const api = (window as any).pywebview?.api;
+        const api = window.pywebview?.api;
         const proto = protocol || await resolveApacheProtocol(api);
         const url = `${proto}://${domain}`;
         try {
@@ -354,7 +354,7 @@ export function ProjectProvider({ children }: { readonly children: React.ReactNo
         setIsServerLogsModalOpen(true);
         setIsFetchingLogs(true);
         try {
-            const api = (window as any).pywebview?.api;
+            const api = window.pywebview?.api;
             if (api?.get_project_server_logs) {
                 const res = await api.get_project_server_logs(projectId);
                 if (res?.status === 'success') {
@@ -372,7 +372,7 @@ export function ProjectProvider({ children }: { readonly children: React.ReactNo
         if (!serverLogsProject) return;
         setIsFetchingLogs(true);
         try {
-            const api = (window as any).pywebview?.api;
+            const api = window.pywebview?.api;
             if (api?.get_project_server_logs) {
                 const res = await api.get_project_server_logs(serverLogsProject.id);
                 if (res?.status === 'success') {
@@ -425,7 +425,7 @@ export function ProjectProvider({ children }: { readonly children: React.ReactNo
         setIsCliModalOpen(false);
         setCliPromptText('');
         try {
-            const api = window.pywebview?.api as any;
+            const api = window.pywebview?.api;
             await api?.cancel_project_install?.();
         } catch (e) {
             console.error(e);

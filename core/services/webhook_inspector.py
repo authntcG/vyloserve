@@ -1,5 +1,4 @@
 import os
-import sys
 import time
 import uuid
 import json
@@ -8,7 +7,7 @@ from urllib.parse import urlparse, parse_qs
 import urllib.request
 import urllib.error
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
-from typing import Dict, Any, List, Optional
+from typing import Dict, List, Optional
 
 from core.services.base_service import BaseService
 from core.utils.system_utils import get_project_root, check_port_in_use

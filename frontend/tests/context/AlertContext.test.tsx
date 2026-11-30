@@ -1,12 +1,12 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, act } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AlertProvider, useAlert } from '../../src/context/AlertContext';
 
 // Mock Modal component to simply render its content since it relies on i18next and complex DOM
 vi.mock('../../src/components/Modal', () => {
     return {
-        default: ({ isOpen, title, children, onApply, onClose, applyText, customFooter }: any) => {
+        default: ({ isOpen, title, children, customFooter }: any) => {
             if (!isOpen) return null;
             return (
                 <div data-testid="mock-modal">

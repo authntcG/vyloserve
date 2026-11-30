@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { screen, waitFor, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import React from 'react';
 import GitAccountModal from '../../../../src/menu/tools/git/GitAccountModal';
 import { GitProvider, type GitAccountItem } from '../../../../src/context/GitContext';
 import { mockPywebviewApi, resetPywebviewApi, renderWithToast } from '../../../test-utils';

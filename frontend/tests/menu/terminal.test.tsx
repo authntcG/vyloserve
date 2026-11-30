@@ -107,7 +107,7 @@ describe("Terminal Components & Main View", () => {
             api: {
                 get_terminal_shells: vi.fn().mockResolvedValue(mockShells),
                 get_terminal_runtimes_matrix: vi.fn().mockResolvedValue(mockMatrix),
-                create_terminal_session: vi.fn().mockImplementation((shellId, cwd, title, envOverrides, envProfile) =>
+                create_terminal_session: vi.fn().mockImplementation((shellId, cwd, title, _envOverrides, _envProfile) =>
                     Promise.resolve({
                         status: "success",
                         session: {
