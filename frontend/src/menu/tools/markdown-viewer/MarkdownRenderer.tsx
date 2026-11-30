@@ -1,4 +1,4 @@
-import { useEffect, useState, useContext, createContext, useMemo, useRef, isValidElement, Children, memo, type ReactNode } from 'react';
+import { useEffect, useState, useContext, createContext, useMemo, useRef, isValidElement, Children, memo, type ReactNode, type InputHTMLAttributes } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import mermaid from 'mermaid';
@@ -689,6 +689,60 @@ const createHeading = (Tag: 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6') => {
     };
 };
 
+type MarkdownInputProps = InputHTMLAttributes<HTMLInputElement> & {
+    readonly node?: unknown;
+};
+
+function MarkdownCheckbox({ type, checked, ...rest }: MarkdownInputProps) {
+    const { readerTheme, isCompact } = useContext(MarkdownContext);
+    if (type !== 'checkbox') {
+        const inputProps = { ...rest };
+        delete inputProps.node;
+        return <input type={type} checked={checked} {...inputProps} />;
+    }
+
+    const isChecked = Boolean(checked);
+    const isDark = readerTheme === 'dark';
+    const sizeClass = isCompact ? 'w-3.5 h-3.5' : 'w-4 h-4';
+
+    let stateClass: string;
+    if (isChecked) {
+        stateClass = isDark
+            ? 'bg-emerald-500 border-emerald-500 text-white'
+            : 'bg-emerald-600 border-emerald-600 text-white';
+    } else {
+        stateClass = isDark
+            ? 'border-slate-500 bg-slate-900/80'
+            : 'border-slate-400 bg-white';
+    }
+
+    return (
+        <span
+            role="checkbox"
+            aria-checked={isChecked}
+            aria-disabled="true"
+            className={`inline-flex items-center justify-center shrink-0 ${sizeClass} mr-2 align-text-bottom rounded-[4px] border transition-colors ${stateClass}`}
+        >
+            {isChecked && (
+                <svg
+                    viewBox="0 0 12 12"
+                    fill="none"
+                    aria-hidden="true"
+                    className={isCompact ? 'w-2.5 h-2.5' : 'w-3 h-3'}
+                >
+                    <path
+                        d="M2.5 6.2L5 8.7L9.5 3.5"
+                        stroke="currentColor"
+                        strokeWidth="2.2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                    />
+                </svg>
+            )}
+        </span>
+    );
+}
+
 const MARKDOWN_COMPONENTS = {
     blockquote: MarkdownBlockquote,
     pre: MarkdownPre,
@@ -698,6 +752,7 @@ const MARKDOWN_COMPONENTS = {
     th: MarkdownTh,
     td: MarkdownTd,
     a: MarkdownLink,
+    input: MarkdownCheckbox,
     h1: createHeading('h1'),
     h2: createHeading('h2'),
     h3: createHeading('h3'),

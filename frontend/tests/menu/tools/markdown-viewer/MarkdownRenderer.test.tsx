@@ -379,4 +379,33 @@ y = 20
         }));
         expect(initSpy.mock.invocationCallOrder[0]).toBeLessThan(renderSpy.mock.invocationCallOrder[0]);
     });
+
+    it('renders high-contrast accessible checkboxes for GFM task lists in light, dark, and compact modes', () => {
+        const taskMarkdown = '- [x] Completed task\n- [ ] Pending task';
+        const { rerender } = render(
+            <MarkdownRenderer content={taskMarkdown} rootPath="/test/root" readerTheme="light" />
+        );
+
+        let boxes = screen.getAllByRole('checkbox');
+        expect(boxes).toHaveLength(2);
+        expect(boxes[0]).toHaveAttribute('aria-checked', 'true');
+        expect(boxes[0]).toHaveAttribute('aria-disabled', 'true');
+        expect(boxes[0].className).toContain('bg-emerald-600');
+        expect(boxes[0].className).toContain('w-4');
+        expect(boxes[0].querySelector('svg')).not.toBeNull();
+
+        expect(boxes[1]).toHaveAttribute('aria-checked', 'false');
+        expect(boxes[1].className).toContain('border-slate-400');
+        expect(boxes[1].className).not.toContain('bg-emerald');
+        expect(boxes[1].querySelector('svg')).toBeNull();
+
+        rerender(
+            <MarkdownRenderer content={taskMarkdown} rootPath="/test/root" readerTheme="dark" isCompact />
+        );
+
+        boxes = screen.getAllByRole('checkbox');
+        expect(boxes[0].className).toContain('bg-emerald-500');
+        expect(boxes[0].className).toContain('w-3.5');
+        expect(boxes[1].className).toContain('border-slate-500');
+    });
 });
