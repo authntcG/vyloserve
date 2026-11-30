@@ -709,6 +709,205 @@ class DatabaseManager(BaseService):
         data.append(entry)
         write_json(self.config_path, data)
 
+    def _detect_db_engine_and_exe(self, folder_path: str) -> Optional[Tuple[str, str, str]]:
+        """
+        Mendeteksi engine dan biner utama dari suatu direktori database fisik.
+        Returns: Tuple[engine, exe_path, engine_family] atau None jika bukan folder database valid.
+        """
+        win = sys.platform == 'win32'
+        
+        # 1. Cek MySQL / MariaDB
+        mysqld_candidates = [
+            os.path.join(folder_path, 'bin', 'mysqld.exe' if win else 'mysqld'),
+            os.path.join(folder_path, 'bin', 'mariadbd.exe' if win else 'mariadbd'),
+        ]
+        for mc in mysqld_candidates:
+            if os.path.exists(mc) and os.path.isfile(mc):
+                is_mariadb = 'mariadb' in os.path.basename(mc).lower()
+                return ('mysql', mc, 'mariadb' if is_mariadb else 'mysql')
+
+        # 2. Cek Redis
+        redis_candidates = [
+            os.path.join(folder_path, 'redis-server.exe' if win else 'redis-server'),
+            os.path.join(folder_path, 'bin', 'redis-server.exe' if win else 'redis-server'),
+        ]
+        for rc in redis_candidates:
+            if os.path.exists(rc) and os.path.isfile(rc):
+                return ('redis', rc, 'redis')
+
+        # 3. Cek PostgreSQL
+        postgres_exe = os.path.join(folder_path, 'bin', 'postgres.exe' if win else 'postgres')
+        if os.path.exists(postgres_exe) and os.path.isfile(postgres_exe):
+            return ('postgres', postgres_exe, 'postgres')
+
+        return None
+
+    def _extract_db_version_from_binary(self, engine: str, exe_path: str, folder_name: str) -> Tuple[str, str]:
+        """
+        Mengekstrak versi dan nama display dari biner database (CLI flag --version) atau fallback nama folder.
+        Returns: Tuple[version_string, display_name]
+        """
+        version = ""
+        display_name = ""
+        try:
+            res = run_silent_command([exe_path, "--version"])
+            out = (res.stdout or "") + " " + (res.stderr or "")
+            if engine == 'mysql':
+                v_match = re.search(r'Ver\s+([0-9]+(?:\.[0-9]+)+)', out, re.IGNORECASE)
+                if v_match:
+                    version = v_match.group(1)
+                is_mariadb = 'mariadb' in out.lower() or 'mariadbd' in exe_path.lower()
+                family = "MariaDB" if is_mariadb else "MySQL"
+                display_name = f"{family} {version}".strip() if version else family
+            elif engine == 'redis':
+                v_match = re.search(r'v=([0-9]+(?:\.[0-9]+)+)', out, re.IGNORECASE)
+                if v_match:
+                    version = v_match.group(1)
+                display_name = f"Redis {version}".strip() if version else "Redis"
+            elif engine == 'postgres':
+                v_match = re.search(r'(?:PostgreSQL|postgres).*?([0-9]+(?:\.[0-9]+)+)', out, re.IGNORECASE)
+                if v_match:
+                    version = v_match.group(1)
+                display_name = f"PostgreSQL {version}".strip() if version else "PostgreSQL"
+        except Exception:
+            pass
+
+        # Fallback parsing versi dari nama direktori jika output CLI kosong/gagal
+        if not version:
+            m = re.search(r'(\d+[_.]\d+(?:[_.]\d+)*)', folder_name)
+            if m:
+                version = m.group(1).replace('_', '.')
+            else:
+                version = "1.0.0"
+
+        if not display_name:
+            folder_lower = folder_name.lower()
+            if "mariadb" in folder_lower or "mysql" in folder_lower:
+                cap = "MariaDB" if "mariadb" in folder_lower else "MySQL"
+            else:
+                cap = ENGINE_DISPLAY_NAMES.get(engine, engine.capitalize())
+            display_name = f"{cap} {version}".strip()
+
+        return version, display_name
+
+    def discover_orphan_databases(self) -> List[dict]:
+        """
+        Memindai direktori bin/database dan direktori bin root untuk mendeteksi biner
+        database fisik yang belum tercatat di data/databases.json, memverifikasi kesehatan
+        konfigurasinya, dan mengadopsinya ke databases.json.
+        """
+        existing_data = read_json(self.config_path, default_type=list)
+        if not isinstance(existing_data, list):
+            existing_data = []
+
+        registered_paths = set()
+        registered_ids = set()
+        used_ports = set()
+        for db in existing_data:
+            if isinstance(db, dict):
+                inst = db.get('installDir')
+                if inst:
+                    registered_paths.add(os.path.realpath(inst))
+                db_id = db.get('id')
+                if db_id:
+                    registered_ids.add(str(db_id))
+                port = db.get('port')
+                if port:
+                    try:
+                        used_ports.add(int(port))
+                    except (ValueError, TypeError):
+                        pass
+
+        candidate_dirs = []
+
+        # 1. Subfolder di bin/database/
+        if os.path.exists(self.bin_dir) and os.path.isdir(self.bin_dir):
+            for entry in os.listdir(self.bin_dir):
+                full_p = os.path.join(self.bin_dir, entry)
+                if os.path.isdir(full_p) and not entry.startswith('.'):
+                    candidate_dirs.append(full_p)
+
+        # 2. Subfolder legacy di bin/ (misal bin/mysql_xxx, bin/redis_xxx, dll.)
+        bin_root = os.path.dirname(self.bin_dir) if os.path.basename(self.bin_dir) == 'database' else os.path.join(self.root_dir, 'bin')
+        if os.path.exists(bin_root) and os.path.isdir(bin_root):
+            for entry in os.listdir(bin_root):
+                full_p = os.path.join(bin_root, entry)
+                entry_lower = entry.lower()
+                if (
+                    os.path.isdir(full_p)
+                    and os.path.realpath(full_p) != os.path.realpath(self.bin_dir)
+                    and (
+                        entry_lower.startswith('mysql')
+                        or entry_lower.startswith('mariadb')
+                        or entry_lower.startswith('redis')
+                        or entry_lower.startswith('postgres')
+                    )
+                ):
+                    candidate_dirs.append(full_p)
+
+        adopted = []
+
+        for cand_dir in candidate_dirs:
+            norm_cand = os.path.realpath(cand_dir)
+            if norm_cand in registered_paths:
+                continue
+
+            detected = self._detect_db_engine_and_exe(cand_dir)
+            if not detected:
+                continue
+
+            engine, exe_path, _ = detected
+            folder_name = os.path.basename(cand_dir)
+            version, display_name = self._extract_db_version_from_binary(engine, exe_path, folder_name)
+
+            # Buat ID yang unik
+            base_id = folder_name
+            instance_id = base_id
+            counter = 1
+            while instance_id in registered_ids:
+                instance_id = f"{base_id}_{counter}"
+                counter += 1
+
+            # Tentukan port bebas yang tidak bentrok
+            target_port = self._resolve_default_db_port(engine)
+            while target_port in used_ports:
+                target_port += 1
+
+            # Tentukan direktori data
+            data_dir_candidate = os.path.join(self.data_dir, instance_id)
+            if not os.path.exists(data_dir_candidate):
+                inner_data = os.path.join(cand_dir, 'data')
+                if os.path.exists(inner_data) and os.path.isdir(inner_data):
+                    data_dir_candidate = inner_data
+                else:
+                    data_dir_candidate = os.path.join(self.data_dir, instance_id)
+
+            os.makedirs(data_dir_candidate, exist_ok=True)
+
+            db_entry = {
+                "id": instance_id,
+                "name": display_name,
+                "engine": engine,
+                "version": version,
+                "port": target_port,
+                "dataDir": data_dir_candidate,
+                "installDir": cand_dir
+            }
+
+            self.ensure_instance_config(db_entry)
+
+            existing_data.append(db_entry)
+            registered_paths.add(norm_cand)
+            registered_ids.add(instance_id)
+            used_ports.add(target_port)
+
+            adopted.append(db_entry)
+
+        if adopted:
+            write_json(self.config_path, existing_data)
+
+        return adopted
+
     def _cleanup_install_failure(self, zip_path, install_dir, is_existing_data, db_data_dir):
         if os.path.exists(zip_path): 
             try: os.remove(zip_path)

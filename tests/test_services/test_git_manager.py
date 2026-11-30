@@ -1001,6 +1001,55 @@ def test_append_github_repo_list_and_try_fetch(git_manager):
         assert is_auth is True
 
 
+def test_gcm_self_healing_cleans_stale_vault_and_retries(git_manager):
+    """
+    Memastikan jika GCM awalnya mengembalikan token basi/dummy dari vault Windows,
+    VyloServe membersihkan entri rusak tersebut via _delete_git_credential dan
+    melakukan retry interaktif.
+    """
+    with patch.object(git_manager, "_delete_git_credential") as mock_del, \
+         patch.object(git_manager, "_authenticate_via_gcm_interactive", side_effect=[
+             ("octocat", "stale_token_123"),  # Pemanggilan 1: token usang dari vault
+             ("real_user", "fresh_token_456"), # Pemanggilan 2: token baru dari browser
+         ]) as mock_auth, \
+         patch.object(git_manager, "_verify_github_account_on_save", side_effect=[
+             (False, "backend.git.gcm_auth_failed", None),  # Token usang ditolak
+             (True, "", "real_user"),                       # Token baru diterima
+         ]):
+        
+        ok, err_msg, token, remote_user = git_manager._resolve_gcm_and_github_token(
+            endpoint="github.com",
+            auth_mode="gcm",
+            token="",
+            existing_token="",
+            remote_username="",
+            requires_vpn=False,
+            preferred_username="real_user",
+        )
+        assert ok is True
+        assert token == "fresh_token_456"
+        assert remote_user == "real_user"
+        assert mock_del.call_count >= 1
+        assert mock_auth.call_count == 2
+
+
+def test_gcm_auth_failed_returns_gcm_error_not_pat_required(git_manager):
+    """
+    Memastikan mode GCM yang gagal autentikasi tidak pernah mengembalikan backend.git.github_pat_required.
+    """
+    with patch.object(git_manager, "_verify_github_token_via_api", return_value=(None, "HTTP 401")):
+        ok, err_msg, remote = git_manager._verify_github_account_on_save(
+            endpoint="github.com",
+            auth_mode="gcm",
+            token="invalid_tok",
+            requires_vpn=False,
+            remote_username="user1"
+        )
+        assert ok is False
+        assert err_msg == "backend.git.gcm_auth_failed"
+        assert err_msg != "backend.git.github_pat_required"
+
+
 def test_git_install_rejects_insecure_url_and_traversal_filename(git_manager):
     with patch('core.services.git_manager.download_advanced') as mock_dl:
         res_url = git_manager.install_git("http://github.com/git.exe", "git.exe", "2.45.1")
@@ -1041,6 +1090,8 @@ def test_set_git_config_uses_flag_terminator(git_manager):
     email_cmd = mock_run.call_args_list[1].args[0]
     assert "--" in name_cmd and name_cmd.index("--") < name_cmd.index("user.name")
     assert "--" in email_cmd and email_cmd.index("--") < email_cmd.index("user.email")
+
+
 
 
 

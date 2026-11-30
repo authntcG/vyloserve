@@ -380,10 +380,11 @@ def _patch_shell_execute_ex(side_effect=None, return_value=1):
     return patch("core.services.updater.ctypes.windll", mock_windll, create=True)
 
 
+@patch('core.services.updater.UpdaterManager._create_pre_update_backup')
 @patch('core.services.updater.threading.Timer')
 @patch('core.services.updater.subprocess.Popen')
 @patch('core.services.updater.os.path.exists')
-def test_install_update_success_launches_silent_installer(mock_exists, mock_popen, mock_timer, updater):
+def test_install_update_success_launches_silent_installer(mock_exists, mock_popen, mock_timer, mock_backup, updater):
     updater.state["is_ready"] = True
     updater.state["asset_name"] = "setup.exe"
     mock_exists.return_value = True
@@ -402,6 +403,7 @@ def test_install_update_success_launches_silent_installer(mock_exists, mock_pope
     expected_path = os.path.join(updater.base_dir, "temp", "setup.exe")
     assert res["status"] == "success"
     assert res["message"] == "backend.updater.restarting"
+    assert mock_backup.called
     assert mock_shell.called
     assert captured_sei["lpVerb"] == "runas"
     assert captured_sei["lpFile"] == expected_path
@@ -410,10 +412,11 @@ def test_install_update_success_launches_silent_installer(mock_exists, mock_pope
     mock_timer.return_value.start.assert_called_once()
 
 
+@patch('core.services.updater.UpdaterManager._create_pre_update_backup')
 @patch('core.services.updater.threading.Timer')
 @patch('core.services.updater.subprocess.Popen')
 @patch('core.services.updater.os.path.exists')
-def test_install_update_linux_success(mock_exists, mock_popen, mock_timer, updater):
+def test_install_update_linux_success(mock_exists, mock_popen, mock_timer, mock_backup, updater):
     updater.state["is_ready"] = True
     updater.state["asset_name"] = "VyloServe.AppImage"
     mock_exists.return_value = True
@@ -424,6 +427,7 @@ def test_install_update_linux_success(mock_exists, mock_popen, mock_timer, updat
     expected_path = os.path.join(updater.base_dir, "temp", "VyloServe.AppImage")
     assert res["status"] == "success"
     assert res["message"] == "backend.updater.restarting"
+    assert mock_backup.called
     args, kwargs = mock_popen.call_args
     cmd_list = args[0]
     assert cmd_list[0] == sys.executable
@@ -434,10 +438,11 @@ def test_install_update_linux_success(mock_exists, mock_popen, mock_timer, updat
     mock_timer.return_value.start.assert_called_once()
 
 
+@patch('core.services.updater.UpdaterManager._create_pre_update_backup')
 @patch('core.services.updater.threading.Timer')
 @patch('core.services.updater.subprocess.Popen')
 @patch('core.services.updater.os.path.exists')
-def test_install_update_linux_frozen_uses_system_python_or_direct_exec(mock_exists, mock_popen, mock_timer, updater):
+def test_install_update_linux_frozen_uses_system_python_or_direct_exec(mock_exists, mock_popen, mock_timer, mock_backup, updater):
     updater.state["is_ready"] = True
     updater.state["asset_name"] = "VyloServe.AppImage"
     mock_exists.return_value = True
@@ -450,6 +455,7 @@ def test_install_update_linux_frozen_uses_system_python_or_direct_exec(mock_exis
         res_with_py = updater.install_update()
 
     assert res_with_py["status"] == "success"
+    assert mock_backup.called
     cmd_with_py = mock_popen.call_args.args[0]
     assert cmd_with_py[0] == '/usr/bin/python3'
     assert cmd_with_py[1] == '-c'
@@ -469,8 +475,9 @@ def test_install_update_linux_frozen_uses_system_python_or_direct_exec(mock_exis
     assert kwargs.get("start_new_session") is True
 
 
+@patch('core.services.updater.UpdaterManager._create_pre_update_backup')
 @patch('core.services.updater.os.path.exists')
-def test_install_update_launch_failure_returns_generic_error(mock_exists, updater):
+def test_install_update_launch_failure_returns_generic_error(mock_exists, mock_backup, updater):
     updater.state["is_ready"] = True
     updater.state["asset_name"] = "setup.exe"
     mock_exists.return_value = True
@@ -582,6 +589,7 @@ def test_install_update_rejects_shell_metacharacters_and_uses_no_vbs_or_sh_c(upd
         return 1
 
     with patch("sys.platform", "win32"), \
+         patch("core.services.updater.UpdaterManager._create_pre_update_backup"), \
          patch("core.services.updater.threading.Timer") as mock_timer, \
          patch("core.services.updater.subprocess.Popen") as mock_popen, \
          _patch_shell_execute_ex(side_effect=fake_shell_execute_ex) as mock_shell:
@@ -606,6 +614,7 @@ def test_install_update_rejects_shell_metacharacters_and_uses_no_vbs_or_sh_c(upd
     updater.downloaded_file = linux_installer
 
     with patch("sys.platform", "linux"), \
+         patch("core.services.updater.UpdaterManager._create_pre_update_backup"), \
          patch("core.services.updater.sys.frozen", False, create=True), \
          patch("core.services.updater.threading.Timer") as mock_timer, \
          patch("core.services.updater.os.stat", return_value=MagicMock(st_mode=0o644)), \
@@ -744,6 +753,54 @@ def test_download_thread_rejects_untrusted_url_without_fetching(mock_build_opene
     )
 
 
+def test_create_pre_update_backup_creates_zip(updater, tmp_path):
+    data_dir = os.path.join(updater.base_dir, 'data')
+    os.makedirs(data_dir, exist_ok=True)
+    with open(os.path.join(data_dir, 'projects.json'), 'w') as f:
+        f.write('[{"id": "p1"}]')
+    with open(os.path.join(data_dir, 'databases.json'), 'w') as f:
+        f.write('[{"id": "db1"}]')
+
+    backup_dir = os.path.join(str(tmp_path), 'backups')
+    with patch('core.services.updater.get_backup_dir', return_value=backup_dir):
+        zip_path = updater._create_pre_update_backup()
+        assert zip_path is not None
+        assert os.path.exists(zip_path)
+        assert os.path.exists(os.path.join(backup_dir, 'latest_pre_update.zip'))
+
+        import zipfile
+        with zipfile.ZipFile(zip_path, 'r') as zf:
+            namelist = zf.namelist()
+            assert 'projects.json' in namelist
+            assert 'databases.json' in namelist
+
+
+def test_create_pre_update_backup_empty_data_dir_returns_none(updater, tmp_path):
+    # Folder data ada tapi kosong
+    data_dir = os.path.join(updater.base_dir, 'data')
+    os.makedirs(data_dir, exist_ok=True)
+
+    backup_dir = os.path.join(str(tmp_path), 'backups')
+    with patch('core.services.updater.get_backup_dir', return_value=backup_dir):
+        zip_path = updater._create_pre_update_backup()
+        assert zip_path is None
+        # Memastikan tidak ada file zip kosong 22-byte yang tertinggal
+        assert not os.path.exists(os.path.join(backup_dir, 'latest_pre_update.zip'))
+
+
+def test_prune_old_backups(tmp_path):
+    import time
+    for i in range(7):
+        fn = os.path.join(str(tmp_path), f"pre_update_backup_2026010{i}.zip")
+        with open(fn, 'w') as f:
+            f.write("fake zip")
+        time.sleep(0.01)
+
+    UpdaterManager._prune_old_backups(str(tmp_path), max_keep=5)
+    remaining = [f for f in os.listdir(str(tmp_path)) if f.startswith("pre_update_backup_")]
+    assert len(remaining) == 5
+
+
 @patch("core.services.updater.threading.Thread")
 def test_updater_progress_contract_starts_at_1_and_clamps_streaming(mock_thread, updater):
     res = updater.start_download_update(
@@ -766,4 +823,3 @@ def test_updater_progress_contract_starts_at_1_and_clamps_streaming(mock_thread,
 
     streamed = [c.args[0] for c in updater.api.emit_progress.call_args_list]
     assert streamed == [1, 99]
-

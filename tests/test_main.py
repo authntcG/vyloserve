@@ -9,7 +9,7 @@ from main import (
     get_saved_theme,
     get_mutex_name, get_ipc_pipe_name, get_window_title, setup_app_user_model_id,
     check_single_instance, bring_existing_instance_to_front, start_ipc_server,
-    setup_windows_performance_optimizations
+    send_ipc_command, setup_windows_performance_optimizations
 )
 
 
@@ -686,6 +686,24 @@ def test_lifecycle_show_and_bring_to_front_swallows_exception(mock_api):
     lifecycle.show_and_bring_to_front()  # Tidak boleh melempar exception
 
 
+def test_send_ipc_command_success():
+    """send_ipc_command harus mengirim perintah dan mereturn True jika Client berhasil."""
+    mock_client = MagicMock()
+    with patch('multiprocessing.connection.Client', return_value=mock_client) as mock_client_cls:
+        res = send_ipc_command('QUIT', is_production=True)
+        assert res is True
+        mock_client_cls.assert_called_once_with(r'\\.\pipe\VyloServe_IPC_v1', 'AF_PIPE')
+        mock_client.send.assert_called_once_with('QUIT')
+        mock_client.close.assert_called_once()
+
+
+def test_send_ipc_command_failure():
+    """send_ipc_command harus menangani exception dan mereturn False jika koneksi gagal."""
+    with patch('multiprocessing.connection.Client', side_effect=ConnectionRefusedError("Pipe closed")):
+        res = send_ipc_command('QUIT', is_production=True)
+        assert res is False
+
+
 def test_bring_existing_instance_to_front_via_ipc():
     """Jika instance lain sudah ada, harus mengirimkan sinyal 'SHOW' via IPC Named Pipe."""
     mock_client = MagicMock()
@@ -748,6 +766,27 @@ def test_start_ipc_server_dispatch_show_command(mock_api):
         mock_window.restore.assert_called()
 
 
+def test_start_ipc_server_dispatch_quit_command(mock_api):
+    """start_ipc_server harus menerima sinyal 'QUIT' dan memanggil lifecycle.perform_exit secara background thread."""
+    lifecycle = AppLifecycle(mock_api, is_production=False)
+    mock_conn = MagicMock()
+    mock_conn.recv.return_value = 'QUIT'
+
+    mock_listener = MagicMock()
+    mock_listener.accept.side_effect = [mock_conn, RuntimeError("Stop loop")]
+
+    with patch('sys.platform', 'win32'), \
+         patch('multiprocessing.connection.Listener', return_value=mock_listener), \
+         patch.object(lifecycle, 'perform_exit') as mock_perform_exit:
+
+        start_ipc_server(lifecycle, is_production=False)
+
+        import time
+        time.sleep(0.05)
+
+        mock_perform_exit.assert_called_once()
+
+
 def test_start_ipc_server_handles_exception_gracefully(mock_api):
     """Jika inisialisasi Listener gagal, harus menangani tanpa membuat aplikasi crash."""
     lifecycle = AppLifecycle(mock_api, is_production=False)
@@ -801,6 +840,33 @@ def test_main_starts_ipc_server_on_first_instance(mock_api_class, mock_webview, 
     args = mock_start_ipc.call_args[0]
     assert isinstance(args[0], AppLifecycle)
     assert args[1] is False
+
+
+def test_main_cli_quit_flag_sends_ipc_quit_and_exits():
+    """CLI flag --quit saat aplikasi sedang berjalan harus mengirim sinyal QUIT via IPC dan sys.exit(0)."""
+    with patch('sys.argv', ['main.py', '--quit']), \
+         patch('main.check_single_instance', return_value=(False, None)), \
+         patch('main.send_ipc_command') as mock_send_ipc, \
+         patch('time.sleep'), \
+         pytest.raises(SystemExit) as exc_info:
+
+        main_module.main()
+
+    assert exc_info.value.code == 0
+    mock_send_ipc.assert_called_once_with('QUIT', main_module.IS_PRODUCTION)
+
+
+def test_main_cli_quit_flag_when_no_instance_running():
+    """CLI flag --close saat tidak ada aplikasi berjalan harus langsung sys.exit(0) tanpa kirim IPC."""
+    with patch('sys.argv', ['main.py', '--close']), \
+         patch('main.check_single_instance', return_value=(True, MagicMock())), \
+         patch('main.send_ipc_command') as mock_send_ipc, \
+         pytest.raises(SystemExit) as exc_info:
+
+        main_module.main()
+
+    assert exc_info.value.code == 0
+    mock_send_ipc.assert_not_called()
 
 
 # ==========================================

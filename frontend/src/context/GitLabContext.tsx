@@ -217,7 +217,7 @@ export function GitLabProvider({ children }: { readonly children: ReactNode }) {
         try {
             const api = window.pywebview?.api;
             if (api?.get_gitlab_status) {
-                const res = await api.get_gitlab_status(true);
+                const res = await api.get_gitlab_status(silent);
                 if (res) {
                     setStatusData(res);
                 }
@@ -238,8 +238,8 @@ export function GitLabProvider({ children }: { readonly children: ReactNode }) {
             }
             await fetchAccounts();
             await fetchSshKeys();
-        } catch {
-            // Best effort fetch
+        } catch (error) {
+            console.error('Failed to fetch GitLab status', error);
         } finally {
             if (!silent) setIsLoadingStatus(false);
         }

@@ -1,4 +1,5 @@
 import os
+import sys
 import json
 import time
 import pytest
@@ -1553,6 +1554,115 @@ def test_run_mysql_cli_includes_ssl_zero(db_mgr):
         assert mock_run.call_args.kwargs["env"]["MYSQL_PWD"] == "secret"
 
 
+def test_discover_orphan_databases_adopts_unregistered_physical_installations(db_mgr, tmp_path):
+    bin_db_dir = tmp_path / "bin" / "database"
+    data_dir = tmp_path / "data"
+    bin_db_dir.mkdir(parents=True)
+    data_dir.mkdir(parents=True)
+
+    db_mgr.bin_dir = str(bin_db_dir)
+    db_mgr.data_dir = str(data_dir)
+    db_mgr.root_dir = str(tmp_path)
+    db_mgr.config_path = str(data_dir / "databases.json")
+
+    # 1. Setup orphan MariaDB folder
+    maria_dir = bin_db_dir / "mysql_13_1_1"
+    maria_bin = maria_dir / "bin"
+    maria_bin.mkdir(parents=True)
+    exe_name = "mysqld.exe" if sys.platform == "win32" else "mysqld"
+    mysqld_file = maria_bin / exe_name
+    mysqld_file.write_text("mock binary")
+
+    # 2. Setup orphan Redis folder in legacy bin root
+    redis_dir = tmp_path / "bin" / "redis_5_0_14"
+    redis_dir.mkdir(parents=True)
+    redis_exe_name = "redis-server.exe" if sys.platform == "win32" else "redis-server"
+    redis_file = redis_dir / redis_exe_name
+    redis_file.write_text("mock redis binary")
+
+    mock_cmd_results = {
+        str(mysqld_file): MagicMock(stdout="mysqld.exe  Ver 13.1.1-MariaDB for Win64", stderr=""),
+        str(redis_file): MagicMock(stdout="Redis server v=5.0.14.1 sha=00000000:0", stderr=""),
+    }
+
+    def fake_run_silent(cmd, **kwargs):
+        exe_path = cmd[0]
+        return mock_cmd_results.get(exe_path, MagicMock(stdout="", stderr=""))
+
+    with patch('core.services.database.run_silent_command', side_effect=fake_run_silent):
+        adopted = db_mgr.discover_orphan_databases()
+
+        assert len(adopted) == 2
+        maria_entry = next((d for d in adopted if d['engine'] == 'mysql'), None)
+        assert maria_entry is not None
+        assert "MariaDB 13.1.1" in maria_entry['name']
+        assert maria_entry['version'] == "13.1.1"
+        assert maria_entry['port'] == 3306
+
+        redis_entry = next((d for d in adopted if d['engine'] == 'redis'), None)
+        assert redis_entry is not None
+        assert "Redis 5.0.14.1" in redis_entry['name']
+        assert redis_entry['version'] == "5.0.14.1"
+        assert redis_entry['port'] == 6379
+
+        # Memastikan file databases.json ikut tersimpan
+        saved = json.loads((data_dir / "databases.json").read_text(encoding="utf-8"))
+        assert len(saved) == 2
+
+
+def test_discover_orphan_databases_skips_already_registered(db_mgr, tmp_path):
+    bin_db_dir = tmp_path / "bin" / "database"
+    data_dir = tmp_path / "data"
+    bin_db_dir.mkdir(parents=True)
+    data_dir.mkdir(parents=True)
+
+    db_mgr.bin_dir = str(bin_db_dir)
+    db_mgr.data_dir = str(data_dir)
+    db_mgr.root_dir = str(tmp_path)
+    db_mgr.config_path = str(data_dir / "databases.json")
+
+    maria_dir = bin_db_dir / "mysql_13_1_1"
+    maria_bin = maria_dir / "bin"
+    maria_bin.mkdir(parents=True)
+    exe_name = "mysqld.exe" if sys.platform == "win32" else "mysqld"
+    (maria_bin / exe_name).write_text("mock binary")
+
+    # Already registered in databases.json
+    existing = [{
+        "id": "mysql_13_1_1",
+        "name": "MariaDB 13.1.1",
+        "engine": "mysql",
+        "version": "13.1.1",
+        "port": 3306,
+        "installDir": str(maria_dir),
+        "dataDir": str(data_dir / "mysql_13_1_1")
+    }]
+    (data_dir / "databases.json").write_text(json.dumps(existing), encoding="utf-8")
+
+    adopted = db_mgr.discover_orphan_databases()
+    assert len(adopted) == 0
+
+
+def test_discover_orphan_databases_skips_invalid_non_database_folders(db_mgr, tmp_path):
+    bin_db_dir = tmp_path / "bin" / "database"
+    data_dir = tmp_path / "data"
+    bin_db_dir.mkdir(parents=True)
+    data_dir.mkdir(parents=True)
+
+    db_mgr.bin_dir = str(bin_db_dir)
+    db_mgr.data_dir = str(data_dir)
+    db_mgr.root_dir = str(tmp_path)
+    db_mgr.config_path = str(data_dir / "databases.json")
+
+    # Folder without database executables
+    other_dir = bin_db_dir / "random_folder"
+    other_dir.mkdir()
+    (other_dir / "some_script.py").write_text("print('hello')")
+
+    adopted = db_mgr.discover_orphan_databases()
+    assert len(adopted) == 0
+
+
 def test_database_rejects_traversal_and_invalid_inputs(db_mgr):
     with patch('core.services.database.download_advanced') as mock_dl:
         res_eng = db_mgr.install_database("sqlite", "3.0", "https://example.com/db.zip", 3306, "pw")
@@ -1729,6 +1839,7 @@ def test_redis_credentials_use_resp_bulk_string_and_rediscli_auth_env(db_mgr):
     assert "-a" not in cli_cmd
     assert "redis_secret" not in cli_cmd
     assert mock_sub.call_args.kwargs["env"]["REDISCLI_AUTH"] == "redis_secret"
+
 
 
 

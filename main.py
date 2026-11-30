@@ -1,5 +1,6 @@
 import os
 import sys
+import time
 
 # Auto-detect dan re-exec menggunakan virtual environment jika dependensi tidak ada di interpreter saat ini
 try:
@@ -237,24 +238,30 @@ def setup_app_user_model_id(is_production: bool = IS_PRODUCTION):
         except Exception:
             pass
 
+def send_ipc_command(command: str, is_production: bool = IS_PRODUCTION) -> bool:
+    """
+    Mengirimkan perintah IPC (mis. 'SHOW', 'QUIT') ke instance utama yang sedang berjalan.
+    Mengembalikan True jika perintah berhasil terkirim, False jika gagal.
+    """
+    endpoint, family = get_ipc_endpoint(is_production)
+    try:
+        from multiprocessing.connection import Client
+        client = Client(endpoint, family)
+        client.send(command)
+        client.close()
+        print(f"[DEBUG] Sinyal IPC '{command}' berhasil dikirim ke instance utama.")
+        return True
+    except Exception as e:
+        print(f"[DEBUG] Gagal mengirim sinyal IPC '{command}': {e}")
+        return False
+
 def bring_existing_instance_to_front(is_production: bool = IS_PRODUCTION):
     """ 
     Mencari window VyloServe yang sudah berjalan dan memaksanya ke depan (foreground). 
     Mengutamakan sinyal IPC agar UI loop internal merestore window secara bersih.
     Jika IPC gagal di Windows, fallback ke Windows API ShowWindow.
     """
-    endpoint, family = get_ipc_endpoint(is_production)
-    ipc_success = False
-
-    try:
-        from multiprocessing.connection import Client
-        client = Client(endpoint, family)
-        client.send('SHOW')
-        client.close()
-        ipc_success = True
-        print("[DEBUG] Sinyal IPC 'SHOW' berhasil dikirim ke instance utama.")
-    except Exception as e:
-        print(f"[DEBUG] IPC Client gagal ({e}).")
+    ipc_success = send_ipc_command('SHOW', is_production)
 
     if sys.platform == 'win32':
         window_title = get_window_title(is_production)
@@ -530,6 +537,9 @@ def start_ipc_server(lifecycle: AppLifecycle, is_production: bool = IS_PRODUCTIO
                     msg = conn.recv()
                     if msg == 'SHOW':
                         lifecycle.show_and_bring_to_front()
+                    elif msg == 'QUIT':
+                        print("[INFO] Menerima sinyal IPC 'QUIT'. Menutup aplikasi dan seluruh engine server...")
+                        threading.Thread(target=lifecycle.perform_exit, daemon=True).start()
                     conn.close()
                 except Exception:
                     break
@@ -729,6 +739,17 @@ _app_instance_lock = None
 
 def main():
     global _app_instance_lock
+
+    # 0. Penanganan Perintah CLI Khusus (--quit / --close / --exit)
+    if any(arg in sys.argv for arg in ('--quit', '--close', '--exit')):
+        print("[INFO] Menerima perintah CLI untuk menutup instance VyloServe...")
+        is_first, _ = check_single_instance(IS_PRODUCTION)
+        if not is_first:
+            send_ipc_command('QUIT', IS_PRODUCTION)
+            time.sleep(1.0)
+        sys.exit(0)
+        return
+
     setup_app_user_model_id(IS_PRODUCTION)
     setup_windows_performance_optimizations()
 

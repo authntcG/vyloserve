@@ -38,6 +38,29 @@ def get_resource_path(relative_path: str) -> str:
         base_path = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     return os.path.join(base_path, relative_path)
 
+def get_backup_dir() -> str:
+    """
+    Mendapatkan path direktori penyimpanan persisten cadangan (backup) aplikasi VyloServe.
+    Di Windows: %APPDATA%/VyloServe/backups
+    Di Linux / Mac: ~/.config/vyloserve/backups
+    Direktori ini berada di luar root folder instalasi aplikasi sehingga tidak pernah
+    terhapus/tertimpa saat installer update dieksekusi.
+    """
+    if sys.platform == 'win32':
+        appdata = os.environ.get('APPDATA')
+        if not appdata:
+            appdata = os.path.expanduser('~')
+        backup_dir = os.path.join(appdata, 'VyloServe', 'backups')
+    else:
+        xdg_config = os.environ.get('XDG_CONFIG_HOME', os.path.expanduser('~/.config'))
+        backup_dir = os.path.join(xdg_config, 'vyloserve', 'backups')
+
+    try:
+        os.makedirs(backup_dir, exist_ok=True)
+    except Exception:
+        pass
+    return backup_dir
+
 def get_silent_flags() -> int:
     """
     Mendapatkan creation flags untuk menyembunyikan jendela console (CMD) di OS Windows.

@@ -159,7 +159,7 @@ class GitLabManager(BaseService):
             pass
         return None
 
-    def get_glab_status(self) -> Dict[str, Any]:
+    def get_glab_status(self, silent: bool = False, *args, **kwargs) -> Dict[str, Any]:
         bin_path = self.get_glab_bin()
         if not bin_path:
             return {

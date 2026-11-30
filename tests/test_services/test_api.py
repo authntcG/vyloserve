@@ -15,6 +15,7 @@ def api_instance():
          patch('core.api.DatabaseManager'), \
          patch('core.api.RuntimesManager'), \
          patch('core.api.GitManager'), \
+         patch('core.api.GitLabManager'), \
          patch('core.api.SettingsManager'), \
          patch('core.api.HealthManager'):
         api = Api()
@@ -395,6 +396,9 @@ def test_dashboard_settings_endpoints(api_instance):
 def test_database_endpoints(api_instance):
     api_instance.get_installed_databases()
     api_instance.database.get_installed.assert_called_once()
+
+    api_instance.discover_orphan_databases()
+    api_instance.database.discover_orphan_databases.assert_called_once()
     
     api_instance.check_port_in_use(3306)
     api_instance.database.is_port_in_use.assert_called_once_with(3306)
@@ -954,6 +958,40 @@ def test_bootstrap_listener_and_health_report(api_instance):
     api_instance.health.run_startup_health_check.assert_called_once()  # still called once
 
 
+def test_gitlab_endpoints(api_instance):
+    mock_status = {"installed": True, "version": "1.130.0"}
+    api_instance.gitlab_manager.get_glab_status.return_value = mock_status
+
+    # Panggilan tanpa argumen
+    res_default = api_instance.get_gitlab_status()
+    assert res_default == mock_status
+    api_instance.gitlab_manager.get_glab_status.assert_called_with(silent=False)
+
+    # Panggilan dengan boolean argumen dari frontend (silent=True)
+    res_silent = api_instance.get_gitlab_status(True)
+    assert res_silent == mock_status
+    api_instance.gitlab_manager.get_glab_status.assert_called_with(silent=True)
+
+    # Panggilan dengan keyword argumen
+    res_kw = api_instance.get_gitlab_status(silent=True)
+    assert res_kw == mock_status
+
+    api_instance.get_available_gitlab_versions()
+    api_instance.gitlab_manager.get_available_gitlab_versions.assert_called_once()
+
+    api_instance.install_gitlab_cli("1.130.0")
+    api_instance.gitlab_manager.install_glab.assert_called_once_with(version="1.130.0")
+
+    api_instance.cancel_gitlab_install()
+    api_instance.gitlab_manager.cancel_glab_install.assert_called_once()
+
+    api_instance.uninstall_gitlab_cli()
+    api_instance.gitlab_manager.uninstall_glab.assert_called_once()
+
+    api_instance.toggle_gitlab_path(True)
+    api_instance.gitlab_manager.toggle_user_path.assert_called_once_with(True)
+
+
 def test_emit_mail_received_uses_safe_eval_js_and_sanitizes(api_instance):
     mock_window = MagicMock()
     api_instance.set_window(mock_window)
@@ -1044,6 +1082,7 @@ def test_close_app_stops_mail_webhook_and_tunnels(api_instance):
     api_instance.webhook_inspector.stop_listener.assert_called_once()
     api_instance.tunnels.stop_zrok_share.assert_called_once_with("z1")
     api_instance.tunnels.stop_cloudflare_share.assert_called_once_with("c1")
+
 
 
 

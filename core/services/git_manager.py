@@ -609,13 +609,14 @@ class GitManager(BaseService):
         if not (host and username and token):
             return False
         try:
-            git_exe = self._get_git_exe()
+            gcm_exe = self._get_gcm_exe()
+            cmd = [gcm_exe, "store"] if gcm_exe else [self._get_git_exe(), "credential", "approve"]
             cred_payload = f"protocol={protocol}\nhost={host}\nusername={username}\npassword={token}\n\n"
             env = os.environ.copy()
             env["GIT_TERMINAL_PROMPT"] = "0"
             env["GCM_INTERACTIVE"] = "never"
             proc = subprocess.Popen(
-                [git_exe, "credential", "approve"],
+                cmd,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
@@ -633,18 +634,22 @@ class GitManager(BaseService):
         except Exception:
             return False
 
-    def _delete_git_credential(self, protocol: str, host: str, username: str) -> bool:
+    def _delete_git_credential(self, protocol: str, host: str, username: str = "") -> bool:
         """ Menghapus kredensial dari Git Credential Helper via stdin """
-        if not (host and username):
+        if not host:
             return False
         try:
-            git_exe = self._get_git_exe()
-            cred_payload = f"protocol={protocol}\nhost={host}\nusername={username}\n\n"
+            gcm_exe = self._get_gcm_exe()
+            cmd = [gcm_exe, "erase"] if gcm_exe else [self._get_git_exe(), "credential", "reject"]
+            cred_payload = f"protocol={protocol}\nhost={host}\n"
+            if username and " " not in username:
+                cred_payload += f"username={username}\n"
+            cred_payload += "\n"
             env = os.environ.copy()
             env["GIT_TERMINAL_PROMPT"] = "0"
             env["GCM_INTERACTIVE"] = "never"
             proc = subprocess.Popen(
-                [git_exe, "credential", "reject"],
+                cmd,
                 stdin=subprocess.PIPE,
                 stdout=subprocess.DEVNULL,
                 stderr=subprocess.DEVNULL,
@@ -710,14 +715,17 @@ class GitManager(BaseService):
             pass
         return ""
 
-    def _authenticate_via_gcm_interactive(self, host: str) -> tuple:
+    def _authenticate_via_gcm_interactive(self, host: str, preferred_username: str = "") -> tuple:
         """ Menjalankan alur login interaktif browser via Git Credential Manager """
         if not host:
             return None, None
         try:
             gcm_exe = self._get_gcm_exe()
             cmd = [gcm_exe, "get"] if gcm_exe else [self._get_git_exe(), "-c", "credential.helper=manager", "credential", "fill"]
-            cred_payload = f"protocol=https\nhost={host}\n\n"
+            cred_payload = f"protocol=https\nhost={host}\n"
+            if preferred_username and " " not in preferred_username:
+                cred_payload += f"username={preferred_username}\n"
+            cred_payload += "\n"
             env = os.environ.copy()
             env["GIT_TERMINAL_PROMPT"] = "0"
             proc = subprocess.Popen(
@@ -878,6 +886,8 @@ class GitManager(BaseService):
             if is_reachable:
                 gh_user, _ = self._verify_github_token_via_api(token)
                 if not gh_user:
+                    if auth_mode == "gcm":
+                        return False, "backend.git.gcm_auth_failed", None
                     return False, "backend.git.github_pat_required", None
                 return True, "", gh_user.get("login") or remote_username
         return True, "", remote_username
@@ -919,11 +929,20 @@ class GitManager(BaseService):
             "account_id": (account_data.get("id") or "").strip(),
         }, None
 
-    def _resolve_gcm_and_github_token(self, endpoint: str, auth_mode: str, token: str, existing_token: str, remote_username: str, requires_vpn: bool) -> tuple:
+    def _resolve_gcm_and_github_token(
+        self,
+        endpoint: str,
+        auth_mode: str,
+        token: str,
+        existing_token: str,
+        remote_username: str,
+        requires_vpn: bool,
+        preferred_username: str = "",
+    ) -> tuple:
         active_token = token
         active_remote = remote_username
         if auth_mode == "gcm" and not active_token and not existing_token:
-            gcm_user, gcm_tok = self._authenticate_via_gcm_interactive(endpoint)
+            gcm_user, gcm_tok = self._authenticate_via_gcm_interactive(endpoint, preferred_username)
             if gcm_tok:
                 active_token = gcm_tok
                 if gcm_user:
@@ -932,6 +951,30 @@ class GitManager(BaseService):
                 return False, "backend.git.gcm_auth_failed", "", ""
 
         ok, err_msg, new_remote = self._verify_github_account_on_save(endpoint, auth_mode, active_token, requires_vpn, active_remote)
+        
+        # Self-healing jika mode GCM mendapatkan token basi/palsu dari Windows Credential Vault
+        if not ok and auth_mode == "gcm":
+            # Hapus entri invalid dari Git Credential Helper agar vault bersih
+            if active_remote:
+                self._delete_git_credential("https", endpoint, active_remote)
+            if preferred_username:
+                self._delete_git_credential("https", endpoint, preferred_username)
+            self._delete_git_credential("https", endpoint, "")
+
+            # Coba panggil alur interaktif sekali lagi dengan vault yang sudah bersih
+            gcm_user_retry, gcm_tok_retry = self._authenticate_via_gcm_interactive(endpoint, preferred_username)
+            if gcm_tok_retry:
+                active_token = gcm_tok_retry
+                if gcm_user_retry:
+                    active_remote = gcm_user_retry
+                ok_retry, err_msg_retry, new_remote_retry = self._verify_github_account_on_save(
+                    endpoint, auth_mode, active_token, requires_vpn, active_remote
+                )
+                if ok_retry:
+                    return True, "", active_token, new_remote_retry or active_remote
+                return False, err_msg_retry or "backend.git.gcm_auth_failed", "", ""
+            return False, "backend.git.gcm_auth_failed", "", ""
+
         if not ok:
             return False, err_msg, "", ""
         return True, "", active_token, new_remote or active_remote
@@ -1009,7 +1052,13 @@ class GitManager(BaseService):
         remote_username = accounts[existing_idx].get("remote_username", "") if existing_idx is not None else ""
 
         ok, err_msg, token, remote_username = self._resolve_gcm_and_github_token(
-            norm_data["endpoint"], norm_data["auth_mode"], norm_data["token"], existing_token, remote_username, norm_data["requires_vpn"]
+            norm_data["endpoint"],
+            norm_data["auth_mode"],
+            norm_data["token"],
+            existing_token,
+            remote_username,
+            norm_data["requires_vpn"],
+            norm_data["username"],
         )
         if not ok:
             return {"status": "error", "message": err_msg, "args": {"host": norm_data["endpoint"]}}

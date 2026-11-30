@@ -78,3 +78,43 @@ def test_get_settings_exception(mock_read_json, settings_manager, mock_api):
     mock_api.emit_log.assert_called_once()
     assert mock_api.emit_log.call_args[0][0] == 'backend.error.unexpected'
     assert mock_api.emit_log.call_args[0][2]['e'] == 'Disk failure'
+
+
+@patch('core.services.settings.read_json')
+def test_get_settings_includes_default_ai_doc_model_and_migrates_deprecated_gemini(mock_read_json, settings_manager):
+    mock_read_json.return_value = {
+        "ai_provider": "gemini",
+        "ai_model": "gemini-2.5-flash",
+        "ai_doc_model": "gemini-2.0-flash"
+    }
+    res = settings_manager.get_settings()
+    assert res['status'] == 'success'
+    assert res['data']['ai_model'] == 'gemini-3.5-flash-lite'
+    assert res['data']['ai_doc_model'] == 'gemini-3.5-flash-lite'
+
+    mock_read_json.return_value = {}
+    res_default = settings_manager.get_settings()
+    assert res_default['status'] == 'success'
+    assert res_default['data']['ai_doc_model'] == ''
+
+
+@patch('core.services.settings.write_json', return_value=True)
+@patch('core.services.settings.read_json')
+def test_save_settings_persists_ai_doc_model_and_resets_on_provider_change(mock_read_json, mock_write_json, settings_manager):
+    mock_read_json.return_value = {
+        "ai_provider": "ollama",
+        "ai_model": "llama3:latest",
+        "ai_doc_model": "qwen2.5:14b"
+    }
+    # Same provider -> persists explicit ai_doc_model
+    res_same = settings_manager.save_settings({"ai_doc_model": "mistral:latest"})
+    assert res_same['status'] == 'success'
+    written_same = mock_write_json.call_args[0][1]
+    assert written_same['ai_doc_model'] == 'mistral:latest'
+
+    # Provider changed without explicit ai_doc_model -> auto-resets ai_doc_model to ""
+    res_changed = settings_manager.save_settings({"ai_provider": "gemini", "ai_model": "gemini-3.5-flash-lite"})
+    assert res_changed['status'] == 'success'
+    written_changed = mock_write_json.call_args[0][1]
+    assert written_changed['ai_provider'] == 'gemini'
+    assert written_changed['ai_doc_model'] == ''

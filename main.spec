@@ -1,6 +1,18 @@
 # -*- mode: python ; coding: utf-8 -*-
 import sys
+import os
+import shutil
 from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs
+
+# Pembersihan residu runtime (data/, bin/, temp/) dari direktori dist sebelum bundling
+dist_dir = os.path.join(os.path.dirname(os.path.abspath(SPEC)), 'dist')
+for residual in ('data', 'bin', 'temp'):
+    target_res = os.path.join(dist_dir, residual)
+    if os.path.exists(target_res):
+        try:
+            shutil.rmtree(target_res, ignore_errors=True)
+        except Exception:
+            pass
 
 winpty_datas = collect_data_files('winpty') if sys.platform == 'win32' else []
 winpty_binaries = collect_dynamic_libs('winpty') if sys.platform == 'win32' else []

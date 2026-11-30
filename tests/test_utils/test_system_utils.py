@@ -7,6 +7,7 @@ from unittest.mock import patch, MagicMock
 from core.utils.system_utils import (
     get_project_root,
     get_resource_path,
+    get_backup_dir,
     get_silent_flags,
     run_silent_command,
     start_silent_process,
@@ -45,6 +46,20 @@ def test_get_resource_path_frozen_mode(monkeypatch):
     monkeypatch.setattr(sys, '_MEIPASS', r'C:\fake\meipass\dir', raising=False)
     res = get_resource_path("frontend/dist")
     assert res == os.path.join(r'C:\fake\meipass\dir', "frontend/dist")
+
+def test_get_backup_dir_windows(tmp_path):
+    with patch('sys.platform', 'win32'):
+        with patch.dict(os.environ, {'APPDATA': str(tmp_path)}):
+            res = get_backup_dir()
+            assert res == os.path.join(str(tmp_path), 'VyloServe', 'backups')
+            assert os.path.exists(res)
+
+def test_get_backup_dir_linux(tmp_path):
+    with patch('sys.platform', 'linux'):
+        with patch.dict(os.environ, {'XDG_CONFIG_HOME': str(tmp_path)}):
+            res = get_backup_dir()
+            assert res == os.path.join(str(tmp_path), 'vyloserve', 'backups')
+            assert os.path.exists(res)
 
 def test_get_silent_flags():
     """Test get_silent_flags for Windows and non-Windows."""
@@ -496,6 +511,7 @@ def test_find_external_executable_posix_mixed_case_vyloserve_bin_and_sibling_pre
          patch('core.utils.system_utils.is_path_within', side_effect=posix_is_within):
         found = find_external_executable('node', vyloserve_bin=vylo_bin)
         assert found == sibling_node
+
 
 
 def test_sync_theme_bootstrap_file_writes_to_targets(tmp_path):

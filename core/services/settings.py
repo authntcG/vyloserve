@@ -44,6 +44,7 @@ class SettingsManager:
                 "enable_floating_ai": True,
                 "ai_provider": "gemini",
                 "ai_model": "gemini-3.5-flash-lite",
+                "ai_doc_model": "",
                 "ai_api_key": "",
                 "ai_base_url": "http://localhost:11434/v1",
                 "ai_auto_context": True,
@@ -57,10 +58,12 @@ class SettingsManager:
                 
             merged_data = {**default_config, **data}
             # Auto-migrate model Gemini yang sudah didegradasi/404 oleh Google
-            if merged_data.get("ai_provider") == "gemini" and merged_data.get("ai_model") in (
-                "gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro", "gemini-2.5-flash"
-            ):
-                merged_data["ai_model"] = "gemini-3.5-flash-lite"
+            deprecated_gemini = ("gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro", "gemini-2.5-flash")
+            if merged_data.get("ai_provider") == "gemini":
+                if merged_data.get("ai_model") in deprecated_gemini:
+                    merged_data["ai_model"] = "gemini-3.5-flash-lite"
+                if merged_data.get("ai_doc_model") in deprecated_gemini:
+                    merged_data["ai_doc_model"] = "gemini-3.5-flash-lite"
             return {"status": "success", "data": merged_data}
             
         except Exception as e:
@@ -77,6 +80,12 @@ class SettingsManager:
             # Ambil data lama agar tidak menimpa setting yang tidak diupdate
             current_settings = self.get_settings().get("data", {})
             merged_settings = {**current_settings, **data}
+
+            # Reset override model MD Viewer jika provider global berganti agar tidak kirim model ID lintas-provider
+            prev_provider = str(current_settings.get("ai_provider", "gemini")).lower()
+            next_provider = str(merged_settings.get("ai_provider", prev_provider)).lower()
+            if "ai_provider" in data and next_provider != prev_provider and "ai_doc_model" not in data:
+                merged_settings["ai_doc_model"] = ""
 
             success = write_json(self.config_path, merged_settings)
             if success:

@@ -15,7 +15,7 @@ from core.utils.file_utils import (
     validate_https_url,
     validate_safe_identifier,
 )
-from core.utils.system_utils import get_project_root
+from core.utils.system_utils import get_project_root, get_backup_dir
 from core.utils.network_utils import is_network_error
 from core.utils.cancellation import InstallationManager, OperationCancelledError
 
@@ -333,6 +333,77 @@ class UpdaterManager(BaseService):
             InstallationManager.reset("updater")
 
     @staticmethod
+    def _prune_old_backups(backup_dir: str, max_keep: int = 5):
+        try:
+            files = [
+                os.path.join(backup_dir, f)
+                for f in os.listdir(backup_dir)
+                if f.startswith("pre_update_backup_") and f.endswith(".zip")
+            ]
+            files.sort(key=os.path.getmtime, reverse=True)
+            for old_file in files[max_keep:]:
+                try:
+                    os.remove(old_file)
+                except OSError:
+                    pass
+        except Exception:
+            pass
+
+    def _create_pre_update_backup(self) -> Optional[str]:
+        """
+        Membuat snapshot arsip ZIP dari seluruh direktori data/ ke direktori persisten backup
+        sebelum update diinstal.
+        """
+        import zipfile
+        import datetime
+        import shutil
+
+        try:
+            data_dir = os.path.join(self.base_dir, 'data')
+            if not os.path.exists(data_dir):
+                return None
+
+            backup_root = get_backup_dir()
+            os.makedirs(backup_root, exist_ok=True)
+            timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+            backup_filename = f"pre_update_backup_{timestamp}.zip"
+            backup_filepath = os.path.join(backup_root, backup_filename)
+
+            written_count = 0
+            with zipfile.ZipFile(backup_filepath, 'w', compression=zipfile.ZIP_DEFLATED) as zipf:
+                for root, dirs, files in os.walk(data_dir):
+                    for file in files:
+                        full_path = os.path.join(root, file)
+                        rel_path = os.path.relpath(full_path, data_dir)
+                        try:
+                            zipf.write(full_path, arcname=rel_path)
+                            written_count += 1
+                        except (OSError, PermissionError):
+                            pass
+
+            # Batalkan jika tidak ada file yang berhasil dizip (mencegah zip kosong <= 22 bytes meracuni backup)
+            if written_count == 0 or not os.path.exists(backup_filepath) or os.path.getsize(backup_filepath) <= 22:
+                if os.path.exists(backup_filepath):
+                    try:
+                        os.remove(backup_filepath)
+                    except OSError:
+                        pass
+                return None
+
+            latest_path = os.path.join(backup_root, "latest_pre_update.zip")
+            try:
+                shutil.copy2(backup_filepath, latest_path)
+            except Exception:
+                pass
+            self._prune_old_backups(backup_root, max_keep=5)
+
+            self.api.emit_log("backend.updater.backup_created", "info", {"file": backup_filename})
+            return backup_filepath
+        except Exception as e:
+            self.api.emit_log("backend.updater.backup_error", "warn", {"e": str(e)})
+            return None
+
+    @staticmethod
     def _launch_windows_installer(installer_path: str) -> None:
         from ctypes import wintypes
 
@@ -413,6 +484,9 @@ class UpdaterManager(BaseService):
 
         if not os.path.exists(installer_path):
             return {"status": "error", "message": "backend.updater.not_ready"}
+
+        # Amankan data konfigurasi & user sebelum installer dieksekusi
+        self._create_pre_update_backup()
 
         try:
             if sys.platform == 'win32':

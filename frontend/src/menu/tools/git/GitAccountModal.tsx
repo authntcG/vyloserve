@@ -338,6 +338,15 @@ export default function GitAccountModal({ isOpen, onClose, editingAccount }: Git
                     </div>
                 )}
 
+                {/* GCM Browser Login Info */}
+                {authMode === 'gcm' && protocol === 'https' && (
+                    <div className="mt-1">
+                        <InfoBox tone="info" icon="open_in_browser">
+                            {t('tools.git.gcm_browser_hint')}
+                        </InfoBox>
+                    </div>
+                )}
+
                 {/* SSH Key Selector */}
                 {(protocol === 'ssh' || authMode === 'ssh') && (
                     <div className="flex flex-col gap-1 min-w-0">

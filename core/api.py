@@ -57,7 +57,6 @@ CANCELLING_MODULE_KEYS = {
     "project": "backend.project.cancelling",
 }
 
-
 class Api:
     """
     API Router (Façade) yang menjembatani Frontend (React) dengan Backend (Python).
@@ -963,6 +962,9 @@ class Api:
     # ==========================================
     def get_installed_databases(self):
         return self.database.get_installed()
+
+    def discover_orphan_databases(self):
+        return {"status": "success", "data": self.database.discover_orphan_databases()}
         
     def check_port_in_use(self, port: int):
         return self.database.is_port_in_use(port)
@@ -1144,8 +1146,8 @@ class Api:
     # ==========================================
     # GITLAB CLI MANAGER (glab)
     # ==========================================
-    def get_gitlab_status(self):
-        return self.gitlab_manager.get_glab_status()
+    def get_gitlab_status(self, silent: bool = False, *args, **kwargs):
+        return self.gitlab_manager.get_glab_status(silent=silent)
 
     def get_available_gitlab_versions(self):
         return self.gitlab_manager.get_available_gitlab_versions()
@@ -1280,6 +1282,9 @@ class Api:
         doc_path: str = "",
         folder_path: str = ""
     ):
+        str_args = (prompt, doc_content, query_type, model_override, provider_override, doc_path, folder_path)
+        if not all(isinstance(arg, str) for arg in str_args):
+            return {"status": "error", "message": "backend.error.invalid_input", "args": {"detail": "ai_doc_query"}}
         return self.ai.doc_query(
             prompt,
             doc_content,
