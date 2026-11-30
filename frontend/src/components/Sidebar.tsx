@@ -71,7 +71,6 @@ const UTILITIES: NavItemConfig[] = [
     { id: 'crypto-generator', name: 'Crypto & UUIDs', icon: 'fingerprint' },
     { id: 'regex-epoch', name: 'Regex & Epoch', icon: 'schedule' },
     { id: 'data-converter', name: 'Data & SQL Converter', icon: 'dataset' },
-    { id: 'qr', name: 'QR Generator', icon: 'qr_code_2' },
     { id: 'base64', name: 'Base64 Encoder', icon: 'code_blocks' },
     { id: 'url-encode-decode', name: 'URL Encode/Decode', icon: 'link' },
     { id: 'docs-reader', name: 'Markdown Viewer', icon: 'menu_book' },

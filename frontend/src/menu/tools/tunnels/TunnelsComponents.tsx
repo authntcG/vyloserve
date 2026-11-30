@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import Card from '../../../components/Card';
 import EmptyState from '../../../components/EmptyState';
@@ -7,7 +7,9 @@ import Button from '../../../components/Button';
 import InstalledBadge from '../../../components/InstalledBadge';
 import Select from '../../../components/Select';
 import Input from '../../../components/Input';
+import { copyToClipboard } from '../../../utils/clipboard';
 import { useNetworkStatus } from '../../../context/NetworkContext';
+import { useToast } from '../../../context/ToastContext';
 import {
     type ActiveTab,
     type CloudflareStatus,
@@ -15,6 +17,7 @@ import {
     type ZrokStatus,
     pickShareTarget
 } from '../../../context/TunnelsContext';
+import TunnelQrModal from './TunnelQrModal';
 
 export interface TunnelProjectItem {
     readonly id: string;
@@ -430,6 +433,17 @@ export interface ActiveSharesCardProps {
 
 export function ActiveSharesCard({ shares, projects, onStop }: ActiveSharesCardProps) {
     const { t } = useTranslation();
+    const { showToast } = useToast();
+    const [qrTarget, setQrTarget] = useState<{ url: string; label: string } | null>(null);
+
+    const handleCopyShareUrl = async (url: string) => {
+        if (await copyToClipboard(url)) {
+            showToast(t('tools.tunnels.url_copied'), 'success');
+        } else {
+            showToast(t('common.copy_failed', 'Failed to copy to clipboard'), 'error');
+        }
+    };
+
     return (
         <Card title={t('tools.zrok.active_shares')} gridCols="grid-cols-1">
             {shares.length === 0 ? (
@@ -439,36 +453,61 @@ export function ActiveSharesCard({ shares, projects, onStop }: ActiveSharesCardP
                     {shares.map((share) => {
                         const targetKey = share.project_id || share.target;
                         const proj = projects.find((p) => p.id === targetKey);
+                        const label = proj ? proj.domain : (targetKey || '');
                         return (
                             <div
                                 key={share.id}
-                                className="flex justify-between items-center p-4 border dark:border-slate-800 rounded-lg bg-slate-50 dark:bg-slate-900/50"
+                                className="flex flex-wrap sm:flex-nowrap justify-between items-center gap-3 p-4 border dark:border-slate-800 rounded-lg bg-slate-50 dark:bg-slate-900/50"
                             >
-                                <div>
-                                    <p className="font-medium text-slate-900 dark:text-white">
-                                        {proj ? proj.domain : targetKey}
+                                <div className="min-w-0 flex-1">
+                                    <p className="font-medium text-slate-900 dark:text-white truncate">
+                                        {label}
                                     </p>
                                     <a
                                         href={share.url}
                                         target="_blank"
                                         rel="noreferrer"
-                                        className="text-sm text-primary hover:underline"
+                                        className="text-sm text-primary hover:underline break-all"
                                     >
                                         {share.url}
                                     </a>
                                 </div>
-                                <Button
-                                    variant="danger-ghost"
-                                    size="sm"
-                                    onClick={() => onStop(share.id)}
-                                >
-                                    {t('tools.zrok.stop_share')}
-                                </Button>
+                                <div className="flex items-center gap-1.5 shrink-0">
+                                    <Button
+                                        variant="secondary"
+                                        size="icon"
+                                        icon="content_copy"
+                                        title={t('tools.tunnels.copy_url')}
+                                        aria-label={t('tools.tunnels.copy_url')}
+                                        onClick={() => handleCopyShareUrl(share.url)}
+                                    />
+                                    <Button
+                                        variant="secondary"
+                                        size="icon"
+                                        icon="qr_code_2"
+                                        title={t('tools.tunnels.show_qr')}
+                                        aria-label={t('tools.tunnels.show_qr')}
+                                        onClick={() => setQrTarget({ url: share.url, label })}
+                                    />
+                                    <Button
+                                        variant="danger-ghost"
+                                        size="sm"
+                                        onClick={() => onStop(share.id)}
+                                    >
+                                        {t('tools.zrok.stop_share')}
+                                    </Button>
+                                </div>
                             </div>
                         );
                     })}
                 </div>
             )}
+            <TunnelQrModal
+                isOpen={qrTarget !== null}
+                onClose={() => setQrTarget(null)}
+                url={qrTarget?.url || ''}
+                label={qrTarget?.label || ''}
+            />
         </Card>
     );
 }

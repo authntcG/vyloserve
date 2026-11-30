@@ -133,14 +133,14 @@ describe('Sidebar', () => {
         expect(screen.getByText('sidebar.utilities')).toBeInTheDocument();
         expect(screen.getByText('Git')).toBeInTheDocument();
         expect(screen.getByText('Tunnels')).toBeInTheDocument();
-        expect(screen.getByText('QR Generator')).toBeInTheDocument();
+        expect(screen.queryByText('QR Generator')).not.toBeInTheDocument();
         expect(screen.getByText('Base64 Encoder')).toBeInTheDocument();
         expect(screen.getByText('URL Encode/Decode')).toBeInTheDocument();
     });
 
     // Regresi: Runtimes dulu duduk di grup Services walau tidak pernah punya toggle
     // switch di sana (tidak ada endpoint start_service/stop_service('runtimes')).
-    // Sekarang dipindah ke Tools bersama Tunnels & Git, dan QR/Base64/URL dipecah
+    // Sekarang dipindah ke Tools bersama Tunnels & Git, dan Base64/URL dipecah
     // jadi grup "Utilities" tersendiri -- lihat docs/frontend_ui.md §4.4 untuk
     // prinsip kategorisasinya (Services = toggle-based, Tools = aksi project/
     // environment tanpa status running, Utilities = konverter berdiri sendiri).
@@ -154,7 +154,7 @@ describe('Sidebar', () => {
         const toolsIdx = text.indexOf('sidebar.tools');
         const utilitiesIdx = text.indexOf('sidebar.utilities');
         const runtimesIdx = text.indexOf('Runtimes');
-        const qrIdx = text.indexOf('QR Generator');
+        const base64Idx = text.indexOf('Base64 Encoder');
 
         expect(servicesIdx).toBeGreaterThanOrEqual(0);
         expect(toolsIdx).toBeGreaterThan(servicesIdx);
@@ -162,8 +162,8 @@ describe('Sidebar', () => {
         // Runtimes ada di antara label Tools dan label Utilities -> miliknya Tools.
         expect(runtimesIdx).toBeGreaterThan(toolsIdx);
         expect(runtimesIdx).toBeLessThan(utilitiesIdx);
-        // QR Generator ada setelah label Utilities -> miliknya Utilities, bukan Tools.
-        expect(qrIdx).toBeGreaterThan(utilitiesIdx);
+        // Base64 Encoder ada setelah label Utilities -> miliknya Utilities, bukan Tools.
+        expect(base64Idx).toBeGreaterThan(utilitiesIdx);
     });
 
     it('hides the Utilities section label when search filters out all utility items', async () => {
@@ -174,7 +174,7 @@ describe('Sidebar', () => {
         await user.type(screen.getByPlaceholderText('sidebar.search'), 'apache');
 
         expect(screen.queryByText('sidebar.utilities')).not.toBeInTheDocument();
-        expect(screen.queryByText('QR Generator')).not.toBeInTheDocument();
+        expect(screen.queryByText('Base64 Encoder')).not.toBeInTheDocument();
     });
 
     it('filters main menu, services, and tools by search query', async () => {
@@ -211,15 +211,15 @@ describe('Sidebar', () => {
         expect(onSelectMenu).toHaveBeenCalledWith('git');
     });
 
-    it('calls onSelectMenu when a utility item (e.g. QR Generator) is clicked', async () => {
+    it('calls onSelectMenu when a utility item (e.g. Base64 Encoder) is clicked', async () => {
         mockPywebviewApi();
         const onSelectMenu = vi.fn();
         const user = userEvent.setup();
         renderSidebar({ onSelectMenu });
 
-        await user.click(screen.getByText('QR Generator'));
+        await user.click(screen.getByText('Base64 Encoder'));
 
-        expect(onSelectMenu).toHaveBeenCalledWith('qr');
+        expect(onSelectMenu).toHaveBeenCalledWith('base64');
     });
 
     it('opens the settings dropdown and shows the settings and quit options', async () => {

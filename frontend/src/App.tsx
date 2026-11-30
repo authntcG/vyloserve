@@ -15,7 +15,6 @@ import RuntimesMain from './menu/runtimes/Main';
 import GitMain from './menu/tools/git/Main';
 import UrlEncodeDecodeMain from './menu/tools/url-encode-decode/Main';
 import Base64Main from './menu/tools/base64-encode-decode/Main';
-import QrMain from './menu/tools/qr-generator/Main';
 import TunnelsMain from './menu/tools/tunnels/Main';
 import DocsReaderMain from './menu/tools/markdown-viewer/Main';
 import PortManagerMain from './menu/tools/port-manager/Main';
@@ -35,7 +34,6 @@ import { NetworkProvider } from './context/NetworkContext';
 import { applyTheme, getCachedTheme } from './utils/theme';
 import AppSkeletonLayout from './components/skeleton/AppSkeletonLayout';
 import i18n from './i18n';
-
 
 /**
  * Tampilkan alert "Update Available" dengan changelog dari rilis GitHub (lihat
@@ -278,9 +276,6 @@ function AppPagesView({ activeMenu }: { readonly activeMenu: string }) {
       </PageWrapper>
       <PageWrapper menuKey="data-converter" activeMenu={activeMenu} visitedMenus={visitedMenus}>
         <DataConverterMain />
-      </PageWrapper>
-      <PageWrapper menuKey="qr" activeMenu={activeMenu} visitedMenus={visitedMenus}>
-        <QrMain />
       </PageWrapper>
       <PageWrapper menuKey="base64" activeMenu={activeMenu} visitedMenus={visitedMenus}>
         <Base64Main />
