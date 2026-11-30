@@ -159,6 +159,31 @@ def test_start_project_server_platform_commands(project_mgr, tmp_path):
         assert call_cmd[1].endswith("start-dev.sh")
 
 
+def test_start_project_server_closes_log_file_on_popen_error(project_mgr, tmp_path):
+    project_dir = str(tmp_path / "proj_err")
+    os.makedirs(project_dir, exist_ok=True)
+    with open(os.path.join(project_dir, "start-dev.bat"), "w") as f:
+        f.write("npm run dev")
+    with open(os.path.join(project_dir, "start-dev.sh"), "w") as f:
+        f.write("#!/bin/sh\nnpm run dev\n")
+
+    project_mgr._read_projects = MagicMock(return_value=[
+        {"id": "proj_err", "name": "Err App", "project_type": "node", "proxy_port": 3000, "path": project_dir}
+    ])
+    mock_log_file = MagicMock()
+
+    with patch("core.services.project.check_port_in_use", return_value=False), \
+         patch.object(project_mgr, "_open_project_server_log", return_value=(str(tmp_path / "err.log"), mock_log_file)), \
+         patch("core.services.project.subprocess.Popen", side_effect=OSError("spawn failed")):
+        res = project_mgr.start_project_server("proj_err")
+
+    assert res["status"] == "error"
+    assert res["message"] == "backend.error.unexpected"
+    assert "spawn failed" in res["args"]["e"]
+    mock_log_file.close.assert_called_once()
+    assert "proj_err" not in project_mgr._running_servers
+
+
 def test_stop_project_server_not_running(project_mgr):
     result = project_mgr.stop_project_server("unknown_id")
     assert result["status"] == "info"

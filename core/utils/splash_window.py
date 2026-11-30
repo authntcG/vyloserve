@@ -210,6 +210,96 @@ class NativeSplashBootstrapper:
             "is_recovering": is_recovering
         })
 
+    def _configure_splash_window(self):
+        self._root.overrideredirect(True)
+        self._root.title("VyloServe Bootstrapper")
+        screen_w = self._root.winfo_screenwidth()
+        screen_h = self._root.winfo_screenheight()
+        self._root.geometry(_calculate_center_geometry(screen_w, screen_h, 640, 360))
+        try:
+            self._root.attributes("-topmost", True)
+        except Exception:
+            pass
+
+    def _resolve_splash_font(self) -> str:
+        if os.path.exists(self.fonts_dir):
+            _register_font_resource(os.path.join(self.fonts_dir, "Inter-Regular.ttf"))
+            _register_font_resource(os.path.join(self.fonts_dir, "Inter-SemiBold.ttf"))
+            _register_font_resource(os.path.join(self.fonts_dir, "Inter-Bold.ttf"))
+
+        try:
+            import tkinter.font as tkfont
+            available_families = [f.lower() for f in tkfont.families(self._root)]
+            if "inter" in available_families:
+                return "Inter"
+        except Exception:
+            pass
+        return "Segoe UI"
+
+    def _build_splash_canvas(self, tk_mod, image_tk_mod, font_family: str):
+        base_img = _create_base_splash_image(
+            hero_path=self.hero_path,
+            logo_path=self.logo_path,
+            app_version=self.app_version,
+            fonts_dir=self.fonts_dir,
+        )
+        self._tk_img = image_tk_mod.PhotoImage(base_img)
+
+        self._canvas = tk_mod.Canvas(
+            self._root,
+            width=640,
+            height=360,
+            bd=0,
+            highlightthickness=0,
+            bg="#0b0f19",
+        )
+        self._canvas.pack(fill="both", expand=True)
+        self._canvas.create_image(0, 0, image=self._tk_img, anchor="nw")
+
+        self.dot_id = self._canvas.create_oval(36, 318, 44, 326, fill="#3b82f6", outline="")
+        self.text_id = self._canvas.create_text(
+            54,
+            322,
+            text=self._t("ui.bootstrap.starting"),
+            fill="#cbd5e1",
+            anchor="w",
+            font=(font_family, 10),
+        )
+        self.recovery_box_id = self._canvas.create_rectangle(
+            520,
+            36,
+            604,
+            56,
+            fill="#451a03",
+            outline="#f59e0b",
+            width=1,
+            state="hidden",
+        )
+        self.recovery_text_id = self._canvas.create_text(
+            562,
+            46,
+            text=self._t("ui.bootstrap.recovery_badge").upper(),
+            fill="#fbbf24",
+            font=(font_family, 8, "bold"),
+            state="hidden",
+        )
+        self.pb_track_id = self._canvas.create_rectangle(0, 356, 640, 360, fill="#1e293b", outline="")
+        self.pb_fill_id = self._canvas.create_rectangle(0, 356, 32, 360, fill="#06b6d4", outline="")
+
+    def _start_health_check_worker(self):
+        def worker():
+            try:
+                report = self.api.run_startup_health_check()
+                self.queue.put({"type": "done", "report": report})
+            except Exception as ex:
+                print(f"[ERROR] Health check gagal di worker thread: {ex}")
+                self.queue.put({
+                    "type": "done",
+                    "report": {"status": "error", "message": str(ex), "recovered": [], "purged": [], "deferred_offline": []},
+                })
+
+        threading.Thread(target=worker, daemon=True).start()
+
     def run(self) -> Dict[str, Any]:
         """
         Menjalankan GUI Native Splash di thread utama, mengeksekusi health check di worker thread,
@@ -225,116 +315,14 @@ class NativeSplashBootstrapper:
             return self.api.run_startup_health_check()
 
         try:
-            # Konfigurasi Window Frameless di Tengah Monitor Utama
-            self._root.overrideredirect(True)
-            self._root.title("VyloServe Bootstrapper")
+            self._configure_splash_window()
+            font_family = self._resolve_splash_font()
+            self._build_splash_canvas(tk, ImageTk, font_family)
 
-            screen_w = self._root.winfo_screenwidth()
-            screen_h = self._root.winfo_screenheight()
-            geom = _calculate_center_geometry(screen_w, screen_h, 640, 360)
-            self._root.geometry(geom)
-
-            # Usahakan selalu di depan saat fase bootstrapper
-            try:
-                self._root.attributes("-topmost", True)
-            except Exception:
-                pass
-
-            # Register Inter custom fonts into Windows GDI session
-            if os.path.exists(self.fonts_dir):
-                _register_font_resource(os.path.join(self.fonts_dir, "Inter-Regular.ttf"))
-                _register_font_resource(os.path.join(self.fonts_dir, "Inter-SemiBold.ttf"))
-                _register_font_resource(os.path.join(self.fonts_dir, "Inter-Bold.ttf"))
-
-            font_family = "Segoe UI"
-            try:
-                import tkinter.font as tkfont
-                available_families = [f.lower() for f in tkfont.families(self._root)]
-                if "inter" in available_families:
-                    font_family = "Inter"
-            except Exception:
-                font_family = "Segoe UI"
-
-            # Siapkan Base Composite Image
-            base_img = _create_base_splash_image(
-                hero_path=self.hero_path,
-                logo_path=self.logo_path,
-                app_version=self.app_version,
-                fonts_dir=self.fonts_dir
-            )
-            self._tk_img = ImageTk.PhotoImage(base_img)
-
-            # Buat Canvas
-            self._canvas = tk.Canvas(
-                self._root,
-                width=640,
-                height=360,
-                bd=0,
-                highlightthickness=0,
-                bg="#0b0f19"
-            )
-            self._canvas.pack(fill="both", expand=True)
-            self._canvas.create_image(0, 0, image=self._tk_img, anchor="nw")
-
-            # Elemen Dinamis di Atas Canvas
-            # 1. Status Indicator Dot
-            self.dot_id = self._canvas.create_oval(36, 318, 44, 326, fill="#3b82f6", outline="")
-
-            # 2. Status Stage Text (Inter Regular)
-            initial_text = self._t("ui.bootstrap.starting")
-            self.text_id = self._canvas.create_text(
-                54,
-                322,
-                text=initial_text,
-                fill="#cbd5e1",
-                anchor="w",
-                font=(font_family, 10)
-            )
-
-            # 3. Recovery Badge (Tersembunyi secara default, pill di kanan atas)
-            self.recovery_box_id = self._canvas.create_rectangle(
-                520, 36, 604, 56,
-                fill="#451a03",
-                outline="#f59e0b",
-                width=1,
-                state="hidden"
-            )
-            self.recovery_text_id = self._canvas.create_text(
-                562, 46,
-                text=self._t("ui.bootstrap.recovery_badge").upper(),
-                fill="#fbbf24",
-                font=(font_family, 8, "bold"),
-                state="hidden"
-            )
-
-            # 4. Progress Bar Pinned at Bottom
-            self.pb_track_id = self._canvas.create_rectangle(0, 356, 640, 360, fill="#1e293b", outline="")
-            self.pb_fill_id = self._canvas.create_rectangle(0, 356, 32, 360, fill="#06b6d4", outline="")
-
-            # Hubungkan listener status bootstrap di Api
             self.api.set_bootstrap_listener(self._on_bootstrap_status)
-
-            # Jalankan Health Check di Background Worker Thread
-            def worker():
-                try:
-                    report = self.api.run_startup_health_check()
-                    self.queue.put({"type": "done", "report": report})
-                except Exception as ex:
-                    print(f"[ERROR] Health check gagal di worker thread: {ex}")
-                    self.queue.put({
-                        "type": "done",
-                        "report": {"status": "error", "message": str(ex), "recovered": [], "purged": [], "deferred_offline": []}
-                    })
-
-            thread = threading.Thread(target=worker, daemon=True)
-            thread.start()
-
-            # Poll Queue loop di Tkinter
+            self._start_health_check_worker()
             self._root.after(16, self._poll_queue)
-
-            # Mulai Tkinter Event Loop
             self._root.mainloop()
-
         except Exception as e:
             print(f"[WARNING] Terjadi kesalahan pada Native Splash: {e}. Menjalankan health check langsung...")
             if not self.health_report:
@@ -344,65 +332,65 @@ class NativeSplashBootstrapper:
 
         return self.health_report or {"status": "success", "recovered": [], "purged": [], "deferred_offline": []}
 
+    def _apply_recovery_style(self, is_recovering: bool):
+        badge_state = "normal" if is_recovering else "hidden"
+        dot_color = "#f59e0b" if is_recovering else "#3b82f6"
+        text_color = "#fbbf24" if is_recovering else "#cbd5e1"
+        pb_color = "#f59e0b" if is_recovering else "#06b6d4"
+
+        self._canvas.itemconfig(self.recovery_box_id, state=badge_state)
+        self._canvas.itemconfig(self.recovery_text_id, state=badge_state)
+        self._canvas.itemconfig(self.dot_id, fill=dot_color)
+        self._canvas.itemconfig(self.text_id, fill=text_color)
+        self._canvas.itemconfig(self.pb_fill_id, fill=pb_color)
+
+    def _handle_status_message(self, msg: dict):
+        pct = msg.get("percent", self._target_percent)
+        self._target_percent = max(self._target_percent, pct)
+        stage_key = msg.get("stage", "")
+        args = msg.get("args", {})
+        self._is_recovering = msg.get("is_recovering", False)
+
+        if stage_key:
+            self._canvas.itemconfig(self.text_id, text=self._t(stage_key, args))
+
+        self._apply_recovery_style(self._is_recovering)
+
+    def _handle_done_message(self, msg: dict):
+        self.health_report = msg.get("report")
+        self._target_percent = 100
+        self._canvas.itemconfig(self.text_id, text=self._t("ui.bootstrap.ready"), fill="#cbd5e1")
+        self._canvas.itemconfig(self.recovery_box_id, state="hidden")
+        self._canvas.itemconfig(self.recovery_text_id, state="hidden")
+        self._canvas.itemconfig(self.dot_id, fill="#10b981")
+        self._canvas.itemconfig(self.pb_fill_id, fill="#10b981")
+        self._is_completed = True
+
+    def _advance_progress_bar(self):
+        if self._current_percent >= self._target_percent:
+            return
+        diff = self._target_percent - self._current_percent
+        step = max(1.0, diff * 0.25)
+        self._current_percent = min(self._target_percent, self._current_percent + step)
+        fill_w = int(640 * (self._current_percent / 100.0))
+        self._canvas.coords(self.pb_fill_id, 0, 356, fill_w, 360)
+
     def _poll_queue(self):
         """Memproses pesan dari background thread di thread UI Tkinter."""
         while not self.queue.empty():
             msg = self.queue.get_nowait()
             msg_type = msg.get("type")
-
             if msg_type == "status":
-                pct = msg.get("percent", self._target_percent)
-                self._target_percent = max(self._target_percent, pct)
-                stage_key = msg.get("stage", "")
-                args = msg.get("args", {})
-                self._is_recovering = msg.get("is_recovering", False)
-
-                # Update status text
-                if stage_key:
-                    stage_text = self._t(stage_key, args)
-                    self._canvas.itemconfig(self.text_id, text=stage_text)
-
-                # Update recovery badge, dot, text & pb color
-                if self._is_recovering:
-                    self._canvas.itemconfig(self.recovery_box_id, state="normal")
-                    self._canvas.itemconfig(self.recovery_text_id, state="normal")
-                    self._canvas.itemconfig(self.dot_id, fill="#f59e0b")
-                    self._canvas.itemconfig(self.text_id, fill="#fbbf24")
-                    self._canvas.itemconfig(self.pb_fill_id, fill="#f59e0b")
-                else:
-                    self._canvas.itemconfig(self.recovery_box_id, state="hidden")
-                    self._canvas.itemconfig(self.recovery_text_id, state="hidden")
-                    self._canvas.itemconfig(self.dot_id, fill="#3b82f6")
-                    self._canvas.itemconfig(self.text_id, fill="#cbd5e1")
-                    self._canvas.itemconfig(self.pb_fill_id, fill="#06b6d4")
-
+                self._handle_status_message(msg)
             elif msg_type == "done":
-                self.health_report = msg.get("report")
-                self._target_percent = 100
-                ready_text = self._t("ui.bootstrap.ready")
-                self._canvas.itemconfig(self.text_id, text=ready_text, fill="#cbd5e1")
-                self._canvas.itemconfig(self.recovery_box_id, state="hidden")
-                self._canvas.itemconfig(self.recovery_text_id, state="hidden")
-                self._canvas.itemconfig(self.dot_id, fill="#10b981")
-                self._canvas.itemconfig(self.pb_fill_id, fill="#10b981")
-                self._is_completed = True
+                self._handle_done_message(msg)
 
-        # Animasi smooth progress bar menuju _target_percent
-        if self._current_percent < self._target_percent:
-            diff = self._target_percent - self._current_percent
-            step = max(1.0, diff * 0.25)
-            self._current_percent = min(self._target_percent, self._current_percent + step)
-
-            # Update progress bar coords (minimalist without jumping percent text)
-            fill_w = int(640 * (self._current_percent / 100.0))
-            self._canvas.coords(self.pb_fill_id, 0, 356, fill_w, 360)
+        self._advance_progress_bar()
 
         if self._is_completed and self._current_percent >= 100:
-            # Jeda 200ms setelah 100% lalu mulai fade-out dan keluar
             self._root.after(200, self._fade_out_and_destroy)
             return
 
-        # Jadwalkan frame berikutnya (60 FPS)
         self._root.after(16, self._poll_queue)
 
     def _fade_out_and_destroy(self):

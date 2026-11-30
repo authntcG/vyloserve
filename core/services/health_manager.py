@@ -2,6 +2,7 @@ import os
 import sys
 import shutil
 import re
+import zipfile
 from typing import Dict, Any, List, Optional
 
 from core.utils.system_utils import get_project_root, get_backup_dir
@@ -584,103 +585,115 @@ class HealthManager:
                     pass
         return False
 
+    _RETENTION_CONFIG_FILES = frozenset({
+        'projects.json', 'databases.json', 'git_accounts.json', 'gitlab.json',
+        'mail_sandbox.json', 'runtimes_config.json', 'settings.json',
+        'terminal_config.json', 'terminal_sessions.json', 'webhook_history.json',
+        'ai_action_states.json', 'ai_chat_history.json', 'ai_usage.json',
+        'apache.json', 'dashboard.json'
+    })
+
+    @staticmethod
+    def _collect_backup_zip_candidates(backup_root: str) -> List[str]:
+        candidates = []
+        latest_file = os.path.join(backup_root, "latest_pre_update.zip")
+        if os.path.exists(latest_file):
+            candidates.append(latest_file)
+
+        timed_backups = [
+            os.path.join(backup_root, f)
+            for f in os.listdir(backup_root)
+            if f.startswith("pre_update_backup_") and f.endswith(".zip")
+        ]
+        timed_backups.sort(key=os.path.getmtime, reverse=True)
+        candidates.extend(timed_backups)
+        return candidates
+
+    def _should_extract_backup_member(self, member, target_path: str) -> bool:
+        base_name = os.path.basename(member.filename)
+        if base_name in self._RETENTION_CONFIG_FILES:
+            return self._is_config_file_empty(target_path) and member.file_size > 4
+        return not os.path.exists(target_path)
+
+    def _extract_backup_zip_member(self, zipf: zipfile.ZipFile, member, safe_root: str) -> bool:
+        target_path = os.path.realpath(os.path.join(self.data_dir, member.filename))
+        if not is_path_within(target_path, safe_root):
+            return False
+
+        if member.is_dir():
+            if not os.path.exists(target_path):
+                os.makedirs(target_path, exist_ok=True)
+            return False
+
+        if not self._should_extract_backup_member(member, target_path):
+            return False
+
+        os.makedirs(os.path.dirname(target_path), exist_ok=True)
+        with zipf.open(member) as source, open(target_path, "wb") as target:
+            shutil.copyfileobj(source, target)
+        return True
+
+    def _restore_from_backup_zips(self, backup_root: str) -> bool:
+        candidates = self._collect_backup_zip_candidates(backup_root)
+        target_zip = self._find_valid_backup_zip(candidates)
+        if not target_zip:
+            return False
+
+        restored_any = False
+        try:
+            safe_root = os.path.realpath(self.data_dir)
+            with zipfile.ZipFile(target_zip, 'r') as zipf:
+                for member in zipf.infolist():
+                    if self._extract_backup_zip_member(zipf, member, safe_root):
+                        restored_any = True
+        except Exception as e:
+            self.api.emit_log("backend.error.unexpected", "warn", {"e": str(e)})
+        return restored_any
+
+    def _restore_from_installer_dir(self, inst_dir: str) -> bool:
+        restored = False
+        try:
+            for cfg_name in self._RETENTION_CONFIG_FILES:
+                src_file = os.path.join(inst_dir, cfg_name)
+                dst_file = os.path.join(self.data_dir, cfg_name)
+                if not (os.path.exists(src_file) and not self._is_config_file_empty(src_file)):
+                    continue
+                if self._is_config_file_empty(dst_file):
+                    os.makedirs(os.path.dirname(dst_file), exist_ok=True)
+                    shutil.copy2(src_file, dst_file)
+                    restored = True
+        except Exception:
+            pass
+        return restored
+
+    def _restore_from_installer_backups(self, backup_root: str) -> bool:
+        installer_backups = [
+            os.path.join(backup_root, d)
+            for d in os.listdir(backup_root)
+            if d.startswith("installer_pre_update_") and os.path.isdir(os.path.join(backup_root, d))
+        ]
+        installer_backups.sort(key=os.path.getmtime, reverse=True)
+        for inst_dir in installer_backups:
+            if self._restore_from_installer_dir(inst_dir):
+                return True
+        return False
+
     def _check_and_heal_data_retention(self, result: Dict[str, Any]):
         """
         Mendeteksi jika data konfigurasi pengguna (projects, databases, settings, webview, dll)
         kosong atau hilang pasca update aplikasi, lalu memulihkannya dari snapshot backup pre-update.
         """
-        import zipfile
-
-        config_json_files = {
-            'projects.json', 'databases.json', 'git_accounts.json', 'gitlab.json',
-            'mail_sandbox.json', 'runtimes_config.json', 'settings.json',
-            'terminal_config.json', 'terminal_sessions.json', 'webhook_history.json',
-            'ai_action_states.json', 'ai_chat_history.json', 'ai_usage.json',
-            'apache.json', 'dashboard.json'
-        }
-
         backup_root = get_backup_dir()
         restored_any = False
 
         if os.path.exists(backup_root):
-            candidates = []
-            latest_file = os.path.join(backup_root, "latest_pre_update.zip")
-            if os.path.exists(latest_file):
-                candidates.append(latest_file)
-
-            timed_backups = [
-                os.path.join(backup_root, f)
-                for f in os.listdir(backup_root)
-                if f.startswith("pre_update_backup_") and f.endswith(".zip")
-            ]
-            timed_backups.sort(key=os.path.getmtime, reverse=True)
-            candidates.extend(timed_backups)
-
-            target_zip = self._find_valid_backup_zip(candidates)
-
-            if target_zip:
-                try:
-                    safe_root = os.path.realpath(self.data_dir)
-                    with zipfile.ZipFile(target_zip, 'r') as zipf:
-                        for member in zipf.infolist():
-                            # Proteksi Zip Slip (Path Traversal)
-                            target_path = os.path.realpath(os.path.join(self.data_dir, member.filename))
-                            if not is_path_within(target_path, safe_root):
-                                continue
-
-                            base_name = os.path.basename(member.filename)
-                            should_extract = False
-
-                            if member.is_dir():
-                                if not os.path.exists(target_path):
-                                    os.makedirs(target_path, exist_ok=True)
-                                continue
-
-                            # Evaluasi file konfigurasi JSON
-                            if base_name in config_json_files:
-                                if self._is_config_file_empty(target_path) and member.file_size > 4:
-                                    should_extract = True
-                            else:
-                                # Data lain (ssl, webview, env_vault) jika belum ada di disk
-                                if not os.path.exists(target_path):
-                                    should_extract = True
-
-                            if should_extract:
-                                os.makedirs(os.path.dirname(target_path), exist_ok=True)
-                                with zipf.open(member) as source, open(target_path, "wb") as target:
-                                    shutil.copyfileobj(source, target)
-                                restored_any = True
-
-                except Exception as e:
-                    self.api.emit_log("backend.error.unexpected", "warn", {"e": str(e)})
-
-            # Periksa folder cadangan installer (installer_pre_update_*) jika ada
-            installer_backups = [
-                os.path.join(backup_root, d)
-                for d in os.listdir(backup_root)
-                if d.startswith("installer_pre_update_") and os.path.isdir(os.path.join(backup_root, d))
-            ]
-            installer_backups.sort(key=os.path.getmtime, reverse=True)
-            for inst_dir in installer_backups:
-                try:
-                    for cfg_name in config_json_files:
-                        src_file = os.path.join(inst_dir, cfg_name)
-                        dst_file = os.path.join(self.data_dir, cfg_name)
-                        if os.path.exists(src_file) and not self._is_config_file_empty(src_file):
-                            if self._is_config_file_empty(dst_file):
-                                os.makedirs(os.path.dirname(dst_file), exist_ok=True)
-                                shutil.copy2(src_file, dst_file)
-                                restored_any = True
-                except Exception:
-                    pass
-                if restored_any:
-                    break
-
-        # Fallback Rekonsiliasi Projek: jika projects.json masih kosong
-        projects_file = os.path.join(self.data_dir, 'projects.json')
-        if self._is_config_file_empty(projects_file):
-            if self._heal_projects_fallback(projects_file):
+            restored_any = self._restore_from_backup_zips(backup_root)
+            if self._restore_from_installer_backups(backup_root):
                 restored_any = True
+
+        projects_file = os.path.join(self.data_dir, 'projects.json')
+        if self._is_config_file_empty(projects_file) and self._heal_projects_fallback(projects_file):
+            restored_any = True
 
         if restored_any:
             result['recovered'].append({

@@ -1912,63 +1912,27 @@ class AIAssistantManager:
         return {"status": "success", "message_id": message_id}
 
     @staticmethod
-    def _prepare_doc_for_summary(doc_content: str, max_chars: int = DOC_MAX_SUMMARY_CHARS) -> str:
-        """
-        Intelligently condenses large markdown documents for summary generation.
-        1. Collapses large code blocks (> 5 lines) to retain structure without dumping megabytes of syntax.
-        2. Strips inline data URIs / base64 images.
-        3. Samples whole document structurally (start, section headings + intro sentences, end) if still over budget.
-        """
-        if not doc_content:
-            return ""
-
-        # 1. Collapse large code blocks: ```lang ... ``` or ~~~lang ... ~~~
-        def _collapse_code_block(match: re.Match) -> str:
-            fence = match.group(1)
-            lang = match.group(2) or ""
-            code = match.group(3)
-            lines = code.strip().splitlines()
-            if len(lines) <= 5:
-                return match.group(0)
-            return (
-                f"{fence}{lang}\n"
-                + "\n".join(lines[:2])
-                + f"\n... [{len(lines) - 4} lines of code omitted for summary] ...\n"
-                + "\n".join(lines[-2:])
-                + f"\n{fence}"
-            )
-
-        condensed = re.sub(
-            r'(```|~~~)([^\n]*)\n(.*?)\n\1',
-            _collapse_code_block,
-            doc_content,
-            flags=re.DOTALL
+    def _collapse_code_block_match(match: re.Match) -> str:
+        fence = match.group(1)
+        lang = match.group(2) or ""
+        lines = match.group(3).strip().splitlines()
+        if len(lines) <= 5:
+            return match.group(0)
+        return (
+            f"{fence}{lang}\n"
+            + "\n".join(lines[:2])
+            + f"\n... [{len(lines) - 4} lines of code omitted for summary] ...\n"
+            + "\n".join(lines[-2:])
+            + f"\n{fence}"
         )
 
-        # 2. Strip large inline base64 images / data URIs
-        condensed = re.sub(r'data:[^;\s]+;base64,[A-Za-z0-9+/=]+', '[... inline image data omitted ...]', condensed)
-
-        if len(condensed) <= max_chars:
-            return condensed
-
-        # 3. Structural hierarchical sampling across entire document:
-        # Keep introduction & preamble (first 7,000 chars)
-        # Keep final conclusion paragraph (last 2,500 chars)
-        # For the body in between, extract every Heading (#, ##, ###) and its first 2 sentences
-        top_budget = 7000
-        bottom_budget = 2500
-        middle_budget = max(2000, max_chars - top_budget - bottom_budget)
-
-        top_part = condensed[:top_budget]
-        bottom_part = condensed[-bottom_budget:]
-        body_text = condensed[top_budget:-bottom_budget]
-
-        body_lines = body_text.splitlines()
+    @staticmethod
+    def _sample_doc_body_sections(body_text: str, middle_budget: int) -> str:
         sampled_lines = []
         current_len = 0
         capture_lines = 0
 
-        for line in body_lines:
+        for line in body_text.splitlines():
             trimmed = line.strip()
             if trimmed.startswith('#'):
                 sampled_lines.append(line)
@@ -1984,7 +1948,37 @@ class AIAssistantManager:
                 sampled_lines.append("\n[... intermediate sections condensed for length ...]\n")
                 break
 
-        middle_block = "\n".join(sampled_lines)
+        return "\n".join(sampled_lines)
+
+    @classmethod
+    def _prepare_doc_for_summary(cls, doc_content: str, max_chars: int = DOC_MAX_SUMMARY_CHARS) -> str:
+        """
+        Intelligently condenses large markdown documents for summary generation.
+        1. Collapses large code blocks (> 5 lines) to retain structure without dumping megabytes of syntax.
+        2. Strips inline data URIs / base64 images.
+        3. Samples whole document structurally (start, section headings + intro sentences, end) if still over budget.
+        """
+        if not doc_content:
+            return ""
+
+        condensed = re.sub(
+            r'(```|~~~)([^\n]*)\n(.*?)\n\1',
+            cls._collapse_code_block_match,
+            doc_content,
+            flags=re.DOTALL,
+        )
+        condensed = re.sub(r'data:[^;\s]+;base64,[A-Za-z0-9+/=]+', '[... inline image data omitted ...]', condensed)
+
+        if len(condensed) <= max_chars:
+            return condensed
+
+        top_budget = 7000
+        bottom_budget = 2500
+        middle_budget = max(2000, max_chars - top_budget - bottom_budget)
+
+        top_part = condensed[:top_budget]
+        bottom_part = condensed[-bottom_budget:]
+        middle_block = cls._sample_doc_body_sections(condensed[top_budget:-bottom_budget], middle_budget)
 
         return (
             f"{top_part}\n\n"

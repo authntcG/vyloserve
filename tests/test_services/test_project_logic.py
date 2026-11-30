@@ -1563,7 +1563,70 @@ def test_project_installers_do_not_emit_100_before_create_project_finishes(proje
     assert events.index(("progress", 100)) > events.index(("hosts", None))
 
 
+def test_sync_apache_vhosts_saves_projects_once_after_loop(project_manager, tmp_path):
+    """_save_projects must be called once after sync_apache_vhosts loop, never inside _generate_vhost_block."""
+    apache_dir = tmp_path / "apache"
+    proj1_dir = tmp_path / "site1" / "public"
+    proj2_dir = tmp_path / "site2" / "public"
+    proj1_dir.mkdir(parents=True)
+    proj2_dir.mkdir(parents=True)
+
+    projects = [
+        {"id": "1", "domain": "site1.local", "path": str(proj1_dir), "php_version": "8.1", "php_port": 9000},
+        {"id": "2", "domain": "site2.local", "path": str(proj2_dir), "php_version": "8.2", "php_port": 9000},
+    ]
+
+    project_manager.api.apache = MagicMock()
+    project_manager.api.apache.get_status.return_value = {"installed": True, "path": str(apache_dir)}
+    project_manager.api.apache.check_is_running.return_value = False
+    project_manager.api.ssl.generate_domain_cert.side_effect = RuntimeError("no ssl in test")
+
+    with patch.object(project_manager, "_read_projects", return_value=projects), \
+         patch.object(project_manager, "_save_projects") as mock_save, \
+         patch.object(project_manager, "_get_php_port_from_system", side_effect=[9005, 9008]), \
+         patch.object(project_manager, "_resolve_linux_php_socket", return_value=None):
+        res = project_manager.sync_apache_vhosts()
+
+    assert res["status"] == "success"
+    mock_save.assert_called_once_with(projects)
+    assert projects[0]["php_port"] == 9005
+    assert projects[1]["php_port"] == 9008
+
+    vhosts_conf = apache_dir / "conf" / "extra" / "vyloserve-vhosts.conf"
+    assert vhosts_conf.exists()
+    content = vhosts_conf.read_text(encoding="utf-8")
+    assert "site1.local" in content
+    assert "site2.local" in content
 
 
+def test_sync_apache_vhosts_skips_save_when_ports_unchanged(project_manager, tmp_path):
+    """_save_projects should not be called if no project php_port changed during vhost generation."""
+    apache_dir = tmp_path / "apache"
+    proj_dir = tmp_path / "site1" / "public"
+    proj_dir.mkdir(parents=True)
 
+    projects = [
+        {"id": "1", "domain": "site1.local", "path": str(proj_dir), "php_version": "8.1", "php_port": 9005},
+    ]
+
+    project_manager.api.apache = MagicMock()
+    project_manager.api.apache.get_status.return_value = {"installed": True, "path": str(apache_dir)}
+    project_manager.api.apache.check_is_running.return_value = False
+    project_manager.api.ssl.generate_domain_cert.side_effect = RuntimeError("no ssl")
+
+    with patch.object(project_manager, "_read_projects", return_value=projects), \
+         patch.object(project_manager, "_save_projects") as mock_save, \
+         patch.object(project_manager, "_get_php_port_from_system", return_value=9005), \
+         patch.object(project_manager, "_resolve_linux_php_socket", return_value=None):
+        res = project_manager.sync_apache_vhosts()
+
+    assert res["status"] == "success"
+    mock_save.assert_not_called()
+    # Direct _generate_vhost_block call with changed port must also not call _save_projects
+    with patch.object(project_manager, "_save_projects") as mock_save_direct, \
+         patch.object(project_manager, "_get_php_port_from_system", return_value=9010), \
+         patch.object(project_manager, "_resolve_linux_php_socket", return_value=None):
+        project_manager._generate_vhost_block(projects[0], projects)
+    mock_save_direct.assert_not_called()
+    assert projects[0]["php_port"] == 9010
 

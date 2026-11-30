@@ -76,3 +76,73 @@ def test_php_update_ini_lines(php_manager):
     # Check extension dir for Windows
     if sys.platform == 'win32':
         assert 'extension_dir = "ext"\n' in content
+
+
+def test_parse_php_ini_info_handles_malformed_lines(php_manager, tmp_path):
+    """Malformed php.ini lines (missing '=' or non-int port) must not crash and must preserve valid directives."""
+    ini_file = tmp_path / "php.ini"
+    ini_file.write_text(
+        "[PHP]\n"
+        "memory_limit\n"
+        "; vyloserve_port\n"
+        "; vyloserve_port = not_a_number\n"
+        "memory_limit = 512M\n"
+        "; vyloserve_port = 9007\n",
+        encoding="utf-8",
+    )
+
+    port, memory_limit = php_manager._parse_php_ini_info(str(ini_file))
+    assert port == 9007
+    assert memory_limit == "512M"
+
+    # When port is only malformed (non-int or missing '='), default port 9000 must remain intact
+    ini_bad_port = tmp_path / "php_bad_port.ini"
+    ini_bad_port.write_text(
+        "memory_limit =\n"
+        "; vyloserve_port = abc\n"
+        "memory_limit = 256M\n",
+        encoding="utf-8",
+    )
+    port2, memory_limit2 = php_manager._parse_php_ini_info(str(ini_bad_port))
+    assert port2 == 9000
+    assert memory_limit2 == "256M"
+
+
+def test_parse_config_file_handles_malformed_lines(php_manager, tmp_path):
+    """Malformed php.ini directives must not raise IndexError or ValueError in _parse_config_file."""
+    ini_file = tmp_path / "php.ini"
+    ini_file.write_text(
+        "; vyloserve_port\n"
+        "; vyloserve_port = invalid_int\n"
+        "memory_limit\n"
+        "max_execution_time\n"
+        "upload_max_filesize\n"
+        "post_max_size\n"
+        "extension\n"
+        "memory_limit = 1024M\n"
+        "max_execution_time = 180\n"
+        "upload_max_filesize = 128M\n"
+        "post_max_size = 128M\n"
+        "extension=curl\n"
+        ";extension=mysqli\n",
+        encoding="utf-8",
+    )
+    config = {
+        "port": 9000,
+        "memory_limit": "512M",
+        "max_execution_time": "120",
+        "upload_max_filesize": "64M",
+        "post_max_size": "64M",
+    }
+    active_exts = set()
+
+    php_manager._parse_config_file(str(ini_file), config, active_exts)
+
+    assert config == {
+        "port": 9000,
+        "memory_limit": "1024M",
+        "max_execution_time": "180",
+        "upload_max_filesize": "128M",
+        "post_max_size": "128M",
+    }
+    assert active_exts == {"curl"}

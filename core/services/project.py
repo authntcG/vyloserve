@@ -575,28 +575,35 @@ class ProjectManager(BaseService):
             results.append({"value": clean_ver, "label": f"Spring Boot {clean_ver} (Java >={min_java})"})
         return results
 
+    _RAW_FRAMEWORKS = frozenset({"raw", "node-raw", "python-raw", "go-raw", "java-raw"})
+    _PACKAGIST_PACKAGES = {"laravel": "laravel/laravel", "codeigniter": "codeigniter4/appstarter"}
+    _NPM_PACKAGES = {"react-vite": "vite", "react-native": "react-native", "nextjs": "next", "express": "express"}
+    _PYPI_PACKAGES = {"fastapi": "fastapi", "django": "Django", "flask": "Flask"}
+    _GO_PACKAGES = {"gin": PKG_GIN, "fiber": "github.com/gofiber/fiber/v2"}
+
+    def _resolve_framework_versions(self, framework: str, runtime_version: str) -> list:
+        registry_fetchers = [
+            (self._PACKAGIST_PACKAGES, lambda pkg: self._fetch_packagist_versions(pkg, runtime_version)),
+            (self._NPM_PACKAGES, lambda pkg: self._fetch_npm_versions(pkg, runtime_version)),
+            (self._PYPI_PACKAGES, lambda pkg: self._fetch_pypi_versions(pkg, runtime_version)),
+            (self._GO_PACKAGES, self._fetch_go_proxy_versions),
+        ]
+        for pkg_map, fetcher in registry_fetchers:
+            if framework in pkg_map:
+                return fetcher(pkg_map[framework])
+
+        direct_fetchers = {
+            "wordpress": self._fetch_wordpress_versions,
+            "spring-boot": self._fetch_spring_versions,
+        }
+        direct_fetcher = direct_fetchers.get(framework)
+        return direct_fetcher(runtime_version) if direct_fetcher else []
+
     def get_framework_versions(self, _engine: str, framework: str, runtime_version: str = "") -> dict:
-        if framework in ("raw", "node-raw", "python-raw", "go-raw", "java-raw"):
+        if framework in self._RAW_FRAMEWORKS:
             return {"status": "success", "data": []}
         try:
-            packagist_map = {"laravel": "laravel/laravel", "codeigniter": "codeigniter4/appstarter"}
-            npm_map = {"react-vite": "vite", "react-native": "react-native", "nextjs": "next", "express": "express"}
-            pypi_map = {"fastapi": "fastapi", "django": "Django", "flask": "Flask"}
-            go_map = {"gin": PKG_GIN, "fiber": "github.com/gofiber/fiber/v2"}
-            if framework in packagist_map:
-                vers = self._fetch_packagist_versions(packagist_map[framework], runtime_version)
-            elif framework == "wordpress":
-                vers = self._fetch_wordpress_versions(runtime_version)
-            elif framework in npm_map:
-                vers = self._fetch_npm_versions(npm_map[framework], runtime_version)
-            elif framework in pypi_map:
-                vers = self._fetch_pypi_versions(pypi_map[framework], runtime_version)
-            elif framework in go_map:
-                vers = self._fetch_go_proxy_versions(go_map[framework])
-            elif framework == "spring-boot":
-                vers = self._fetch_spring_versions(runtime_version)
-            else:
-                vers = []
+            vers = self._resolve_framework_versions(framework, runtime_version)
             return {"status": "success", "data": vers}
         except Exception as e:
             self._log("backend.project.fetch_versions_failed", "warn", {"framework": framework, "e": str(e)})
@@ -2071,50 +2078,88 @@ public class Main {{
 
         return None
 
-    def _generate_vhost_block(self, p: dict, projects: list) -> str:
-        domain = p.get('domain')
-        doc_root = str(p.get('path', '')).replace('\\', '/') 
-        saved_port, php_version = p.get('php_port'), p.get('php_version')
-        
-        tunnel_alias = ""
-        tunnel_url = p.get('tunnel_url')
-        if tunnel_url:
-            raw_host = re.sub(r'^https?://', '', tunnel_url).strip("/")
-            tunnel_alias = f"\n    ServerAlias {raw_host}"
-        if p.get('project_type', 'php') != 'php':
-            return self._generate_proxy_vhost_block(p, domain, tunnel_alias)
+    @staticmethod
+    def _build_tunnel_alias(tunnel_url: Optional[str]) -> str:
+        if not tunnel_url:
+            return ""
+        raw_host = re.sub(r'^https?://', '', tunnel_url).strip("/")
+        return f"\n    ServerAlias {raw_host}"
 
-        if not doc_root.rstrip('/').endswith('public'):
-            public_dir = os.path.join(doc_root, "public").replace('\\', '/')
-            if os.path.exists(public_dir) and os.path.isdir(public_dir):
-                doc_root = public_dir
-                self._log("backend.project.smart_routing", "info", {"domain": domain})
-        
-        php_port = self._get_php_port_from_system(php_version) or saved_port or 9000
-        if php_port != saved_port:
-            p['php_port'] = php_port
-            self._save_projects(projects)
-        
+    def _resolve_vhost_doc_root(self, raw_path: str, domain: str) -> str:
+        doc_root = str(raw_path or '').replace('\\', '/')
+        if doc_root.rstrip('/').endswith('public'):
+            return doc_root
+        public_dir = os.path.join(doc_root, "public").replace('\\', '/')
+        if os.path.exists(public_dir) and os.path.isdir(public_dir):
+            self._log("backend.project.smart_routing", "info", {"domain": domain})
+            return public_dir
+        return doc_root
+
+    def _build_fcgi_block(self, php_version: Optional[str], php_port: int) -> str:
         fcgi_handler = f"proxy:fcgi://127.0.0.1:{php_port}/"
         sock_path = self._resolve_linux_php_socket(php_version, php_port)
         if sock_path:
             fcgi_handler = f"proxy:unix:{sock_path}|fcgi://localhost"
-
-        fcgi_block = f"""
+        return f"""
     ProxyFCGIBackendType GENERIC
     ProxyFCGISetEnvIf "reqenv('SCRIPT_FILENAME') =~ m#^/?(.*)$#" SCRIPT_FILENAME "$1"
     <FilesMatch "\\.php$">
         SetHandler "{fcgi_handler}"
     </FilesMatch>"""
 
-        vhost = f"<VirtualHost *:80>\n    ServerName {domain}{tunnel_alias}\n    DocumentRoot \"{doc_root}\"\n    DirectoryIndex index.php index.html\n    <Directory \"{doc_root}\">\n        Options Indexes FollowSymLinks ExecCGI\n        AllowOverride All\n        Require all granted\n    </Directory>\n{fcgi_block}\n</VirtualHost>\n\n"
+    @staticmethod
+    def _format_php_vhost_entry(
+        port: int,
+        domain: str,
+        tunnel_alias: str,
+        doc_root: str,
+        fcgi_block: str,
+        ssl_certs: Optional[Tuple[str, str]] = None,
+    ) -> str:
+        ssl_lines = ""
+        if ssl_certs:
+            domain_crt, domain_key = ssl_certs
+            ssl_lines = (
+                f"\n    SSLEngine on"
+                f"\n    SSLCertificateFile \"{domain_crt.replace(chr(92), '/')}\""
+                f"\n    SSLCertificateKeyFile \"{domain_key.replace(chr(92), '/')}\""
+            )
+        return (
+            f"<VirtualHost *:{port}>\n"
+            f"    ServerName {domain}{tunnel_alias}\n"
+            f"    DocumentRoot \"{doc_root}\"{ssl_lines}\n"
+            f"    DirectoryIndex index.php index.html\n"
+            f"    <Directory \"{doc_root}\">\n"
+            f"        Options Indexes FollowSymLinks ExecCGI\n"
+            f"        AllowOverride All\n"
+            f"        Require all granted\n"
+            f"    </Directory>\n"
+            f"{fcgi_block}\n"
+            f"</VirtualHost>\n\n"
+        )
+
+    def _generate_vhost_block(self, p: dict, projects: Optional[list] = None) -> str:
+        domain = p.get('domain')
+        tunnel_alias = self._build_tunnel_alias(p.get('tunnel_url'))
+        if p.get('project_type', 'php') != 'php':
+            return self._generate_proxy_vhost_block(p, domain, tunnel_alias)
+
+        doc_root = self._resolve_vhost_doc_root(p.get('path', ''), domain)
+        saved_port, php_version = p.get('php_port'), p.get('php_version')
+        php_port = self._get_php_port_from_system(php_version) or saved_port or 9000
+        if php_port != saved_port:
+            p['php_port'] = php_port
+
+        fcgi_block = self._build_fcgi_block(php_version, php_port)
+        vhost = self._format_php_vhost_entry(80, domain, tunnel_alias, doc_root, fcgi_block)
 
         if hasattr(self.api, 'ssl'):
             try:
-                domain_crt, domain_key = self.api.ssl.generate_domain_cert(domain)
-                vhost += f"<VirtualHost *:443>\n    ServerName {domain}{tunnel_alias}\n    DocumentRoot \"{doc_root}\"\n    SSLEngine on\n    SSLCertificateFile \"{domain_crt.replace(chr(92), '/')}\"\n    SSLCertificateKeyFile \"{domain_key.replace(chr(92), '/')}\"\n    DirectoryIndex index.php index.html\n    <Directory \"{doc_root}\">\n        Options Indexes FollowSymLinks ExecCGI\n        AllowOverride All\n        Require all granted\n    </Directory>\n{fcgi_block}\n</VirtualHost>\n\n"
-            except Exception: pass
-            
+                ssl_certs = self.api.ssl.generate_domain_cert(domain)
+                vhost += self._format_php_vhost_entry(443, domain, tunnel_alias, doc_root, fcgi_block, ssl_certs=ssl_certs)
+            except Exception:
+                pass
+
         return vhost
 
     def _resolve_vhosts_file_path(self, apache_status: dict) -> str:
@@ -2128,34 +2173,46 @@ public class Main {{
         os.makedirs(extra_dir, exist_ok=True)
         return os.path.join(extra_dir, 'vyloserve-vhosts.conf')
 
+    def _reload_running_apache(self):
+        if not (hasattr(self.api, 'apache') and hasattr(self.api.apache, 'check_is_running')):
+            return
+        try:
+            if not self.api.apache.check_is_running():
+                return
+            if hasattr(self.api.apache, 'reload_server'):
+                self.api.apache.reload_server()
+            elif hasattr(self.api.apache, 'restart_server'):
+                self.api.apache.restart_server()
+        except Exception:
+            pass
+
     def sync_apache_vhosts(self):
         try:
             projects = self._read_projects()
-            if not hasattr(self.api, 'apache'): return {"status": "error", "message": "backend.project.apache_not_loaded"}
+            if not hasattr(self.api, 'apache'):
+                return {"status": "error", "message": "backend.project.apache_not_loaded"}
 
             status = self.api.apache.get_status()
-            if not status.get("installed"): return {"status": "error", "message": "backend.project.apache_not_installed"}
-                
+            if not status.get("installed"):
+                return {"status": "error", "message": "backend.project.apache_not_installed"}
+
             vhosts_file = self._resolve_vhosts_file_path(status)
-            
+            initial_ports = [p.get('php_port') for p in projects]
+
             vhost_content = "# --- VYLOSERVE AUTO-GENERATED VHOSTS ---\n\n"
             for p in projects:
                 vhost_content += self._generate_vhost_block(p, projects)
 
-            with open(vhosts_file, 'w', encoding='utf-8') as f: f.write(vhost_content)
+            if any(p.get('php_port') != orig for p, orig in zip(projects, initial_ports)):
+                self._save_projects(projects)
 
-            if hasattr(self.api, 'apache') and hasattr(self.api.apache, 'check_is_running'):
-                try:
-                    if self.api.apache.check_is_running():
-                        if hasattr(self.api.apache, 'reload_server'):
-                            self.api.apache.reload_server()
-                        elif hasattr(self.api.apache, 'restart_server'):
-                            self.api.apache.restart_server()
-                except Exception:
-                    pass
+            with open(vhosts_file, 'w', encoding='utf-8') as f:
+                f.write(vhost_content)
 
+            self._reload_running_apache()
             return {"status": "success", "message": "backend.project.vhosts_written"}
-        except Exception as e: return {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
+        except Exception as e:
+            return {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
     
     def get_projects(self):
         try:
@@ -2351,94 +2408,107 @@ public class Main {{
             pass
         return ["/bin/sh", sh_path]
 
-    def start_project_server(self, project_id: str) -> dict:
+    def _prepare_project_server_start(self, project_id: str) -> Tuple[Optional[dict], int, str, Optional[dict]]:
+        projects = self._read_projects()
+        project = next((p for p in projects if p.get('id') == project_id), None)
+        if not project:
+            return None, 0, "", {"status": "error", "message": MSG_PROJECT_NOT_FOUND}
+
+        status = self.get_project_server_status(project_id)
+        if status.get("running"):
+            return None, 0, "", {
+                "status": "info",
+                "message": "backend.project.server_already_running",
+                "args": {"name": project.get("name") or project.get("domain", project_id)},
+                "pid": status.get("pid"),
+                "port": status.get("port"),
+            }
+
+        proxy_port = project.get("proxy_port") or DEFAULT_PROXY_PORTS.get(project.get("framework", ""), 3000)
+        if check_port_in_use(proxy_port):
+            return None, 0, "", {
+                "status": "error",
+                "message": "backend.project.port_in_use",
+                "args": {"port": proxy_port},
+            }
+
+        base_path = os.path.normpath(self._strip_public_suffix(project.get("path", "")))
+        if not os.path.exists(base_path):
+            return None, 0, "", {"status": "error", "message": "backend.project.dir_not_found"}
+
+        project_type = project.get("project_type", "node")
+        framework = project.get("framework", "")
+        if not self._ensure_start_dev_bat(base_path, project_type, framework, proxy_port):
+            return None, 0, "", {"status": "error", "message": "backend.project.no_start_script"}
+
+        return project, proxy_port, base_path, None
+
+    def _open_project_server_log(self, project_id: str):
+        log_dir = os.path.join(self.base_dir, "logs", "projects")
+        os.makedirs(log_dir, exist_ok=True)
+        log_path = os.path.join(log_dir, f"{project_id}.log")
+        log_file = open(log_path, "a", encoding="utf-8")
+        log_file.write(f"\n--- Starting Dev Server at {time.strftime('%Y-%m-%d %H:%M:%S')} ---\n")
+        log_file.flush()
+        return log_path, log_file
+
+    def _launch_project_server_process(self, project_id: str, project: dict, proxy_port: int, base_path: str) -> dict:
+        project_type = project.get("project_type", "node")
+        runtime_version = project.get("runtime_version") or None
+        custom_env = self._build_project_server_env(project_type, runtime_version)
+        cmd = self._resolve_dev_server_command(base_path)
+        flags = get_silent_flags() if sys.platform == 'win32' else 0
+
+        log_path, log_file = self._open_project_server_log(project_id)
         try:
-            projects = self._read_projects()
-            project = next((p for p in projects if p.get('id') == project_id), None)
-            if not project:
-                return {"status": "error", "message": MSG_PROJECT_NOT_FOUND}
-
-            status = self.get_project_server_status(project_id)
-            if status.get("running"):
-                return {
-                    "status": "info",
-                    "message": "backend.project.server_already_running",
-                    "args": {"name": project.get("name") or project.get("domain", project_id)},
-                    "pid": status.get("pid"),
-                    "port": status.get("port")
-                }
-
-            proxy_port = project.get("proxy_port")
-            if not proxy_port:
-                proxy_port = DEFAULT_PROXY_PORTS.get(project.get("framework", ""), 3000)
-
-            if check_port_in_use(proxy_port):
-                return {
-                    "status": "error",
-                    "message": "backend.project.port_in_use",
-                    "args": {"port": proxy_port}
-                }
-
-            raw_path = project.get("path", "")
-            base_path = os.path.normpath(self._strip_public_suffix(raw_path))
-            if not os.path.exists(base_path):
-                return {"status": "error", "message": "backend.project.dir_not_found"}
-
-            project_type = project.get("project_type", "node")
-            framework = project.get("framework", "")
-            if not self._ensure_start_dev_bat(base_path, project_type, framework, proxy_port):
-                return {"status": "error", "message": "backend.project.no_start_script"}
-
-            runtime_version = project.get("runtime_version") or None
-            custom_env = self._build_project_server_env(project_type, runtime_version)
-
-            log_dir = os.path.join(self.base_dir, "logs", "projects")
-            os.makedirs(log_dir, exist_ok=True)
-            log_path = os.path.join(log_dir, f"{project_id}.log")
-            log_file = open(log_path, "a", encoding="utf-8")
-            log_file.write(f"\n--- Starting Dev Server at {time.strftime('%Y-%m-%d %H:%M:%S')} ---\n")
-            log_file.flush()
-
-            cmd = self._resolve_dev_server_command(base_path)
-            flags = get_silent_flags() if sys.platform == 'win32' else 0
-
             proc = subprocess.Popen(
                 cmd,
                 cwd=base_path,
                 env=custom_env,
                 stdout=log_file,
                 stderr=subprocess.STDOUT,
-                creationflags=flags
+                creationflags=flags,
             )
+        except Exception:
+            log_file.close()
+            raise
 
-            with self._state_lock:
-                self._running_servers[project_id] = {
-                    "process": proc,
-                    "pid": proc.pid,
-                    "port": proxy_port,
-                    "log_file_path": log_path,
-                    "file_handle": log_file,
-                    "start_time": time.time(),
-                    "name": project.get("name", project_id),
-                    "project_type": project_type
-                }
-
-            self._log("backend.project.server_started", "success", {"name": project.get("name", project_id), "port": proxy_port})
-            if hasattr(self.api, 'emit_project_server_state'):
-                self.api.emit_project_server_state({
-                    "project_id": project_id,
-                    "status": "running",
-                    "port": proxy_port,
-                    "pid": proc.pid
-                })
-
-            return {
-                "status": "success",
-                "message": "backend.project.server_started",
-                "args": {"name": project.get("name", project_id), "port": proxy_port},
+        project_name = project.get("name", project_id)
+        with self._state_lock:
+            self._running_servers[project_id] = {
+                "process": proc,
                 "pid": proc.pid,
-                "port": proxy_port
+                "port": proxy_port,
+                "log_file_path": log_path,
+                "file_handle": log_file,
+                "start_time": time.time(),
+                "name": project_name,
+                "project_type": project_type,
             }
+
+        self._log("backend.project.server_started", "success", {"name": project_name, "port": proxy_port})
+        if hasattr(self.api, 'emit_project_server_state'):
+            self.api.emit_project_server_state({
+                "project_id": project_id,
+                "status": "running",
+                "port": proxy_port,
+                "pid": proc.pid,
+            })
+
+        return {
+            "status": "success",
+            "message": "backend.project.server_started",
+            "args": {"name": project_name, "port": proxy_port},
+            "pid": proc.pid,
+            "port": proxy_port,
+        }
+
+    def start_project_server(self, project_id: str) -> dict:
+        try:
+            project, proxy_port, base_path, err = self._prepare_project_server_start(project_id)
+            if err:
+                return err
+            return self._launch_project_server_process(project_id, project, proxy_port, base_path)
         except Exception as e:
             return {"status": "error", "message": MSG_UNEXPECTED_ERROR, "args": {"e": str(e)}}
 

@@ -311,6 +311,15 @@ def test_install_glab_failed(manager):
         assert "Download server down" in res["args"]["e"]
 
 
+def test_install_glab_missing_url_resets_token(manager):
+    with patch.object(manager, "_resolve_download_url", return_value=(None, "")), \
+         patch("core.services.gitlab_manager.InstallationManager.reset") as mock_reset:
+        res = manager.install_glab()
+        assert res["status"] == "error"
+        assert res["message"] == MSG_GLAB_INSTALL_FAILED
+        mock_reset.assert_called_once_with("gitlab")
+
+
 def test_cancel_glab_install(manager):
     with patch("core.services.gitlab_manager.InstallationManager.cancel", return_value=True):
         res = manager.cancel_glab_install()

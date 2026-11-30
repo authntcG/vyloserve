@@ -5,7 +5,7 @@ import shutil
 import time
 import subprocess
 import urllib.request
-from typing import Optional
+from typing import Optional, Tuple
 
 # ---> IMPORT UTILITIES (DRY PRINCIPLE) <---
 from core.services.base_service import BaseService
@@ -53,15 +53,56 @@ class PhpManager(BaseService):
         self.processes = {}
         self._system_php_meta_cache: dict[str, tuple[str, str]] = {}
 
+    _INI_STRING_KEYS = frozenset({
+        'memory_limit',
+        'max_execution_time',
+        'upload_max_filesize',
+        'post_max_size',
+    })
+
+    @staticmethod
+    def _parse_ini_line(line: str) -> Optional[Tuple[str, str]]:
+        stripped = line.strip()
+        if not stripped:
+            return None
+        is_comment = stripped.startswith(';')
+        body = stripped[1:].strip() if is_comment else stripped
+        if '=' not in body:
+            return None
+        key, _, value = body.partition('=')
+        clean_key = key.strip()
+        clean_value = value.strip()
+        if not clean_value:
+            return None
+        if is_comment and clean_key != 'vyloserve_port':
+            return None
+        return clean_key, clean_value
+
+    @staticmethod
+    def _parse_int_directive(value: str) -> Optional[int]:
+        try:
+            return int(value.strip())
+        except (ValueError, TypeError):
+            return None
+
+    def _iter_ini_directives(self, php_ini_path: str):
+        if not os.path.exists(php_ini_path):
+            return
+        with open(php_ini_path, 'r') as f:
+            for line in f:
+                parsed = self._parse_ini_line(line)
+                if parsed:
+                    yield parsed
+
     def _parse_php_ini_info(self, php_ini_path: str):
         port, memory_limit = 9000, "Unknown"
-        if os.path.exists(php_ini_path):
-            with open(php_ini_path, 'r') as f:
-                for line in f:
-                    if line.startswith('memory_limit'): memory_limit = line.split('=')[1].strip()
-                    elif 'vyloserve_port' in line:
-                        try: port = int(line.split('=')[1].strip())
-                        except Exception: pass
+        for key, value in self._iter_ini_directives(php_ini_path):
+            if key == 'memory_limit':
+                memory_limit = value
+            elif key == 'vyloserve_port':
+                parsed_port = self._parse_int_directive(value)
+                if parsed_port is not None:
+                    port = parsed_port
         return port, memory_limit
 
     def _find_system_php_binary(self, clean_paths: list, vyloserve_bin: str) -> Optional[str]:
@@ -524,17 +565,23 @@ class PhpManager(BaseService):
         finally:
             InstallationManager.reset("php")
 
+    def _apply_config_directive(self, key: str, value: str, config: dict, active_exts: set):
+        if key == 'vyloserve_port':
+            parsed_port = self._parse_int_directive(value)
+            if parsed_port is not None:
+                config['port'] = parsed_port
+            return
+        if key in self._INI_STRING_KEYS:
+            config[key] = value
+            return
+        if key == 'extension':
+            ext_name = value.strip('"\'')
+            if ext_name:
+                active_exts.add(ext_name)
+
     def _parse_config_file(self, php_ini_path: str, config: dict, active_exts: set):
-        if not os.path.exists(php_ini_path): return
-        with open(php_ini_path, 'r') as f:
-            for line in f:
-                l = line.strip()
-                if l.startswith('; vyloserve_port'): config['port'] = int(l.split('=')[1].strip())
-                elif l.startswith('memory_limit'): config['memory_limit'] = l.split('=')[1].strip()
-                elif l.startswith('max_execution_time'): config['max_execution_time'] = l.split('=')[1].strip()
-                elif l.startswith('upload_max_filesize'): config['upload_max_filesize'] = l.split('=')[1].strip()
-                elif l.startswith('post_max_size'): config['post_max_size'] = l.split('=')[1].strip()
-                elif l.startswith('extension=') and not l.startswith(';'): active_exts.add(l.split('=')[1].strip().strip('"\''))
+        for key, value in self._iter_ini_directives(php_ini_path):
+            self._apply_config_directive(key, value, config, active_exts)
 
     def _get_available_exts(self, ext_dir: str, active_exts: set) -> list:
         if not os.path.exists(ext_dir): available_exts = []
@@ -627,12 +674,11 @@ class PhpManager(BaseService):
             with open(php_ini_path, 'w') as f: f.writelines(new_lines)
 
     def _get_port_from_ini(self, php_ini_path: str, default_port: int = 9000) -> int:
-        if not os.path.exists(php_ini_path): return default_port
-        with open(php_ini_path, 'r') as f:
-            for line in f:
-                if 'vyloserve_port' in line:
-                    try: return int(line.split('=')[1].strip())
-                    except Exception: pass
+        for key, value in self._iter_ini_directives(php_ini_path):
+            if key == 'vyloserve_port':
+                parsed_port = self._parse_int_directive(value)
+                if parsed_port is not None:
+                    return parsed_port
         return default_port
 
     def _update_apache_proxy_silent(self, port: int):

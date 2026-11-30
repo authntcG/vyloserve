@@ -651,6 +651,81 @@ def setup_signal_handlers(lifecycle: AppLifecycle):
     _hook_winforms_sigint(_clean_exit)
 
 
+def _run_bootstrap_splash(api, app_version: str):
+    """Menjalankan Native OS Frameless Splash Bootstrapper & Health Check sebelum jendela utama dibuat."""
+    try:
+        from core.utils.splash_window import run_startup_bootstrapper
+        run_startup_bootstrapper(api, app_version=app_version)
+    except Exception as e:
+        print(f"[WARNING] Gagal menjalankan splash bootstrapper ({e}), melanjutkan pembuatan jendela...")
+
+
+def _resolve_app_icons():
+    """Mengembalikan tuple (icon_path, notification_icon_path) sesuai platform."""
+    icon_filename = 'icons-nobg.ico' if sys.platform == 'win32' else 'icons-nobg.png'
+    icon_path = resource_path(os.path.join('frontend', 'src', 'assets', icon_filename))
+    # Notifikasi toast WinRT (win11toast) butuh PNG -- .ico (dipakai window/tray) tidak
+    # reliable dirender WIC image pipeline milik toast XML <image>. Aset PNG yang sama
+    # persis sudah ada di folder yang sama (lihat frontend/src/assets).
+    notification_icon_path = resource_path(os.path.join('frontend', 'src', 'assets', 'icons-nobg.png'))
+    return icon_path, notification_icon_path
+
+
+def _bind_window_events(window, api, lifecycle: AppLifecycle):
+    """Menghubungkan event lifecycle, status window OS, dan tema titlebar native DWM."""
+    window.events.closing += lifecycle.on_closing
+
+    def on_window_maximized():
+        api.emit_window_state(minimized=False)
+        api.settings.save_settings({"window_maximized": True})
+
+    def on_window_restored():
+        api.emit_window_state(minimized=False)
+        api.settings.save_settings({"window_maximized": False})
+
+    window.events.minimized += lambda: api.emit_window_state(minimized=True)
+    window.events.maximized += on_window_maximized
+    window.events.restored += on_window_restored
+    window.events.shown += lambda: api.apply_titlebar_theme()
+
+
+def _create_main_window(api, lifecycle: AppLifecycle, notification_icon_path: str, is_production: bool):
+    """Membuat jendela WebView utama dan mengaitkan referensi API serta lifecycle."""
+    is_maximized = get_saved_window_maximized()
+    print("[DEBUG] Membangun jendela UI (Window)...")
+    window = webview.create_window(
+        title=get_window_title(is_production),
+        url=get_entrypoint(),
+        js_api=api,
+        width=1200,
+        height=800,
+        min_size=(1024, 768),
+        background_color=get_theme_bg_color(),
+        maximized=is_maximized
+    )
+    api.set_window(window)
+    api.set_notification_icon(notification_icon_path)
+    lifecycle.set_window(window)
+    api.start_log_watcher()
+    api.quit_callback = lifecycle.perform_exit
+    return window
+
+
+def _launch_webview(icon_path: str, is_production: bool):
+    """Menyiapkan direktori storage persisten WebView lalu memulai event loop GUI."""
+    print("[DEBUG] Menjalankan WebView (Aplikasi mulai render)...")
+    webview_storage_path = os.path.join(get_project_root(), 'data', 'webview')
+    os.makedirs(webview_storage_path, exist_ok=True)
+    gui_engine = 'edgechromium' if sys.platform == 'win32' else 'gtk'
+    webview.start(
+        debug=not is_production,
+        gui=gui_engine,
+        icon=icon_path,
+        private_mode=False,
+        storage_path=webview_storage_path
+    )
+
+
 _app_instance_lock = None
 
 def main():
@@ -666,118 +741,39 @@ def main():
         sys.exit(0)
         return
 
+    lifecycle = None
     try:
         print("[DEBUG] Membuat instance API...")
         from core.api import Api
         api = Api()
-
         lifecycle = AppLifecycle(api, IS_PRODUCTION, enable_tray=ENABLE_TRAY)
 
-        # Jalankan Native OS Frameless Splash Bootstrapper & Health Check
-        # persis seperti DBeaver, SEBELUM jendela utama 1200x800 dibuat atau dimunculkan.
-        try:
-            from core.utils.splash_window import run_startup_bootstrapper
-            run_startup_bootstrapper(api, app_version=APP_VERSION)
-        except Exception as e:
-            print(f"[WARNING] Gagal menjalankan splash bootstrapper ({e}), melanjutkan pembuatan jendela...")
+        _run_bootstrap_splash(api, APP_VERSION)
+        icon_path, notification_icon_path = _resolve_app_icons()
+        sync_theme_bootstrap_file(get_saved_theme())
 
-        icon_filename = 'icons-nobg.ico' if sys.platform == 'win32' else 'icons-nobg.png'
-        icon_path = resource_path(os.path.join('frontend', 'src', 'assets', icon_filename))
-        # Notifikasi toast WinRT (win11toast) butuh PNG -- .ico (dipakai window/tray) tidak
-        # reliable dirender WIC image pipeline milik toast XML <image>. Aset PNG yang sama
-        # persis sudah ada di folder yang sama (lihat frontend/src/assets).
-        notification_icon_path = resource_path(os.path.join('frontend', 'src', 'assets', 'icons-nobg.png'))
-
-        # Sinkronkan tema yang tersimpan ke file bootstrap vylo-theme.js sebelum window dimuat
-        saved_theme = get_saved_theme()
-        sync_theme_bootstrap_file(saved_theme)
-
-        # Pulihkan state jendela terakhir (Maximized vs Normal)
-        is_maximized = get_saved_window_maximized()
-
-        print("[DEBUG] Membangun jendela UI (Window)...")
-        window = webview.create_window(
-            title=get_window_title(IS_PRODUCTION),
-            url=get_entrypoint(),
-            js_api=api,
-            width=1200,
-            height=800,
-            min_size=(1024, 768),
-            background_color=get_theme_bg_color(),
-            maximized=is_maximized
-        )
-        api.set_window(window)
-        api.set_notification_icon(notification_icon_path)
-        lifecycle.set_window(window)
-        api.start_log_watcher()
-
-        api.quit_callback = lifecycle.perform_exit
-
-        # Start IPC server untuk menerima sinyal wake-up dari instance berikutnya
+        window = _create_main_window(api, lifecycle, notification_icon_path, IS_PRODUCTION)
         start_ipc_server(lifecycle, IS_PRODUCTION)
-
-        # Setup sinyal dan Windows console event handler (Ctrl+C / terminal close)
         setup_signal_handlers(lifecycle)
+        _bind_window_events(window, api, lifecycle)
 
-        # --- CEGAT EVENT TOMBOL CLOSE (X) ---
-        window.events.closing += lifecycle.on_closing
-
-        # --- PUSH STATE MINIMIZE/RESTORE & PERSISTENSI MAXIMIZED KE FRONTEND ---
-        # Dipakai NotificationBell/useWindowPresence.ts untuk menentukan kapan
-        # notifikasi native Windows perlu ditampilkan (lihat core/api.py
-        # emit_window_state). Event ini sudah dikonfirmasi reliable untuk
-        # backend 'edgechromium' yang dipakai di sini (WinForms on_resize
-        # handler, lihat webview/platforms/winforms.py) -- bukan event yang
-        # cuma didokumentasikan tapi belum teruji.
-        def on_window_maximized():
-            api.emit_window_state(minimized=False)
-            api.settings.save_settings({"window_maximized": True})
-
-        def on_window_restored():
-            api.emit_window_state(minimized=False)
-            api.settings.save_settings({"window_maximized": False})
-
-        window.events.minimized += lambda: api.emit_window_state(minimized=True)
-        window.events.maximized += on_window_maximized
-        window.events.restored += on_window_restored
-
-        # --- DWM TITLEBAR NATIVE THEME (WINDOWS 10/11) ---
-        window.events.shown += lambda: api.apply_titlebar_theme()
-
-        # --- AKTIFKAN SYSTEM TRAY ---
         if ENABLE_TRAY:
             setup_systray(lifecycle, icon_path)
         else:
             print("[DEBUG] System Tray dinonaktifkan (ENABLE_TRAY=False).")
 
-        print("[DEBUG] Menjalankan WebView (Aplikasi mulai render)...")
-
-        webview_storage_path = os.path.join(get_project_root(), 'data', 'webview')
-        os.makedirs(webview_storage_path, exist_ok=True)
-
-        # Parameter debug akan otomatis menyesuaikan dengan status IS_PRODUCTION.
-        # private_mode=False & storage_path memastikan localStorage dan IndexedDB
-        # tetap tersimpan persisten di WebView, tidak terhapus saat aplikasi ditutup.
-        gui_engine = 'edgechromium' if sys.platform == 'win32' else 'gtk'
-        webview.start(
-            debug=not IS_PRODUCTION,
-            gui=gui_engine,
-            icon=icon_path,
-            private_mode=False,
-            storage_path=webview_storage_path
-        )
-
+        _launch_webview(icon_path, IS_PRODUCTION)
         print("[DEBUG] Aplikasi ditutup dengan normal.")
         lifecycle.perform_exit()
 
     except KeyboardInterrupt:
         print("\n[INFO] KeyboardInterrupt (Ctrl+C) diterima. Menutup VyloServe...")
-        if 'lifecycle' in locals():
+        if lifecycle is not None:
             lifecycle.perform_exit()
     except Exception:
         print("[FATAL ERROR] Terjadi kesalahan saat menjalankan aplikasi:")
         traceback.print_exc()
-        if 'lifecycle' in locals():
+        if lifecycle is not None:
             lifecycle.perform_exit()
 
 

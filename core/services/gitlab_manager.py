@@ -384,6 +384,48 @@ class GitLabManager(BaseService):
                 pass
         return final_bin_path
 
+    @staticmethod
+    def _ensure_not_cancelled(token, stage: str):
+        if token.is_cancelled():
+            raise OperationCancelledError(f"Installation cancelled {stage}.")
+
+    def _download_glab_archive(self, download_url: str, actual_version: str, token) -> str:
+        filename = download_url.split("/")[-1].split("?")[0]
+        os.makedirs(self.bin_dir, exist_ok=True)
+        archive_path = os.path.join(self.bin_dir, filename)
+
+        self._log(MSG_GLAB_DOWNLOADING, "info", {"version": actual_version})
+        self._progress(20, MSG_GLAB_DOWNLOADING, {"version": actual_version})
+
+        def download_progress(pct: int, _txt: str = "", args: Optional[dict] = None, **kwargs):
+            scaled = 20 + int((pct / 100.0) * 55)
+            self._progress(scaled, MSG_GLAB_DOWNLOADING, {"version": actual_version})
+
+        download_advanced(
+            download_url,
+            archive_path,
+            progress_cb=download_progress,
+            cancel_check=token.is_cancelled,
+        )
+        self._ensure_not_cancelled(token, "during download")
+        return archive_path
+
+    def _extract_and_deploy_glab(self, archive_path: str, temp_extract: str, token) -> str:
+        self._log(MSG_GLAB_EXTRACTING, "info")
+        self._progress(80, MSG_GLAB_EXTRACTING)
+
+        os.makedirs(temp_extract, exist_ok=True)
+        extract_archive(
+            archive_path,
+            temp_extract,
+            cancel_check=token.is_cancelled,
+        )
+        self._ensure_not_cancelled(token, "during extraction")
+
+        final_bin_path = self._deploy_glab_binary(temp_extract)
+        self._cleanup_install_artifacts(archive_path, temp_extract)
+        return final_bin_path
+
     def install_glab(self, version: Optional[str] = None) -> Dict[str, Any]:
         token = InstallationManager.create_token("gitlab")
         archive_path = None
@@ -392,9 +434,7 @@ class GitLabManager(BaseService):
         try:
             self._log(MSG_GLAB_FETCHING, "info")
             self._progress(10, MSG_GLAB_FETCHING)
-
-            if token.is_cancelled():
-                raise OperationCancelledError("Installation cancelled before start.")
+            self._ensure_not_cancelled(token, "before start")
 
             download_url, actual_version = self._resolve_download_url(version)
             if not download_url:
@@ -404,54 +444,15 @@ class GitLabManager(BaseService):
                     "args": {"e": "Failed to resolve download URL"},
                 }
 
-            if token.is_cancelled():
-                raise OperationCancelledError("Installation cancelled during resolve.")
+            self._ensure_not_cancelled(token, "during resolve")
+            archive_path = self._download_glab_archive(download_url, actual_version, token)
+            final_bin_path = self._extract_and_deploy_glab(archive_path, temp_extract, token)
 
-            filename = download_url.split("/")[-1].split("?")[0]
-            os.makedirs(self.bin_dir, exist_ok=True)
-            archive_path = os.path.join(self.bin_dir, filename)
-
-            self._log(MSG_GLAB_DOWNLOADING, "info", {"version": actual_version})
-            self._progress(20, MSG_GLAB_DOWNLOADING, {"version": actual_version})
-
-            def download_progress(pct: int, _txt: str = "", args: Optional[dict] = None, **kwargs):
-                scaled = 20 + int((pct / 100.0) * 55)
-                self._progress(scaled, MSG_GLAB_DOWNLOADING, {"version": actual_version})
-
-            download_advanced(
-                download_url,
-                archive_path,
-                progress_cb=download_progress,
-                cancel_check=token.is_cancelled,
-            )
-
-            if token.is_cancelled():
-                raise OperationCancelledError("Installation cancelled during download.")
-
-            self._log(MSG_GLAB_EXTRACTING, "info")
-            self._progress(80, MSG_GLAB_EXTRACTING)
-
-            os.makedirs(temp_extract, exist_ok=True)
-            extract_archive(
-                archive_path,
-                temp_extract,
-                cancel_check=token.is_cancelled,
-            )
-
-            if token.is_cancelled():
-                raise OperationCancelledError("Installation cancelled during extraction.")
-
-            final_bin_path = self._deploy_glab_binary(temp_extract)
-            self._cleanup_install_artifacts(archive_path, temp_extract)
-
-            # Verifikasi akhir instalasi
             self._progress(95, MSG_GLAB_EXTRACTING)
             detected_ver = self.get_glab_version(final_bin_path) or actual_version
 
             self._log(MSG_GLAB_INSTALL_SUCCESS, "info", {"version": detected_ver})
             self._progress(100, MSG_GLAB_INSTALL_SUCCESS, {"version": detected_ver})
-            InstallationManager.reset("gitlab")
-
             return {
                 "status": "success",
                 "message": MSG_GLAB_INSTALL_SUCCESS,
@@ -462,19 +463,19 @@ class GitLabManager(BaseService):
             self._cleanup_install_artifacts(archive_path, temp_extract)
             self._progress(0, MSG_GLAB_INSTALL_CANCELLED)
             self._log(MSG_GLAB_INSTALL_CANCELLED, "warn")
-            InstallationManager.reset("gitlab")
             return {"status": "cancelled", "message": MSG_GLAB_INSTALL_CANCELLED}
 
         except Exception as e:
             self._cleanup_install_artifacts(archive_path, temp_extract)
             self._progress(0, MSG_GLAB_INSTALL_FAILED, {"e": str(e)})
             self._log(MSG_GLAB_INSTALL_FAILED, "error", {"e": str(e)})
-            InstallationManager.reset("gitlab")
             return {
                 "status": "error",
                 "message": MSG_GLAB_INSTALL_FAILED,
                 "args": {"e": str(e)},
             }
+        finally:
+            InstallationManager.reset("gitlab")
 
     def cancel_glab_install(self) -> Dict[str, Any]:
         cancelled = InstallationManager.cancel("gitlab")
@@ -1112,6 +1113,15 @@ class GitLabManager(BaseService):
             "account_id": acc_id,
         }
 
+    @staticmethod
+    def _check_vpn_reachability(clean_host: str, requires_vpn: bool) -> bool:
+        if not requires_vpn:
+            return True
+        try:
+            return check_host_reachability(clean_host, timeout=1.5).get("reachable", False)
+        except Exception:
+            return False
+
     def authenticate(
         self,
         host: str,
@@ -1129,25 +1139,15 @@ class GitLabManager(BaseService):
         Memverifikasi kredensial token atau sesi SSH terhadap host GitLab menggunakan glab CLI
         dan REST API resmi tanpa mengekspos token pada argumen proses (anti-process snooping).
         """
-        clean_host = self._clean_hostname(host)
-        token_str = (token or "").strip()
-        protocol = "ssh" if git_protocol == "ssh" else "https"
-        selected_auth = auth_type if auth_type in ("pat", "credentials", "oauth", "ssh") else "pat"
-
         bin_path = self.get_glab_bin()
         if not bin_path:
             return {"status": "error", "message": MSG_GLAB_NOT_INSTALLED}
 
-        detected_user = username.strip() or None
-        user_name_profile = git_name.strip()
-        user_email_profile = git_email.strip()
-
-        is_reachable = True
-        if requires_vpn:
-            try:
-                is_reachable = check_host_reachability(clean_host, timeout=1.5).get("reachable", False)
-            except Exception:
-                is_reachable = False
+        clean_host = self._clean_hostname(host)
+        token_str = (token or "").strip()
+        protocol = "ssh" if git_protocol == "ssh" else "https"
+        selected_auth = auth_type if auth_type in ("pat", "credentials", "oauth", "ssh") else "pat"
+        is_reachable = self._check_vpn_reachability(clean_host, requires_vpn)
 
         detected_user, user_name_profile, user_email_profile, err = self._dispatch_gitlab_auth_strategy(
             bin_path,
@@ -1155,9 +1155,9 @@ class GitLabManager(BaseService):
             token_str,
             selected_auth,
             protocol,
-            detected_user,
-            user_name_profile,
-            user_email_profile,
+            username.strip() or None,
+            git_name.strip(),
+            git_email.strip(),
             ssh_key_path,
             git_name,
             requires_vpn,
@@ -1167,19 +1167,15 @@ class GitLabManager(BaseService):
             return err
 
         final_user = detected_user or git_name or "user"
-        final_git_name = user_name_profile or final_user
-        final_git_email = user_email_profile or ""
-        acc_id = f"{clean_host}_{final_user}"
-
         return self._persist_authenticated_gitlab_account(
             clean_host,
             token_str,
             selected_auth,
             protocol,
             final_user,
-            final_git_name,
-            final_git_email,
-            acc_id,
+            user_name_profile or final_user,
+            user_email_profile or "",
+            f"{clean_host}_{final_user}",
             ssh_key_path,
             requires_vpn,
             sync_git_config,
