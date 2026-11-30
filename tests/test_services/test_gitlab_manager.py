@@ -976,3 +976,40 @@ def test_inspect_local_www_entry_for_gitlab_cases(tmp_path):
     assert res_diff is None
 
 
+def test_auth_via_ssh_uses_accept_new_and_flag_terminator(manager):
+    with patch("core.services.gitlab_manager.subprocess.run", return_value=MagicMock(returncode=0, stdout="Welcome to GitLab, @dev!", stderr="")) as mock_run:
+        user, err = manager._auth_via_ssh("gitlab.com", "", None, "dev")
+    assert err is None
+    assert user == "dev"
+    cmd = mock_run.call_args[0][0]
+    assert "StrictHostKeyChecking=accept-new" in cmd
+    assert "StrictHostKeyChecking=no" not in cmd
+    assert "--" in cmd
+    assert cmd.index("--") < cmd.index("git@gitlab.com")
+
+
+def test_gitlab_cli_commands_use_flag_terminator_before_ids(manager):
+    os.makedirs(manager.bin_dir, exist_ok=True)
+    target = os.path.join(manager.bin_dir, GLAB_EXE)
+    with open(target, "w") as f:
+        f.write("bin")
+
+    with patch.object(manager, "get_glab_bin", return_value=target), \
+         patch("core.services.gitlab_manager.subprocess.run", return_value=MagicMock(returncode=0, stdout="ok", stderr="")) as mock_run:
+        manager.get_issue_context("group/repo", "--42")
+        ctx_cmd = mock_run.call_args[0][0]
+        assert "--" in ctx_cmd
+        assert ctx_cmd.index("--") < ctx_cmd.index("--42")
+
+        manager.comment_issue("group/repo", "--42", "hello")
+        issue_cmd = mock_run.call_args[0][0]
+        assert "--" in issue_cmd
+        assert issue_cmd.index("--") < issue_cmd.index("--42")
+
+        manager.comment_mr("group/repo", "--15", "lgtm")
+        mr_cmd = mock_run.call_args[0][0]
+        assert "--" in mr_cmd
+        assert mr_cmd.index("--") < mr_cmd.index("--15")
+
+
+

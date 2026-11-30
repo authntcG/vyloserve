@@ -2773,6 +2773,9 @@
             "needs_sync": "{{count}} unmapped domain(s)",
             "copy_path": "Copy path",
             "open_folder": "Open folder",
+            "hosts_readable": "Readable",
+            "hosts_read_only": "Read-only",
+            "hosts_missing": "Missing",
             "install_ca_failed": "Failed to install Root CA",
             "sync_hosts_failed": "Failed to sync hosts file"
         },

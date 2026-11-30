@@ -4,6 +4,7 @@ import glob
 import urllib.request
 import re
 import shutil
+import socket
 import concurrent.futures
 import time
 import subprocess
@@ -532,7 +533,8 @@ class DatabaseManager(BaseService):
         if not mysqld:
             return
 
-        pass_clause = f"IDENTIFIED BY '{root_pass}'" if root_pass else ""
+        escaped_pass = self._escape_mysql_literal(root_pass) if root_pass else ""
+        pass_clause = f"IDENTIFIED BY '{escaped_pass}'" if root_pass else ""
         sql_lines = [
             "FLUSH PRIVILEGES;",
             f"ALTER USER 'root'@'localhost' {pass_clause};" if root_pass else "ALTER USER 'root'@'localhost' IDENTIFIED VIA mysql_native_password;",
@@ -1192,22 +1194,42 @@ class DatabaseManager(BaseService):
         self._log(msg_key, "success")
         return {"status": "success", "message": msg_key}
     
+    @staticmethod
+    def _escape_mysql_literal(val: str) -> str:
+        return (val or "").replace("\\", "\\\\").replace("'", "''").replace("\n", "\\n").replace("\r", "\\r")
+
+    @staticmethod
+    def _build_env_with_secret(env_var: str, secret: str) -> dict:
+        env = os.environ.copy()
+        if secret:
+            env[env_var] = secret
+        return env
+
+    @staticmethod
+    def _build_resp_command(*tokens: str) -> bytes:
+        parts = [f"*{len(tokens)}\r\n".encode("ascii")]
+        for tok in tokens:
+            tok_bytes = str(tok).encode("utf-8")
+            parts.append(f"${len(tok_bytes)}\r\n".encode("ascii"))
+            parts.append(tok_bytes)
+            parts.append(b"\r\n")
+        return b"".join(parts)
+
     def _change_mysql_credentials(self, db_obj: dict, username: str, old_pass: str, new_pass: str):
         exe = os.path.join(db_obj['installDir'], 'bin', 'mysql.exe' if sys.platform == 'win32' else 'mysql')
         cmd = [exe, "-u", username, f"-P{db_obj['port']}", "-h", "127.0.0.1"]
-        if old_pass: cmd.append(f"-p{old_pass}")
-        
-        safe_user = username.replace("'", "''")
-        safe_pass = new_pass.replace("'", "''")
+        env = self._build_env_with_secret("MYSQL_PWD", old_pass)
+
+        safe_user = self._escape_mysql_literal(username)
+        safe_pass = self._escape_mysql_literal(new_pass)
         cmd.extend(["-e", f"ALTER USER '{safe_user}'@'localhost' IDENTIFIED BY '{safe_pass}'; FLUSH PRIVILEGES;"])
-        
-        result = run_silent_command(cmd)
+
+        result = run_silent_command(cmd, env=env)
         if result.returncode != 0: raise RuntimeError(f"backend.database.mysql_fail|{result.stderr.strip()}")
 
     def _change_postgres_credentials(self, db_obj: dict, username: str, old_pass: str, new_pass: str):
         exe = os.path.join(db_obj['installDir'], 'bin', 'psql.exe' if sys.platform == 'win32' else 'psql')
-        env = os.environ.copy()
-        if old_pass: env['PGPASSWORD'] = old_pass
+        env = self._build_env_with_secret("PGPASSWORD", old_pass)
         
         safe_user = username.replace("\"", "\"\"")
         safe_pass = new_pass.replace("'", "''")
@@ -1275,9 +1297,8 @@ class DatabaseManager(BaseService):
         if extra_args:
             cmd.extend(extra_args)
         cmd.extend(["-e", query])
-        if pw:
-            cmd.insert(2, f"-p{pw}")
-        return run_silent_command(cmd), None
+        env = self._build_env_with_secret("MYSQL_PWD", pw)
+        return run_silent_command(cmd, env=env), None
 
     def _run_pg_cli(self, db_obj: dict, pw: str, query: str, extra_args: Optional[list]):
         cli = self._resolve_db_cli(db_obj, 'psql')
@@ -1287,9 +1308,7 @@ class DatabaseManager(BaseService):
         if extra_args:
             cmd.extend(extra_args)
         cmd.extend(["-c", query])
-        env = os.environ.copy()
-        if pw:
-            env['PGPASSWORD'] = pw
+        env = self._build_env_with_secret("PGPASSWORD", pw)
         return run_silent_command(cmd, env=env), None
 
     def _execute_cli_command(
@@ -1383,10 +1402,9 @@ class DatabaseManager(BaseService):
         if not cli:
             return {"status": "error", "message": MSG_SCHEMA_CLI_NOT_FOUND, "args": {"cli": "mysqldump"}}
         cmd = [cli, "-u", "root", f"-P{db_obj['port']}", "-h", "127.0.0.1", MYSQL_SSL_DISABLE_FLAG, schema_name]
-        if pw:
-            cmd.insert(2, f"-p{pw}")
+        env = self._build_env_with_secret("MYSQL_PWD", pw)
         with open(target_path, 'wb') as out_f:
-            res = subprocess.run(cmd, stdout=out_f, stderr=subprocess.PIPE, creationflags=get_silent_flags())
+            res = subprocess.run(cmd, stdout=out_f, stderr=subprocess.PIPE, env=env, creationflags=get_silent_flags())
         if res.returncode != 0:
             err = res.stderr.decode('utf-8', errors='replace').strip()
             if os.path.exists(target_path):
@@ -1402,9 +1420,7 @@ class DatabaseManager(BaseService):
         if not cli:
             return {"status": "error", "message": MSG_SCHEMA_CLI_NOT_FOUND, "args": {"cli": "pg_dump"}}
         cmd = [cli, "-U", "postgres", "-p", str(db_obj['port']), "-h", "127.0.0.1", "-f", target_path, schema_name]
-        env = os.environ.copy()
-        if pw:
-            env['PGPASSWORD'] = pw
+        env = self._build_env_with_secret("PGPASSWORD", pw)
         res = subprocess.run(cmd, stderr=subprocess.PIPE, stdout=subprocess.PIPE, env=env, creationflags=get_silent_flags())
         if res.returncode != 0:
             err = res.stderr.decode('utf-8', errors='replace').strip()
@@ -1480,10 +1496,9 @@ class DatabaseManager(BaseService):
         if not cli:
             return {"status": "error", "message": MSG_SCHEMA_CLI_NOT_FOUND, "args": {"cli": "mysql"}}
         cmd = [cli, "-u", "root", f"-P{db_obj['port']}", "-h", "127.0.0.1", MYSQL_SSL_DISABLE_FLAG, schema_name]
-        if pw:
-            cmd.insert(2, f"-p{pw}")
+        env = self._build_env_with_secret("MYSQL_PWD", pw)
         with open(source_path, 'rb') as in_f:
-            res = subprocess.run(cmd, stdin=in_f, stdout=subprocess.PIPE, stderr=subprocess.PIPE, creationflags=get_silent_flags())
+            res = subprocess.run(cmd, stdin=in_f, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=env, creationflags=get_silent_flags())
         if res.returncode != 0:
             err = res.stderr.decode('utf-8', errors='replace').strip()
             return {"status": "error", "message": MSG_SCHEMA_EXEC_FAILED, "args": {"err": err}}
@@ -1494,9 +1509,7 @@ class DatabaseManager(BaseService):
         if not cli:
             return {"status": "error", "message": MSG_SCHEMA_CLI_NOT_FOUND, "args": {"cli": "psql"}}
         cmd = [cli, "-U", "postgres", "-p", str(db_obj['port']), "-h", "127.0.0.1", "-d", schema_name, "-f", source_path]
-        env = os.environ.copy()
-        if pw:
-            env['PGPASSWORD'] = pw
+        env = self._build_env_with_secret("PGPASSWORD", pw)
         res = subprocess.run(cmd, stderr=subprocess.PIPE, stdout=subprocess.PIPE, env=env, creationflags=get_silent_flags())
         if res.returncode != 0:
             err = res.stderr.decode('utf-8', errors='replace').strip()
@@ -1575,12 +1588,11 @@ class DatabaseManager(BaseService):
 
     @staticmethod
     def _send_redis_socket(port: int, pw: str, cmd_str: str) -> Tuple[bool, str]:
-        import socket
         try:
             with socket.create_connection(('127.0.0.1', port), timeout=2.0) as s:
                 s.settimeout(2.0)
                 if pw:
-                    s.sendall(f"AUTH {pw}\r\n".encode('utf-8'))
+                    s.sendall(DatabaseManager._build_resp_command("AUTH", pw))
                     auth_resp = s.recv(1024).decode('utf-8', errors='replace')
                     if not auth_resp.startswith("+OK"):
                         return False, f"AUTH error: {auth_resp.strip()}"
@@ -1617,11 +1629,10 @@ class DatabaseManager(BaseService):
         cli = self._resolve_db_cli(db_obj, 'redis-cli')
         if cli:
             cmd = [cli, "-p", str(port)]
-            if pw:
-                cmd.extend(["-a", pw])
             cmd.extend(cmd_tokens)
+            env = self._build_env_with_secret("REDISCLI_AUTH", pw)
             try:
-                res = subprocess.run(cmd, capture_output=True, text=True, creationflags=get_silent_flags(), timeout=5)
+                res = subprocess.run(cmd, capture_output=True, text=True, env=env, creationflags=get_silent_flags(), timeout=5)
                 if res.returncode == 0:
                     return True, res.stdout
                 return False, res.stderr or res.stdout

@@ -1032,5 +1032,17 @@ def test_git_install_failure_never_emits_negative_progress(git_manager, mock_api
     mock_api.emit_progress.assert_any_call(0, "backend.git.install_failed", {"e": "apt error"})
 
 
+def test_set_git_config_uses_flag_terminator(git_manager):
+    with patch("core.services.git_manager.subprocess.run", return_value=MagicMock(returncode=0)) as mock_run:
+        res = git_manager.set_git_config("--bad-name", "--bad@email.com")
+    assert res["status"] == "success"
+    assert mock_run.call_count == 2
+    name_cmd = mock_run.call_args_list[0].args[0]
+    email_cmd = mock_run.call_args_list[1].args[0]
+    assert "--" in name_cmd and name_cmd.index("--") < name_cmd.index("user.name")
+    assert "--" in email_cmd and email_cmd.index("--") < email_cmd.index("user.email")
+
+
+
 
 

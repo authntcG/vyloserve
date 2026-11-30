@@ -39,7 +39,7 @@ describe('NewDbInstance', () => {
         mockPywebviewApi({ get_available_databases: vi.fn().mockResolvedValue({ status: 'success', data: [] }) });
         setup({ activeTab: 'postgres' });
 
-        expect(screen.getByRole('button', { name: 'database.postgres' })).toBeInTheDocument();
+        expect(screen.getByLabelText('database.database_engine_label')).toHaveTextContent('database.postgres');
     });
 
     it('exposes null form data via the ref until a version is selected', async () => {
@@ -96,7 +96,7 @@ describe('NewDbInstance', () => {
         setup();
         await screen.findByText('MySQL 8.0');
 
-        await user.click(screen.getByRole('button', { name: 'database.mysql_mariadb' }));
+        await user.click(screen.getByLabelText('database.database_engine_label'));
         await user.click(screen.getByRole('option', { name: 'database.postgres' }));
 
         expect(getAvailable).toHaveBeenCalledWith('postgres');
@@ -116,7 +116,7 @@ describe('NewDbInstance', () => {
         mockPywebviewApi({ get_available_databases: getAvailable });
         const { ref } = setup();
 
-        await user.click(screen.getByRole('button', { name: 'database.mysql_mariadb' }));
+        await user.click(screen.getByLabelText('database.database_engine_label'));
         await user.click(screen.getByRole('option', { name: 'database.postgres' }));
         await screen.findByText('PostgreSQL 16.15');
 
@@ -136,13 +136,13 @@ describe('NewDbInstance', () => {
         mockPywebviewApi({ get_available_databases: vi.fn().mockResolvedValue({ status: 'success', data: [] }) });
         const ref = createRef<NewDbInstanceRef>();
         const { rerender } = setup({ activeTab: 'all' }, ref);
-        expect(screen.getByRole('button', { name: 'database.mysql_mariadb' })).toBeInTheDocument();
+        expect(screen.getByLabelText('database.database_engine_label')).toHaveTextContent('database.mysql_mariadb');
 
         rerender(
             <NewDbInstance ref={ref} activeTab="postgres" usedPorts={[]} isInstalling={false} progress={0} progressText="" />
         );
 
-        expect(screen.getByRole('button', { name: 'database.postgres' })).toBeInTheDocument();
+        expect(screen.getByLabelText('database.database_engine_label')).toHaveTextContent('database.postgres');
     });
 
     it('shows a port-in-use warning when the chosen port collides with an existing instance', async () => {
@@ -166,7 +166,7 @@ describe('NewDbInstance', () => {
         mockPywebviewApi({ get_available_databases: vi.fn().mockResolvedValue({ status: 'success', data: [] }) });
         setup({ isInstalling: true });
 
-        expect(screen.getByRole('button', { name: 'database.mysql_mariadb' })).toBeDisabled();
+        expect(screen.getByLabelText('database.database_engine_label')).toBeDisabled();
     });
 
     it('updates the port and superuser password fields when edited', async () => {
@@ -220,5 +220,16 @@ describe('NewDbInstance', () => {
         } finally {
             vi.unstubAllGlobals();
         }
+    });
+
+    it('associates every FieldLabel with its Select or input via htmlFor/id', async () => {
+        mockPywebviewApi({ get_available_databases: vi.fn().mockResolvedValue({ status: 'success', data: mysqlVersions }) });
+        setup();
+        await screen.findByText('MySQL 8.0');
+
+        expect(screen.getByLabelText('database.database_engine_label')).toHaveAttribute('aria-haspopup', 'listbox');
+        expect(screen.getByLabelText('database.version')).toHaveAttribute('aria-haspopup', 'listbox');
+        expect(screen.getByLabelText('database.tcp_port_bind')).toHaveAttribute('type', 'number');
+        expect(screen.getByLabelText('database.root_password')).toHaveAttribute('type', 'password');
     });
 });

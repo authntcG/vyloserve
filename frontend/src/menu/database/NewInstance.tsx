@@ -186,8 +186,9 @@ const NewDbInstance = forwardRef<NewDbInstanceRef, Props>(({
             />
 
             <div className="flex flex-col gap-2">
-                <FieldLabel>{t('database.database_engine_label')}</FieldLabel>
+                <FieldLabel htmlFor="new_instance_engine">{t('database.database_engine_label')}</FieldLabel>
                 <Select
+                    id="new_instance_engine"
                     searchable={false}
                     options={[
                         { value: 'mysql', label: t('database.mysql_mariadb') },

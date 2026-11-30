@@ -74,6 +74,7 @@ export const InstallGitLabForm = forwardRef<InstallGitLabRef, any>((_, ref) => {
 
     const selectContent = (
         <Select
+            id="gitlab_release_select"
             searchable={false}
             options={versionsList.map((v, idx) => ({ value: String(idx), label: v.label }))}
             value={selectedIndex}

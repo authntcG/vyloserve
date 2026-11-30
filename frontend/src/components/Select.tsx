@@ -38,7 +38,7 @@ export interface SelectProps<T extends string = string> {
     /** Teks catatan saat daftar dipotong oleh `displayLimit` (caller yang format, i18n-nya spesifik per domain). */
     readonly truncatedText?: string;
     readonly label?: string;
-    /** Id eksplisit untuk trigger -- dipakai saat caller sudah punya `<label htmlFor>` sendiri (mis. heading section) dan tidak memakai prop `label` di atas. */
+    /** Id eksplisit untuk trigger -- dipakai saat caller sudah punya `<label htmlFor>` sendiri (mis. heading section) atau ingin override id trigger. */
     readonly id?: string;
 }
 
@@ -380,7 +380,7 @@ export default function Select<T extends string = string>({
     return (
         <div className="flex flex-col gap-2 relative" ref={containerRef} onKeyDown={handleKeyDown} // NOSONAR typescript:S6848
         >
-            {label && <FieldLabel htmlFor={generatedId}>{label}</FieldLabel>}
+            {label && <FieldLabel htmlFor={triggerId}>{label}</FieldLabel>}
             <SelectTrigger
                 id={triggerId}
                 buttonRef={triggerRef}

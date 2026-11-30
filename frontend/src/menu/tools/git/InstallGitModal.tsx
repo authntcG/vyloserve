@@ -69,6 +69,7 @@ export const InstallGitForm = forwardRef<InstallGitRef, any>((_, ref) => {
 
     const selectContent = (
         <Select
+            id="git_release_select"
             searchable={false}
             options={versionsList.map((v, idx) => ({ value: String(idx), label: v.label }))}
             value={selectedIndex}
@@ -91,7 +92,7 @@ export const InstallGitForm = forwardRef<InstallGitRef, any>((_, ref) => {
                 />
             )}
             <div className="flex flex-col gap-2">
-                <FieldLabel>{t('tools.git.select_release')}</FieldLabel>
+                <FieldLabel htmlFor="git_release_select">{t('tools.git.select_release')}</FieldLabel>
                 {selectContent}
 
                 <span className="text-xs text-slate-500 mt-1">

@@ -306,4 +306,11 @@ describe('Select', () => {
         await user.keyboard('{Enter}');
         expect(onChange).not.toHaveBeenCalled();
     });
+
+    it('links FieldLabel htmlFor to the custom id prop when both label and id are provided', () => {
+        render(<Select id="custom-select-id" options={OPTIONS} value={null} onChange={vi.fn()} placeholder="Select version" label="Custom Select" />);
+        const trigger = screen.getByLabelText('Custom Select');
+        expect(trigger).toHaveAttribute('id', 'custom-select-id');
+        expect(trigger).toHaveAttribute('aria-haspopup', 'listbox');
+    });
 });

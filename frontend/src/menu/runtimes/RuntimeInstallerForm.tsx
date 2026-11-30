@@ -129,11 +129,14 @@ const RuntimeInstallerForm = forwardRef<RuntimeInstallerRef, RuntimeInstallerFor
         },
     }));
 
+    const versionSelectId = `runtime-${engine}-version-select`;
+
     return (
         <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-2">
-                <FieldLabel>{t(versionLabelKey)}</FieldLabel>
+                <FieldLabel htmlFor={versionSelectId}>{t(versionLabelKey)}</FieldLabel>
                 <RuntimeVersionSelect
+                    id={versionSelectId}
                     isLoading={isLoading}
                     versionsList={versionsList}
                     version={version}

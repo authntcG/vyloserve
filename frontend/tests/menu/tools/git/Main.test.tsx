@@ -270,7 +270,7 @@ describe('GitMain', () => {
         await user.click(screen.getByText('tools.git.install_git'));
         await screen.findByText('Git 2.44.0');
 
-        await user.click(screen.getByRole('button', { name: 'Git 2.44.0' }));
+        await user.click(screen.getByLabelText('tools.git.select_release'));
         await user.click(screen.getByRole('option', { name: 'Git 2.43.0' }));
         await user.click(screen.getByText('tools.git.install_engine'));
 

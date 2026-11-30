@@ -106,4 +106,12 @@ describe('InstallGitLabModal', () => {
 
         expect(await screen.findByText('tools.gitlab.error_fetching')).toBeInTheDocument();
     });
+
+    it('associates release FieldLabel with Select trigger via htmlFor/id', async () => {
+        renderComponent();
+
+        fireEvent.click(screen.getByText('Open GitLab Modal'));
+        expect(await screen.findByText('GitLab CLI v1.130.0 (Latest Release)')).toBeInTheDocument();
+        expect(screen.getByLabelText('tools.gitlab.select_release')).toHaveAttribute('aria-haspopup', 'listbox');
+    });
 });

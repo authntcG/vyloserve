@@ -97,8 +97,9 @@ export function PrimaryProjectFields({
             </div>
 
             <div className="flex flex-col gap-2">
-                <FieldLabel>{t('apache.environment')}</FieldLabel>
+                <FieldLabel htmlFor="apache_new_project_environment">{t('apache.environment')}</FieldLabel>
                 <Select
+                    id="apache_new_project_environment"
                     searchable={false}
                     options={buildRuntimeOptions(runtimesInfo, t)}
                     value={projectType}
@@ -110,8 +111,9 @@ export function PrimaryProjectFields({
 
             {projectType === 'php' ? (
                 <div className="flex flex-col gap-2">
-                    <FieldLabel>{t('apache.php_version_label')}</FieldLabel>
+                    <FieldLabel htmlFor="apache_new_project_php_version">{t('apache.php_version_label')}</FieldLabel>
                     <Select
+                        id="apache_new_project_php_version"
                         searchable={false}
                         options={phpVersions.map((php) => ({ value: php.version, label: `${php.name} (${php.version})` }))}
                         value={selectedVersion || null}

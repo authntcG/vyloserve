@@ -816,10 +816,10 @@ class GitLabManager(BaseService):
                 "args": {"path": ssh_key_path},
             }
 
-        ssh_cmd = ["ssh", "-T", "-o", "StrictHostKeyChecking=no"]
+        ssh_cmd = ["ssh", "-T", "-o", "StrictHostKeyChecking=accept-new"]
         if ssh_key_path:
             ssh_cmd.extend(["-i", ssh_key_path])
-        ssh_cmd.append(f"git@{clean_host}")
+        ssh_cmd.extend(["--", f"git@{clean_host}"])
 
         try:
             res = subprocess.run(
@@ -1455,7 +1455,7 @@ class GitLabManager(BaseService):
 
         try:
             res = subprocess.run(
-                [bin_path, "issue", "view", str(issue_id), "-R", repo, "--comments"],
+                [bin_path, "issue", "view", "-R", repo, "--comments", "--", str(issue_id)],
                 capture_output=True,
                 text=True,
                 env=env,
@@ -1608,11 +1608,12 @@ class GitLabManager(BaseService):
                     bin_path,
                     "issue",
                     "note",
-                    str(issue_id),
                     "-R",
                     repo,
                     "-m",
                     comment,
+                    "--",
+                    str(issue_id),
                 ],
                 capture_output=True,
                 text=True,
@@ -1671,11 +1672,12 @@ class GitLabManager(BaseService):
                     bin_path,
                     "mr",
                     "note",
-                    str(mr_id),
                     "-R",
                     repo,
                     "-m",
                     comment,
+                    "--",
+                    str(mr_id),
                 ],
                 capture_output=True,
                 text=True,

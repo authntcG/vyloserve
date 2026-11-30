@@ -1530,7 +1530,8 @@ def test_run_mysql_cli_includes_ssl_zero(db_mgr):
         assert err is None
         called_cmd = mock_run.call_args[0][0]
         assert "--ssl=0" in called_cmd
-        assert "-psecret" in called_cmd
+        assert "-psecret" not in called_cmd
+        assert mock_run.call_args.kwargs["env"]["MYSQL_PWD"] == "secret"
 
 
 def test_database_rejects_traversal_and_invalid_inputs(db_mgr):
@@ -1617,6 +1618,99 @@ def test_install_database_failure_progress_non_negative_i18n(db_mgr):
     percents = [c.args[0] for c in db_mgr.api.emit_progress.call_args_list]
     assert all(p >= 0 for p in percents)
     db_mgr.api.emit_progress.assert_any_call(0, "backend.database.install_failed_log", {"e": "network down"})
+
+
+# ==========================================
+# Credential & SQL Hardening Tests (Task 6)
+# ==========================================
+
+def test_mysql_cli_export_import_pass_credentials_via_mysql_pwd_env(tmp_path, db_mgr):
+    db_obj = {"id": "mysql_1", "engine": "mysql", "port": 3306, "installDir": "/bin/mysql"}
+    secret = "s3cr3t!pw"
+
+    with patch.object(db_mgr, "_resolve_db_cli", return_value="/bin/mysql/bin/mysql"), \
+         patch("core.services.database.run_silent_command", return_value=MagicMock(returncode=0)) as mock_run:
+        res, err = db_mgr._run_mysql_cli(db_obj, secret, "SHOW DATABASES;", [])
+    assert err is None
+    cli_cmd = mock_run.call_args[0][0]
+    assert not any(arg.startswith("-p") for arg in cli_cmd)
+    assert mock_run.call_args.kwargs["env"]["MYSQL_PWD"] == secret
+
+    target_sql = str(tmp_path / "dump.sql")
+    with patch.object(db_mgr, "_resolve_db_cli", return_value="/bin/mysql/bin/mysqldump"), \
+         patch("core.services.database.subprocess.run", return_value=MagicMock(returncode=0)) as mock_sub:
+        err_exp = db_mgr._run_mysql_export(db_obj, secret, "app_db", target_sql)
+    assert err_exp is None
+    exp_cmd = mock_sub.call_args[0][0]
+    assert not any(arg.startswith("-p") for arg in exp_cmd)
+    assert mock_sub.call_args.kwargs["env"]["MYSQL_PWD"] == secret
+
+    source_sql = str(tmp_path / "restore.sql")
+    with open(source_sql, "w", encoding="utf-8") as f:
+        f.write("SELECT 1;")
+    with patch.object(db_mgr, "_resolve_db_cli", return_value="/bin/mysql/bin/mysql"), \
+         patch("core.services.database.subprocess.run", return_value=MagicMock(returncode=0)) as mock_sub:
+        err_imp = db_mgr._run_mysql_import(db_obj, secret, "app_db", source_sql)
+    assert err_imp is None
+    imp_cmd = mock_sub.call_args[0][0]
+    assert not any(arg.startswith("-p") for arg in imp_cmd)
+    assert mock_sub.call_args.kwargs["env"]["MYSQL_PWD"] == secret
+
+
+def test_change_mysql_credentials_uses_env_and_escapes_backslash_and_quotes(db_mgr):
+    with patch("core.services.database.run_silent_command", return_value=MagicMock(returncode=0, stderr="")) as mock_run, \
+         patch("core.services.database.sys.platform", "win32"):
+        db_mgr._change_mysql_credentials(
+            {"installDir": "C:\\db", "port": 3306},
+            "admin\\'user",
+            "old_secret",
+            "new\\pass'word",
+        )
+    cmd = mock_run.call_args[0][0]
+    assert not any(arg.startswith("-p") for arg in cmd)
+    assert mock_run.call_args.kwargs["env"]["MYSQL_PWD"] == "old_secret"
+    sql = cmd[-1]
+    assert "admin\\\\''user" in sql
+    assert "new\\\\pass''word" in sql
+
+
+def test_bootstrap_mariadb_root_credentials_escape_backslash_and_quotes(db_mgr, tmp_path):
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir(parents=True)
+    mysqld = bin_dir / "mysqld"
+    mysqld.write_text("#!/bin/sh\n", encoding="utf-8")
+
+    with patch("core.services.database.sys.platform", "linux"), \
+         patch("core.services.database.subprocess.run", return_value=MagicMock(returncode=0)) as mock_boot:
+        db_mgr._bootstrap_mariadb_root(str(tmp_path), str(tmp_path / "data"), "pa\\ss'word")
+
+    sql_input = mock_boot.call_args.kwargs["input"]
+    assert "IDENTIFIED BY 'pa\\\\ss''word'" in sql_input
+
+
+def test_redis_credentials_use_resp_bulk_string_and_rediscli_auth_env(db_mgr):
+    mock_sock = MagicMock()
+    mock_sock.recv.side_effect = [b"+OK\r\n", b"+OK\r\n"]
+    mock_cm = MagicMock()
+    mock_cm.__enter__.return_value = mock_sock
+
+    with patch("socket.create_connection", return_value=mock_cm):
+        ok, resp = db_mgr._send_redis_socket(6379, "p@ss\r\nword", "INFO")
+    assert ok is True
+    first_send = mock_sock.sendall.call_args_list[0].args[0]
+    assert first_send == b"*2\r\n$4\r\nAUTH\r\n$10\r\np@ss\r\nword\r\n"
+
+    db_obj = {"id": "redis_1", "port": 6379, "rootPassword": "redis_secret", "installDir": "/bin/redis"}
+    with patch("socket.create_connection", side_effect=OSError("down")), \
+         patch.object(db_mgr, "_resolve_db_cli", return_value="/bin/redis/redis-cli"), \
+         patch("core.services.database.subprocess.run", return_value=MagicMock(returncode=0, stdout="+OK\r\n")) as mock_sub:
+        ok_cli, _ = db_mgr._execute_redis_command(db_obj, ["INFO"])
+    assert ok_cli is True
+    cli_cmd = mock_sub.call_args[0][0]
+    assert "-a" not in cli_cmd
+    assert "redis_secret" not in cli_cmd
+    assert mock_sub.call_args.kwargs["env"]["REDISCLI_AUTH"] == "redis_secret"
+
 
 
 

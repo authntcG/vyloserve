@@ -27,7 +27,7 @@ describe('NewProject', () => {
         mockPywebviewApi({ get_installed_php: vi.fn().mockResolvedValue(phpVersions) });
         renderWithToast(<NewProject ref={createRef<NewProjectRef>()} />);
 
-        expect(await screen.findByRole('button', { name: 'PHP (8.3)' })).toBeInTheDocument();
+        expect(await screen.findByLabelText('apache.php_version_label')).toHaveTextContent('PHP (8.3)');
     });
 
     it('shows the "no PHP installed" option when there are no PHP versions', async () => {
@@ -116,7 +116,7 @@ describe('NewProject', () => {
         mockPywebviewApi({ get_installed_php: vi.fn().mockResolvedValue(phpVersions), create_project: create });
         const ref = createRef<NewProjectRef>();
         renderWithToast(<NewProject ref={ref} />);
-        await screen.findByRole('button', { name: 'PHP (8.3)' });
+        await screen.findByText('PHP (8.3)');
         await user.type(screen.getByLabelText('apache.project_name'), 'My App');
 
         const result = await act(async () => ref.current!.submit());
@@ -132,7 +132,7 @@ describe('NewProject', () => {
         mockPywebviewApi({ get_installed_php: vi.fn().mockResolvedValue(phpVersions), create_project: create });
         const ref = createRef<NewProjectRef>();
         renderWithToast(<NewProject ref={ref} />);
-        await screen.findByRole('button', { name: 'PHP (8.3)' });
+        await screen.findByText('PHP (8.3)');
         await user.type(screen.getByLabelText('apache.project_name'), 'My App');
         await user.click(screen.getByRole('button', { name: /apache.link_existing/ }));
 
@@ -151,7 +151,7 @@ describe('NewProject', () => {
         window.addEventListener('project_list_updated', listener);
         const ref = createRef<NewProjectRef>();
         renderWithToast(<NewProject ref={ref} />);
-        await screen.findByRole('button', { name: 'PHP (8.3)' });
+        await screen.findByText('PHP (8.3)');
         await user.type(screen.getByLabelText('apache.project_name'), 'My App');
         await user.click(screen.getByText('apache.advanced_settings'));
         await user.type(screen.getByPlaceholderText('apache.placeholder_workspace_location'), 'C:/workspace');
@@ -176,7 +176,7 @@ describe('NewProject', () => {
         });
         const ref = createRef<NewProjectRef>();
         renderWithToast(<NewProject ref={ref} />);
-        await screen.findByRole('button', { name: 'PHP (8.3)' });
+        await screen.findByText('PHP (8.3)');
         await user.type(screen.getByLabelText('apache.project_name'), 'My App');
         await user.click(screen.getByText('apache.advanced_settings'));
         await user.type(screen.getByPlaceholderText('apache.placeholder_workspace_location'), 'C:/workspace');
@@ -195,7 +195,7 @@ describe('NewProject', () => {
         });
         const ref = createRef<NewProjectRef>();
         renderWithToast(<NewProject ref={ref} />);
-        await screen.findByRole('button', { name: 'PHP (8.3)' });
+        await screen.findByText('PHP (8.3)');
         await user.type(screen.getByLabelText('apache.project_name'), 'My App');
         await user.click(screen.getByText('apache.advanced_settings'));
         await user.type(screen.getByPlaceholderText('apache.placeholder_workspace_location'), 'C:/workspace');
@@ -214,7 +214,7 @@ describe('NewProject', () => {
         const user = userEvent.setup();
         const ref = createRef<NewProjectRef>();
         renderWithToast(<NewProject ref={ref} />);
-        await screen.findByRole('button', { name: 'PHP (8.3)' });
+        await screen.findByText('PHP (8.3)');
         await user.type(screen.getByLabelText('apache.project_name'), 'My App');
         await user.click(screen.getByText('apache.advanced_settings'));
         await user.type(screen.getByPlaceholderText('apache.placeholder_workspace_location'), 'C:/workspace');
@@ -258,10 +258,10 @@ describe('NewProject', () => {
         mockPywebviewApi({ get_installed_php: vi.fn().mockResolvedValue([]) });
         renderWithToast(<NewProject ref={createRef<NewProjectRef>()} />);
 
-        await user.click(screen.getByRole('button', { name: 'apache.framework_laravel' }));
+        await user.click(screen.getByLabelText('apache.framework_to_install'));
         await user.click(screen.getByRole('option', { name: 'apache.framework_wordpress' }));
 
-        expect(screen.getByRole('button', { name: 'apache.framework_wordpress' })).toBeInTheDocument();
+        expect(screen.getByLabelText('apache.framework_to_install')).toHaveTextContent('apache.framework_wordpress');
     });
 
     it('edits the domain name/extension, specific version, and environment fields in Advanced Settings', async () => {
@@ -272,7 +272,7 @@ describe('NewProject', () => {
 
         await user.type(screen.getByDisplayValue('.test'), '2');
         await user.type(screen.getByPlaceholderText('apache.placeholder_specific_version'), '8.3.1');
-        await user.click(screen.getByRole('button', { name: 'apache.php_engine' }));
+        await user.click(screen.getByLabelText('apache.environment'));
         await user.click(screen.getByRole('option', { name: 'apache.php_engine' }));
 
         expect(screen.getByDisplayValue('.test2')).toBeInTheDocument();
@@ -323,9 +323,9 @@ describe('NewProject', () => {
         });
         const ref = createRef<NewProjectRef>();
         renderWithToast(<NewProject ref={ref} />);
-        await screen.findByRole('button', { name: 'PHP (8.3)' });
+        await screen.findByText('PHP (8.3)');
 
-        await user.click(screen.getByRole('button', { name: 'apache.php_engine' }));
+        await user.click(screen.getByLabelText('apache.environment'));
         const pyOption = screen.getByRole('option', { name: /apache\.runtime_python/ });
         expect(pyOption).toHaveAttribute('aria-disabled', 'false');
 
@@ -341,7 +341,7 @@ describe('NewProject', () => {
             expect(getFrameworkVersions).toHaveBeenCalledWith('node', 'react-vite', '20.11.0');
         });
 
-        await user.click(screen.getByRole('button', { name: 'apache.framework_version_latest' }));
+        await user.click(screen.getByLabelText('apache.framework_version_label'));
         await user.click(screen.getByRole('option', { name: /v5\.4\.8/ }));
 
         await user.type(screen.getByLabelText('apache.project_name'), 'React Portal');
@@ -375,7 +375,7 @@ describe('NewProject', () => {
         });
         const ref = createRef<NewProjectRef>();
         renderWithToast(<NewProject ref={ref} />);
-        await screen.findByRole('button', { name: 'PHP (8.3)' });
+        await screen.findByText('PHP (8.3)');
 
         await user.type(screen.getByLabelText('apache.project_name'), 'E-Commerce');
         fireEvent.change(screen.getByPlaceholderText('apache.placeholder_workspace'), { target: { value: 'C:/workspace' } });
@@ -418,5 +418,19 @@ describe('NewProject', () => {
         } finally {
             consoleErrorSpy.mockRestore();
         }
+    });
+
+    it('associates FieldLabel controls with Select triggers via htmlFor/id for getByLabelText', async () => {
+        mockPywebviewApi({
+            get_installed_php: vi.fn().mockResolvedValue(phpVersions),
+            get_framework_versions: vi.fn().mockResolvedValue({ status: 'success', data: [{ value: '11.0', label: 'v11.0' }] }),
+        });
+        renderWithToast(<NewProject ref={createRef<NewProjectRef>()} />);
+        await screen.findByText('PHP (8.3)');
+
+        expect(screen.getByLabelText('apache.environment')).toHaveAttribute('aria-haspopup', 'listbox');
+        expect(screen.getByLabelText('apache.php_version_label')).toHaveAttribute('aria-haspopup', 'listbox');
+        expect(screen.getByLabelText('apache.framework_to_install')).toHaveAttribute('aria-haspopup', 'listbox');
+        expect(screen.getByLabelText('apache.framework_version_label')).toHaveAttribute('aria-haspopup', 'listbox');
     });
 });

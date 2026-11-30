@@ -595,8 +595,8 @@ class GitManager(BaseService):
 
         try:
             cflags = get_silent_flags()
-            if name: subprocess.run([git_exe, 'config', '--global', 'user.name', name], creationflags=cflags, timeout=5)
-            if email: subprocess.run([git_exe, 'config', '--global', 'user.email', email], creationflags=cflags, timeout=5)
+            if name: subprocess.run([git_exe, 'config', '--global', '--', 'user.name', name], creationflags=cflags, timeout=5)
+            if email: subprocess.run([git_exe, 'config', '--global', '--', 'user.email', email], creationflags=cflags, timeout=5)
             self._log("backend.git.config_updated", "success")
             return {"status": "success"}
         except Exception as e:

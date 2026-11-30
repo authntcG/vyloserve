@@ -304,7 +304,7 @@ describe('DatabaseMain', () => {
         await screen.findByText('database.add_engine');
         await user.click(screen.getByText('database.add_engine'));
         const dialog = screen.getByRole('dialog');
-        await user.click(within(dialog).getByRole('button', { name: 'database.mysql_mariadb' }));
+        await user.click(within(dialog).getByLabelText('database.database_engine_label'));
         await user.click(screen.getByRole('option', { name: 'database.postgres' }));
         await screen.findByText('PostgreSQL 16');
 

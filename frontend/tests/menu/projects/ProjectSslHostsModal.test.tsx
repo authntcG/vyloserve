@@ -219,4 +219,51 @@ describe('ProjectSslHostsModal Component', () => {
     });
     expect(screen.queryByText('stale.test')).not.toBeInTheDocument();
   });
+
+  it('shows Readable and Read-only badges when hosts exists and is_writable is false', async () => {
+    renderWithToast(<ProjectSslHostsModal isOpen={true} onClose={vi.fn()} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Readable')).toBeInTheDocument();
+      expect(screen.getByText('Read-only')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Missing')).not.toBeInTheDocument();
+  });
+
+  it('shows only Readable badge when hosts exists and is_writable is true', async () => {
+    (window as any).pywebview.api.get_ssl_hosts_overview.mockResolvedValueOnce({
+      ...mockOverviewData,
+      hosts: {
+        ...mockOverviewData.hosts,
+        exists: true,
+        is_writable: true,
+      },
+    });
+
+    renderWithToast(<ProjectSslHostsModal isOpen={true} onClose={vi.fn()} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Readable')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Read-only')).not.toBeInTheDocument();
+    expect(screen.queryByText('Missing')).not.toBeInTheDocument();
+  });
+
+  it('does NOT show the green Readable badge and shows Missing when hosts.exists is false', async () => {
+    (window as any).pywebview.api.get_ssl_hosts_overview.mockResolvedValueOnce({
+      ...mockOverviewData,
+      hosts: {
+        ...mockOverviewData.hosts,
+        exists: false,
+        is_writable: false,
+      },
+    });
+
+    renderWithToast(<ProjectSslHostsModal isOpen={true} onClose={vi.fn()} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Missing')).toBeInTheDocument();
+    });
+    expect(screen.queryByText('Readable')).not.toBeInTheDocument();
+  });
 });

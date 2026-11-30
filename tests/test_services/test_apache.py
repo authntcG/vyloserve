@@ -1095,4 +1095,59 @@ def test_install_apache_linux_supports_zypper_and_handles_unsupported_and_error(
     assert res_err["args"]["e"] == "repo error"
 
 
+def test_ensure_debian_apache_integration_uses_tempfile_cp_not_printf(apache_manager, tmp_path):
+    orig_isdir = os.path.isdir
+    observed = {}
+
+    def fake_run(cmd, **kwargs):
+        tmp_path_arg = cmd[-1]
+        if os.path.isfile(tmp_path_arg):
+            observed["content"] = open(tmp_path_arg, "r", encoding="utf-8").read()
+        return MagicMock(returncode=0)
+
+    with patch("core.services.apache.sys.platform", "linux"), \
+         patch("core.services.apache.get_project_root", return_value=str(tmp_path)), \
+         patch.object(apache_manager, "get_status", return_value={"installed": True, "path": "/usr/sbin/apache2", "system": True}), \
+         patch("core.services.apache.os.path.isdir", side_effect=lambda d: True if d == "/etc/apache2" else orig_isdir(d)), \
+         patch("core.services.apache.os.path.exists", return_value=False), \
+         patch("core.services.apache.shutil.which", return_value="/usr/bin/pkexec"), \
+         patch("core.services.apache.subprocess.run", side_effect=fake_run) as mock_run:
+        res = apache_manager._ensure_linux_apache_integration()
+
+    assert res is True
+    cmd = mock_run.call_args[0][0]
+    assert "printf" not in " ".join(cmd)
+    assert "cp " in cmd[3]
+    assert "IncludeOptional" in observed.get("content", "")
+    assert "\\n" not in observed.get("content", "")
+
+
+def test_ensure_rhel_apache_integration_uses_tempfile_and_pkexec_cp(apache_manager, tmp_path):
+    orig_isdir = os.path.isdir
+    observed = {}
+
+    def fake_run(cmd, **kwargs):
+        observed["cmd"] = cmd
+        observed["content"] = open(cmd[2], "r", encoding="utf-8").read()
+        return MagicMock(returncode=0)
+
+    with patch("core.services.apache.sys.platform", "linux"), \
+         patch("core.services.apache.get_project_root", return_value=str(tmp_path)), \
+         patch.object(apache_manager, "get_status", return_value={"installed": True, "path": "/usr/sbin/httpd", "system": True}), \
+         patch("core.services.apache.os.path.isdir", side_effect=lambda d: d == "/etc/httpd/conf.d" if d.startswith("/etc/") else orig_isdir(d)), \
+         patch("core.services.apache.os.path.exists", return_value=False), \
+         patch("core.services.apache.shutil.which", return_value="/usr/bin/pkexec"), \
+         patch("core.services.apache.subprocess.run", side_effect=fake_run) as mock_run:
+        res = apache_manager._ensure_linux_apache_integration()
+
+    assert res is True
+    mock_run.assert_called_once()
+    assert observed["cmd"][0] == "/usr/bin/pkexec"
+    assert observed["cmd"][1] == "cp"
+    assert observed["cmd"][3] == "/etc/httpd/conf.d/vyloserve.conf"
+    assert "IncludeOptional" in observed["content"]
+    assert "\\n" not in observed["content"]
+
+
+
 

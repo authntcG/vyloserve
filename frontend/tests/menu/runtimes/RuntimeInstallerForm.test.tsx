@@ -59,4 +59,36 @@ describe('RuntimeInstallerForm', () => {
         expect(installApi).toHaveBeenCalledWith('20.11.0', true);
         expect(await screen.findByText('backend.runtimes.install_cancelled')).toBeInTheDocument();
     });
+
+    it('associates version FieldLabel with RuntimeVersionSelect trigger via htmlFor/id', async () => {
+        mockPywebviewApi({
+            get_node_status: vi.fn().mockResolvedValue({ installed: false, versions: [] }),
+            get_python_status: vi.fn().mockResolvedValue({ installed: false, versions: [] }),
+            get_java_status: vi.fn().mockResolvedValue({ installed: false, versions: [] }),
+            get_go_status: vi.fn().mockResolvedValue({ installed: false, versions: [] }),
+        });
+
+        render(
+            <ToastProvider>
+                <AlertProvider>
+                    <RuntimesProvider>
+                        <RuntimeInstallerForm
+                            ref={createRef<RuntimeInstallerRef>()}
+                            engine="node"
+                            engineDisplayName="Node.js"
+                            checkboxId="test-node-checkbox"
+                            versionLabelKey="runtimes.node_version"
+                            successToastKey="runtimes.node_install_success"
+                            errorToastKey="runtimes.node_install_error"
+                            fetchVersionsApi={() => Promise.resolve({ status: 'success', data: [{ value: '20.11.0', label: 'v20.11.0' }] })}
+                            installApi={vi.fn()}
+                        />
+                    </RuntimesProvider>
+                </AlertProvider>
+            </ToastProvider>
+        );
+
+        expect(await screen.findByText('v20.11.0')).toBeInTheDocument();
+        expect(screen.getByLabelText('runtimes.node_version')).toHaveAttribute('aria-haspopup', 'listbox');
+    });
 });

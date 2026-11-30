@@ -75,8 +75,9 @@ export function FreshInstallFields({
             )}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="flex flex-col gap-2">
-                    <FieldLabel tone="primary">{t('apache.framework_to_install')}</FieldLabel>
+                    <FieldLabel htmlFor="apache_new_project_framework" tone="primary">{t('apache.framework_to_install')}</FieldLabel>
                     <Select
+                        id="apache_new_project_framework"
                         searchable={false}
                         options={getFrameworkOptionsForEngine(projectType, t)}
                         value={frameworkToInstall}
@@ -87,8 +88,9 @@ export function FreshInstallFields({
                 </div>
 
                 <div className="flex flex-col gap-2">
-                    <FieldLabel>{t('apache.framework_version_label')}</FieldLabel>
+                    <FieldLabel htmlFor="apache_new_project_framework_version">{t('apache.framework_version_label')}</FieldLabel>
                     <Select
+                        id="apache_new_project_framework_version"
                         searchable={versionOptions.length > 5}
                         options={versionOptions}
                         value={specificVersion}

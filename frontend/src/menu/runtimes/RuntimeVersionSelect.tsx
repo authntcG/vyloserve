@@ -4,6 +4,7 @@ import OfflineBanner from '../../components/OfflineBanner';
 import { useNetworkStatus } from '../../context/NetworkContext';
 
 interface RuntimeVersionSelectProps {
+    readonly id?: string;
     readonly isLoading: boolean;
     readonly versionsList: any[];
     readonly version: string;
@@ -11,7 +12,7 @@ interface RuntimeVersionSelectProps {
     readonly onRetry?: () => void;
 }
 
-export default function RuntimeVersionSelect({ isLoading, versionsList, version, setVersion, onRetry }: RuntimeVersionSelectProps) {
+export default function RuntimeVersionSelect({ id, isLoading, versionsList, version, setVersion, onRetry }: RuntimeVersionSelectProps) {
     const { t } = useTranslation();
     const { isOnline } = useNetworkStatus();
     const showOfflineBanner = !isLoading && !isOnline;
@@ -25,6 +26,7 @@ export default function RuntimeVersionSelect({ isLoading, versionsList, version,
                 />
             )}
             <Select
+                id={id}
                 searchable={false}
                 options={versionsList.map((v) => ({ value: v.value, label: v.label }))}
                 value={version || null}

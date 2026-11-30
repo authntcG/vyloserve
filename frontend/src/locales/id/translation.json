@@ -2773,6 +2773,9 @@
             "needs_sync": "{{count}} domain belum terpetakan",
             "copy_path": "Salin lokasi",
             "open_folder": "Buka folder",
+            "hosts_readable": "Terbaca",
+            "hosts_read_only": "Hanya-baca",
+            "hosts_missing": "Tidak Ditemukan",
             "install_ca_failed": "Gagal memasang Root CA",
             "sync_hosts_failed": "Gagal menyinkronkan file hosts"
         },

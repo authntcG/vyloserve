@@ -1,5 +1,7 @@
 import os
 import posixpath
+import tempfile
+from contextlib import contextmanager
 from typing import Dict, Optional
 import sys
 import urllib.request
@@ -731,6 +733,23 @@ class ApacheManager(BaseService):
             except Exception:
                 pass
 
+    @staticmethod
+    @contextmanager
+    def _temp_config_file(content: str):
+        tmp_path = None
+        try:
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", suffix=".conf", delete=False) as tf:
+                tf.write(content)
+                tmp_path = tf.name
+            os.chmod(tmp_path, 0o644)  # NOSONAR python:S2612
+            yield tmp_path
+        finally:
+            if tmp_path:
+                try:
+                    os.remove(tmp_path)
+                except OSError:
+                    pass
+
     def _ensure_debian_apache_integration(self, safe_extra: str, content: str, pkexec: Optional[str]) -> bool:
         conf_avail = "/etc/apache2/conf-available/vyloserve.conf"
         conf_enabl = "/etc/apache2/conf-enabled/vyloserve.conf"
@@ -749,19 +768,23 @@ class ApacheManager(BaseService):
             except Exception:
                 conf_needed = True
 
-        if missing_mods or conf_needed:
-            cmds = []
-            if missing_mods:
-                cmds.append(f"a2enmod {' '.join(missing_mods)}")
-            if conf_needed:
-                cmds.append(f"printf '{content}' > {conf_avail} && a2enconf vyloserve")
-            
-            full_cmd = " && ".join(cmds)
-            if pkexec:
-                res = subprocess.run([pkexec, "bash", "-c", full_cmd], capture_output=True, timeout=30)
-                return res.returncode == 0
+        if not (missing_mods or conf_needed):
+            return True
+        if not pkexec:
             return False
-        return True
+
+        cmds = []
+        if missing_mods:
+            cmds.append(f"a2enmod {' '.join(missing_mods)}")
+        if conf_needed:
+            cmds.append(f'cp "$1" {conf_avail} && a2enconf vyloserve')
+            full_cmd = " && ".join(cmds)
+            with self._temp_config_file(content) as tmp_path:
+                res = subprocess.run([pkexec, "bash", "-c", full_cmd, "_", tmp_path], capture_output=True, timeout=30)
+                return res.returncode == 0
+
+        res = subprocess.run([pkexec, "bash", "-c", " && ".join(cmds)], capture_output=True, timeout=30)
+        return res.returncode == 0
 
     def _ensure_rhel_apache_integration(self, safe_extra: str, content: str, pkexec: Optional[str]) -> bool:
         conf_file = "/etc/httpd/conf.d/vyloserve.conf"
@@ -775,10 +798,13 @@ class ApacheManager(BaseService):
                         conf_needed = True
             except Exception:
                 conf_needed = True
-        if conf_needed and pkexec:
-            res = subprocess.run([pkexec, "bash", "-c", f"printf '{content}' > {conf_file}"], capture_output=True, timeout=30)
+        if not conf_needed:
+            return True
+        if not pkexec:
+            return False
+        with self._temp_config_file(content) as tmp_path:
+            res = subprocess.run([pkexec, "cp", tmp_path, conf_file], capture_output=True, timeout=30)
             return res.returncode == 0
-        return True
 
     def _ensure_linux_apache_integration(self) -> bool:
         if sys.platform == 'win32':
@@ -800,9 +826,9 @@ class ApacheManager(BaseService):
 
         safe_extra = extra_dir.replace('\\', '/')
         content = (
-            f"# VyloServe Auto-Generated Configuration\\n"
-            f"IncludeOptional \\\"{safe_extra}/{CONF_PHP_PROXY_NAME}\\\"\\n"
-            f"IncludeOptional \\\"{safe_extra}/{CONF_VHOSTS_NAME}\\\"\\n"
+            f"# VyloServe Auto-Generated Configuration\n"
+            f'IncludeOptional "{safe_extra}/{CONF_PHP_PROXY_NAME}"\n'
+            f'IncludeOptional "{safe_extra}/{CONF_VHOSTS_NAME}"\n'
         )
 
         pkexec = shutil.which("pkexec")
