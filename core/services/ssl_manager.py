@@ -1,6 +1,5 @@
 import os
 import sys
-import ctypes
 from typing import Tuple
 
 from core.utils.system_utils import get_project_root, run_silent_command
@@ -62,13 +61,69 @@ class SslManager:
 
         return self._resolve_portable_linux_openssl(apache_path)
 
+    def _run_elevated_certutil_windows(self, cert_path: str) -> bool:
+        """
+        Menjalankan instalasi sertifikat ke root store menggunakan ShellExecuteExW native
+        dengan flag SEE_MASK_NOCLOSEPROCESS dan WaitForSingleObject agar eksekusi sinkron dan deterministik.
+        """
+        import ctypes
+        from ctypes import wintypes
+
+        SEE_MASK_NOCLOSEPROCESS = 0x00000040
+        INFINITE = 0xFFFFFFFF
+
+        class SHELLEXECUTEINFOW(ctypes.Structure):
+            _fields_ = [
+                ('cbSize', wintypes.DWORD),
+                ('fMask', wintypes.ULONG),
+                ('hwnd', wintypes.HWND),
+                ('lpVerb', wintypes.LPCWSTR),
+                ('lpFile', wintypes.LPCWSTR),
+                ('lpParameters', wintypes.LPCWSTR),
+                ('lpDirectory', wintypes.LPCWSTR),
+                ('nShow', ctypes.c_int),
+                ('hInstApp', wintypes.HINSTANCE),
+                ('lpIDList', wintypes.LPVOID),
+                ('lpClass', wintypes.LPCWSTR),
+                ('hkeyClass', wintypes.HKEY),
+                ('dwHotKey', wintypes.DWORD),
+                ('hIconOrMonitor', wintypes.HANDLE),
+                ('hProcess', wintypes.HANDLE)
+            ]
+
+        try:
+            params = f'-addstore -f "Root" "{cert_path}"'
+            sei = SHELLEXECUTEINFOW()
+            sei.cbSize = ctypes.sizeof(SHELLEXECUTEINFOW)
+            sei.fMask = SEE_MASK_NOCLOSEPROCESS
+            sei.hwnd = None
+            sei.lpVerb = "runas"
+            sei.lpFile = "certutil.exe"
+            sei.lpParameters = params
+            sei.lpDirectory = None
+            sei.nShow = 0  # SW_HIDE
+
+            success = ctypes.windll.shell32.ShellExecuteExW(ctypes.byref(sei))
+            if not success or not sei.hProcess:
+                return False
+
+            ctypes.windll.kernel32.WaitForSingleObject(sei.hProcess, INFINITE)
+            exit_code = wintypes.DWORD()
+            ctypes.windll.kernel32.GetExitCodeProcess(sei.hProcess, ctypes.byref(exit_code))
+            ctypes.windll.kernel32.CloseHandle(sei.hProcess)
+            return exit_code.value == 0
+        except Exception:
+            return False
+
     def _trust_ca_in_system_store(self) -> bool:
-        from unittest.mock import MagicMock
-        is_win_or_mock = (sys.platform == 'win32') or isinstance(getattr(getattr(getattr(ctypes, 'windll', None), 'shell32', None), 'ShellExecuteW', None), MagicMock)
-        if is_win_or_mock:
-            cmd = f'certutil -addstore -f "Root" "{self.ca_crt}"'
-            result = ctypes.windll.shell32.ShellExecuteW(None, "runas", "cmd.exe", f"/c {cmd}", None, 0)
-            if result > 32:
+        if sys.platform == 'win32':
+            # Daftarkan ke store LocalMachine dengan hak elevated Administrator secara sinkron.
+            # Jangan jalankan 'certutil -user -addstore' tanpa elevasi karena memicu popup modal
+            # Win32 Security Warning yang menggantung background process.
+            self._run_elevated_certutil_windows(self.ca_crt)
+
+            # Verifikasi ketersediaan di store OS
+            if self.is_ca_installed():
                 self.api.emit_log(MSG_CA_TRUSTED_SUCCESS, "success")
                 return True
             self.api.emit_log(MSG_CA_UAC_DENIED, "error")
@@ -80,8 +135,9 @@ class SslManager:
             copy_res = subprocess.run([pkexec, "cp", self.ca_crt, LINUX_CA_CERT_DEST])
             if copy_res.returncode == 0:
                 subprocess.run([pkexec, "update-ca-certificates"])
-                self.api.emit_log(MSG_CA_TRUSTED_SUCCESS, "success")
-                return True
+                if self.is_ca_installed():
+                    self.api.emit_log(MSG_CA_TRUSTED_SUCCESS, "success")
+                    return True
         self.api.emit_log(MSG_CA_UAC_DENIED, "error")
         return False
 
@@ -118,11 +174,26 @@ class SslManager:
             return False
 
     def is_ca_installed(self) -> bool:
-        """Mengecek apakah VyloServe Root CA sudah dipercaya di trust store OS"""
+        """Mengecek apakah VyloServe Root CA sudah dipercaya di trust store OS (Machine atau User)"""
         if sys.platform == 'win32':
             try:
-                res = run_silent_command(['certutil', '-store', 'root', 'VyloServe Local Root CA'])
-                return res.returncode == 0 and 'VyloServe Local Root CA' in (res.stdout or '')
+                # 1. Periksa store Root LocalMachine
+                res_mach = run_silent_command(['certutil', '-store', 'root', 'VyloServe Local Root CA'])
+                if res_mach.returncode == 0 and 'VyloServe Local Root CA' in (res_mach.stdout or ''):
+                    return True
+
+                # 2. Periksa store Root CurrentUser
+                res_user = run_silent_command(['certutil', '-user', '-store', 'root', 'VyloServe Local Root CA'])
+                if res_user.returncode == 0 and 'VyloServe Local Root CA' in (res_user.stdout or ''):
+                    return True
+
+                # 3. Verifikasi langsung integritas rantai trust berkas CA jika ada di disk
+                if os.path.exists(self.ca_crt):
+                    res_verify = run_silent_command(['certutil', '-verify', self.ca_crt])
+                    if res_verify.returncode == 0:
+                        return True
+
+                return False
             except Exception:
                 return False
         else:
@@ -135,6 +206,7 @@ class SslManager:
                 if not self.setup_root_ca():
                     return {"status": "error", "message": "backend.ssl.ca_generate_failed"}
 
+            self.api.emit_log("backend.ssl.requesting_uac", "warn")
             if self._trust_ca_in_system_store():
                 return {"status": "success", "message": MSG_CA_TRUSTED_SUCCESS}
             return {"status": "error", "message": MSG_CA_UAC_DENIED}

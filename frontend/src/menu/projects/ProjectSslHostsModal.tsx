@@ -17,6 +17,11 @@ export interface SslHostEntry {
     readonly domain: string;
     readonly target_ip: string;
     readonly is_mapped: boolean;
+    readonly project_type?: string;
+    readonly proxy_port?: number | null;
+    readonly php_version?: string | null;
+    readonly ssl_ready?: boolean;
+    readonly cert_path?: string;
 }
 
 interface SslHostsData {
@@ -37,9 +42,18 @@ interface SslHostsData {
 interface SslHostsTableBodyProps {
     readonly isLoading: boolean;
     readonly entries: readonly SslHostEntry[];
+    readonly isCaInstalled: boolean;
+    readonly onCopyEntry: (entry: SslHostEntry) => void;
+    readonly onOpenBrowser: (domain: string) => void;
 }
 
-function SslHostsTableBody({ isLoading, entries }: SslHostsTableBodyProps) {
+function SslHostsTableBody({
+    isLoading,
+    entries,
+    isCaInstalled,
+    onCopyEntry,
+    onOpenBrowser,
+}: SslHostsTableBodyProps) {
     const { t } = useTranslation();
     if (isLoading) {
         return (
@@ -48,7 +62,8 @@ function SslHostsTableBody({ isLoading, entries }: SslHostsTableBodyProps) {
                     <tr key={`loading-row-${i}`}>
                         <td className="py-3 px-3.5"><Skeleton className="h-3.5 w-32" /></td>
                         <td className="py-3 px-3.5"><Skeleton className="h-3.5 w-20" /></td>
-                        <td className="py-3 px-3.5 text-right"><Skeleton className="h-5 rounded-full w-16 ml-auto" /></td>
+                        <td className="py-3 px-3.5"><Skeleton className="h-3.5 w-24" /></td>
+                        <td className="py-3 px-3.5 text-right"><Skeleton className="h-5 rounded-full w-14 ml-auto" /></td>
                     </tr>
                 ))}
             </>
@@ -58,8 +73,18 @@ function SslHostsTableBody({ isLoading, entries }: SslHostsTableBodyProps) {
     if (entries.length === 0) {
         return (
             <tr>
-                <td colSpan={3} className="py-8 text-center text-slate-400">
-                    {t('projects.ssl_hosts.no_project_domains', 'No project domains configured yet.')}
+                <td colSpan={4} className="py-10 px-4 text-center">
+                    <div className="flex flex-col items-center justify-center max-w-sm mx-auto">
+                        <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mb-3">
+                            <span className="material-symbols-outlined text-[26px]">dns</span>
+                        </div>
+                        <h4 className="text-sm font-semibold text-slate-900 dark:text-white mb-1">
+                            {t('projects.ssl_hosts.no_project_domains_title', 'No Project Domains Configured')}
+                        </h4>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+                            {t('projects.ssl_hosts.no_project_domains_desc', 'Every time you create a project with a custom domain (e.g. myapp.test), it will automatically be mapped to 127.0.0.1 in the system hosts file and certified with local SSL.')}
+                        </p>
+                    </div>
                 </td>
             </tr>
         );
@@ -67,46 +92,108 @@ function SslHostsTableBody({ isLoading, entries }: SslHostsTableBodyProps) {
 
     return (
         <>
-            {entries.map((entry) => (
-                <tr
-                    key={entry.id || entry.domain}
-                    className={`transition-colors ${
-                        entry.is_mapped
-                            ? 'hover:bg-slate-50/50 dark:hover:bg-slate-900/30'
-                            : 'bg-rose-50/40 dark:bg-rose-950/20 hover:bg-rose-50/70 dark:hover:bg-rose-950/30'
-                    }`}
-                >
-                    <td className="py-2.5 px-3.5">
-                        <div className="flex flex-col">
-                            <span className="font-mono font-semibold text-slate-900 dark:text-white">
-                                {entry.domain}
-                            </span>
-                            {entry.name && (
-                                <span className="text-[11px] text-slate-400">
-                                    {entry.name}
+            {entries.map((entry) => {
+                const isSslFullyReady = Boolean(entry.ssl_ready && isCaInstalled);
+                return (
+                    <tr
+                        key={entry.id || entry.domain}
+                        className={`transition-colors ${
+                            entry.is_mapped
+                                ? 'hover:bg-slate-50/50 dark:hover:bg-slate-900/30'
+                                : 'bg-rose-50/40 dark:bg-rose-950/20 hover:bg-rose-50/70 dark:hover:bg-rose-950/30'
+                        }`}
+                    >
+                        <td className="py-2.5 px-3.5">
+                            <div className="flex flex-col">
+                                <span className="font-mono font-semibold text-slate-900 dark:text-white">
+                                    {entry.domain}
                                 </span>
-                            )}
-                        </div>
-                    </td>
-                    <td className="py-2.5 px-3.5 font-mono text-slate-600 dark:text-slate-300">
-                        {entry.target_ip || '127.0.0.1'}
-                    </td>
-                    <td className="py-2.5 px-3.5 text-right">
-                        <span
-                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
-                                entry.is_mapped
-                                    ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
-                                    : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
-                            }`}
-                        >
-                            <span className={`w-1.5 h-1.5 rounded-full ${entry.is_mapped ? 'bg-emerald-500' : 'bg-rose-500'}`} />
-                            {entry.is_mapped
-                                ? t('projects.ssl_hosts.hosts_status_mapped', 'Mapped')
-                                : t('projects.ssl_hosts.hosts_status_unmapped', 'Not Mapped')}
-                        </span>
-                    </td>
-                </tr>
-            ))}
+                                <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
+                                    {entry.name && (
+                                        <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate max-w-[140px]" title={entry.name}>
+                                            {entry.name}
+                                        </span>
+                                    )}
+                                    {entry.project_type && (
+                                        <span className="px-1.5 py-0.2 rounded text-[10px] font-mono uppercase bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                                            {entry.project_type === 'php' && entry.php_version ? `PHP ${entry.php_version}` : entry.project_type}
+                                            {entry.proxy_port ? ` :${entry.proxy_port}` : ''}
+                                        </span>
+                                    )}
+                                </div>
+                            </div>
+                        </td>
+                        <td className="py-2.5 px-3.5">
+                            <div className="flex flex-col gap-0.5">
+                                <span className="font-mono text-slate-600 dark:text-slate-300">
+                                    {entry.target_ip || '127.0.0.1'}
+                                </span>
+                                <span
+                                    className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-semibold w-fit border ${
+                                        entry.is_mapped
+                                            ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                                            : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
+                                    }`}
+                                >
+                                    <span className={`w-1.5 h-1.5 rounded-full ${entry.is_mapped ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                                    {entry.is_mapped
+                                        ? t('projects.ssl_hosts.hosts_status_mapped', 'Mapped')
+                                        : t('projects.ssl_hosts.hosts_status_unmapped', 'Not Mapped')}
+                                </span>
+                            </div>
+                        </td>
+                        <td className="py-2.5 px-3.5">
+                            <div className="flex flex-col gap-0.5">
+                                {(() => {
+                                    let badgeClass = 'bg-slate-500/10 text-slate-500 dark:text-slate-400 border-slate-500/20';
+                                    let badgeIcon = 'lock_open';
+                                    let badgeLabel = t('projects.ssl_hosts.ssl_missing', 'Cert Missing');
+                                    if (isSslFullyReady) {
+                                        badgeClass = 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20';
+                                        badgeIcon = 'lock';
+                                        badgeLabel = t('projects.ssl_hosts.ssl_ready', 'HTTPS Ready');
+                                    } else if (entry.ssl_ready) {
+                                        badgeClass = 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20';
+                                        badgeIcon = 'lock_clock';
+                                        badgeLabel = t('projects.ssl_hosts.ssl_ca_untrusted', 'CA Untrusted');
+                                    }
+                                    return (
+                                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold w-fit border ${badgeClass}`}>
+                                            <span className="material-symbols-outlined text-[13px]">{badgeIcon}</span>
+                                            {badgeLabel}
+                                        </span>
+                                    );
+                                })()}
+                                <span className="text-[10px] font-mono text-slate-400">
+                                    Port 443 (TLS)
+                                </span>
+                            </div>
+                        </td>
+                        <td className="py-2.5 px-3.5 text-right">
+                            <div className="flex items-center justify-end gap-1">
+                                <button
+                                    type="button"
+                                    onClick={() => onOpenBrowser(entry.domain)}
+                                    title={t('projects.ssl_hosts.btn_open_browser', 'Test HTTPS in Browser')}
+                                    aria-label={t('projects.ssl_hosts.btn_open_browser', 'Test HTTPS in Browser')}
+                                    className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-primary hover:text-primary/80 rounded-lg transition-colors cursor-pointer"
+                                >
+                                    <span className="material-symbols-outlined text-[17px]">open_in_new</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => onCopyEntry(entry)}
+                                    title={t('projects.ssl_hosts.copy_entry', 'Copy Hosts Entry')}
+                                    aria-label={t('projects.ssl_hosts.copy_entry', 'Copy Hosts Entry')}
+                                    className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg transition-colors cursor-pointer"
+                                >
+                                    <span className="material-symbols-outlined text-[17px]">content_copy</span>
+                                </button>
+                            </div>
+                        </td>
+                    </tr>
+                );
+            })}
         </>
     );
 }
@@ -144,6 +231,15 @@ export default function ProjectSslHostsModal({ isOpen, onClose }: ProjectSslHost
             if (!isMountedRef.current || overviewRequestIdRef.current !== requestId) return;
             if (res?.status === 'success') {
                 setOverview(res);
+            } else {
+                showToastRef.current(
+                    tRef.current(
+                        res?.message || 'projects.fetch_projects_error',
+                        'Failed to load SSL & hosts data.',
+                        res?.args || {}
+                    ) as string,
+                    'error'
+                );
             }
         } catch {
             if (!isMountedRef.current || overviewRequestIdRef.current !== requestId) return;
@@ -174,6 +270,11 @@ export default function ProjectSslHostsModal({ isOpen, onClose }: ProjectSslHost
             const isSuccess = res?.status === 'success';
             showToast(t(res?.message || (isSuccess ? 'backend.ssl.ca_trusted_success' : 'backend.ssl.ca_uac_denied'), res?.args || {}) as string, isSuccess ? 'success' : 'error');
             await fetchOverview();
+            if (isSuccess) {
+                setTimeout(() => {
+                    fetchOverview();
+                }, 400);
+            }
         } catch (e: any) {
             if (!isMountedRef.current) return;
             showToast(e?.message || t('projects.ssl_hosts.install_ca_failed', 'Failed to install Root CA'), 'error');
@@ -211,6 +312,24 @@ export default function ProjectSslHostsModal({ isOpen, onClose }: ProjectSslHost
         }
     };
 
+    const handleOpenBrowser = (domain: string) => {
+        if (!domain) return;
+        const url = `https://${domain}`;
+        const api = (window as any).pywebview?.api;
+        if (api?.open_browser) {
+            api.open_browser(url);
+        } else {
+            window.open(url, '_blank');
+        }
+    };
+
+    const handleCopyEntry = async (entry: SslHostEntry) => {
+        const text = `${entry.target_ip || '127.0.0.1'} ${entry.domain}`;
+        if (await copyToClipboard(text)) {
+            showToast(t('common.copied_to_clipboard', 'Copied to clipboard'), 'info');
+        }
+    };
+
     const isCaInstalled = Boolean(overview?.ca?.installed);
     const entries = overview?.hosts?.entries || [];
     const mappedCount = entries.filter((e) => e.is_mapped).length;
@@ -223,7 +342,7 @@ export default function ProjectSslHostsModal({ isOpen, onClose }: ProjectSslHost
             onClose={onClose}
             icon="verified_user"
             title={t('projects.ssl_hosts.title', 'SSL Root CA & Hosts Inspector')}
-            maxWidthClass="max-w-3xl"
+            maxWidthClass="max-w-4xl"
             customFooter={
                 <div className="flex items-center justify-between w-full px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 rounded-b-xl">
                     <Button
@@ -393,17 +512,24 @@ export default function ProjectSslHostsModal({ isOpen, onClose }: ProjectSslHost
                         </div>
                     )}
 
-                    <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-2xs max-h-[300px] overflow-y-auto custom-scrollbar">
+                    <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-2xs max-h-[340px] overflow-y-auto custom-scrollbar">
                         <table className="w-full text-left border-collapse text-xs">
                             <thead className="sticky top-0 z-10">
                                 <tr className="bg-slate-50 dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800 text-slate-500 font-medium backdrop-blur-xs">
-                                    <th className="py-2.5 px-3.5">{t('projects.ssl_hosts.hosts_domain_col', 'Project & Domain')}</th>
-                                    <th className="py-2.5 px-3.5">{t('projects.ssl_hosts.hosts_ip_col', 'Target IP')}</th>
-                                    <th className="py-2.5 px-3.5 text-right">{t('projects.ssl_hosts.hosts_status_col', 'Mapping Status')}</th>
+                                    <th className="py-2.5 px-3.5">{t('projects.ssl_hosts.col_domain', 'Domain & Project')}</th>
+                                    <th className="py-2.5 px-3.5">{t('projects.ssl_hosts.col_hosts', 'Local DNS (Hosts)')}</th>
+                                    <th className="py-2.5 px-3.5">{t('projects.ssl_hosts.col_ssl', 'SSL Certificate')}</th>
+                                    <th className="py-2.5 px-3.5 text-right">{t('projects.ssl_hosts.col_actions', 'Actions')}</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 bg-white dark:bg-slate-950">
-                                <SslHostsTableBody isLoading={isLoading} entries={entries} />
+                                <SslHostsTableBody
+                                    isLoading={isLoading}
+                                    entries={entries}
+                                    isCaInstalled={isCaInstalled}
+                                    onOpenBrowser={handleOpenBrowser}
+                                    onCopyEntry={handleCopyEntry}
+                                />
                             </tbody>
                         </table>
                     </div>

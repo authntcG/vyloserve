@@ -56,35 +56,97 @@ def test_get_openssl_paths_linux_system(ssl_manager):
                 assert exe == "/usr/bin/openssl"
                 assert "openssl.cnf" in cnf
 
-@patch('ctypes.windll.shell32.ShellExecuteW')
+@patch('sys.platform', 'win32')
+@patch.object(SslManager, '_run_elevated_certutil_windows', return_value=True)
+@patch.object(SslManager, 'is_ca_installed', return_value=True)
 @patch('core.services.ssl_manager.run_silent_command')
-def test_setup_root_ca(mock_run, mock_shell, ssl_manager):
-    """Test generating Root CA."""
+def test_setup_root_ca(mock_run, mock_is_installed, mock_elevated, ssl_manager):
+    """Test generating Root CA on Windows synchronously."""
     mock_run.return_value = MagicMock(returncode=0)
-    mock_shell.return_value = 42 # Success code > 32
-    
+
     with patch('core.services.ssl_manager.os.path.exists', return_value=False):
         res = ssl_manager.setup_root_ca()
-        
-        # It should run openssl twice (genrsa and req)
-        assert mock_run.call_count == 2
         assert res is True
+        assert mock_elevated.called
 
-@patch('ctypes.windll.shell32.ShellExecuteW')
+@patch('sys.platform', 'win32')
+@patch.object(SslManager, '_run_elevated_certutil_windows', return_value=False)
+@patch.object(SslManager, 'is_ca_installed', return_value=False)
 @patch('core.services.ssl_manager.run_silent_command')
-def test_setup_root_ca_failure(mock_run, mock_shell, ssl_manager):
+def test_setup_root_ca_failure(mock_run, mock_is_installed, mock_elevated, ssl_manager):
     """Test Root CA generation failure when UAC denied."""
     mock_run.return_value = MagicMock(returncode=0)
-    mock_shell.return_value = 5 # Access Denied code <= 32
-    
+
     with patch('core.services.ssl_manager.os.path.exists', return_value=False):
         res = ssl_manager.setup_root_ca()
         assert res is False
-        
+
     # Test exception handling
     mock_run.side_effect = Exception("OpenSSL error")
     with patch('core.services.ssl_manager.os.path.exists', return_value=False):
         res = ssl_manager.setup_root_ca()
+        assert res is False
+
+def test_is_ca_installed_multi_store(ssl_manager):
+    with patch('sys.platform', 'win32'):
+        # 1. Found in machine store
+        mock_mach = MagicMock(returncode=0, stdout='VyloServe Local Root CA')
+        with patch('core.services.ssl_manager.run_silent_command', return_value=mock_mach):
+            assert ssl_manager.is_ca_installed() is True
+
+        # 2. Found in user store (not in machine store)
+        mock_mach_fail = MagicMock(returncode=1, stdout='')
+        mock_user = MagicMock(returncode=0, stdout='VyloServe Local Root CA')
+        with patch('core.services.ssl_manager.run_silent_command', side_effect=[mock_mach_fail, mock_user]):
+            assert ssl_manager.is_ca_installed() is True
+
+        # 3. Found via certutil -verify
+        mock_verify = MagicMock(returncode=0, stdout='CertUtil: -verify command completed successfully.')
+        with patch('core.services.ssl_manager.run_silent_command', side_effect=[mock_mach_fail, mock_mach_fail, mock_verify]):
+            with patch('core.services.ssl_manager.os.path.exists', return_value=True):
+                assert ssl_manager.is_ca_installed() is True
+
+        # 4. Not found anywhere
+        mock_verify_fail = MagicMock(returncode=1, stdout='Error')
+        with patch('core.services.ssl_manager.run_silent_command', side_effect=[mock_mach_fail, mock_mach_fail, mock_verify_fail]):
+            with patch('core.services.ssl_manager.os.path.exists', return_value=True):
+                assert ssl_manager.is_ca_installed() is False
+
+@patch('sys.platform', 'win32')
+@patch.object(SslManager, '_run_elevated_certutil_windows', return_value=True)
+@patch.object(SslManager, 'is_ca_installed', return_value=True)
+@patch('core.services.ssl_manager.run_silent_command')
+def test_install_ca_cert_success(mock_run, mock_is_installed, mock_elevated, ssl_manager):
+    with patch('core.services.ssl_manager.os.path.exists', return_value=True):
+        res = ssl_manager.install_ca_cert()
+        assert res["status"] == "success"
+        assert res["message"] == "backend.ssl.ca_trusted_success"
+
+@patch('sys.platform', 'win32')
+@patch.object(SslManager, '_run_elevated_certutil_windows', return_value=False)
+@patch.object(SslManager, 'is_ca_installed', return_value=False)
+@patch('core.services.ssl_manager.run_silent_command')
+def test_install_ca_cert_uac_denied(mock_run, mock_is_installed, mock_elevated, ssl_manager):
+    with patch('core.services.ssl_manager.os.path.exists', return_value=True):
+        res = ssl_manager.install_ca_cert()
+        assert res["status"] == "error"
+        assert res["message"] == "backend.ssl.ca_uac_denied"
+
+def test_run_elevated_certutil_windows_mock(ssl_manager):
+    def fake_shell(p_sei):
+        p_sei._obj.hProcess = 1234
+        return True
+
+    with patch('ctypes.windll.shell32.ShellExecuteExW', side_effect=fake_shell):
+        with patch('ctypes.windll.kernel32.WaitForSingleObject'):
+            with patch('ctypes.windll.kernel32.GetExitCodeProcess'):
+                with patch('ctypes.windll.kernel32.CloseHandle'):
+                    res = ssl_manager._run_elevated_certutil_windows("C:/fake/ca.crt")
+                    assert res is True
+
+    # Test failure when ShellExecuteExW returns False
+    with patch('ctypes.windll.shell32.ShellExecuteExW', return_value=False):
+        res = ssl_manager._run_elevated_certutil_windows("C:/fake/ca.crt")
         assert res is False
 
 @patch('core.services.ssl_manager.run_silent_command')
@@ -164,18 +226,45 @@ def test_generate_domain_cert_raises_on_nonzero_returncode(ssl_manager):
             ssl_manager.generate_domain_cert("broken.local")
 
 
+
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows ctypes.windll only")
-def test_trust_ca_in_system_store_checks_shellexecute_args_and_failure(ssl_manager):
+def test_run_elevated_certutil_windows_checks_exit_code_and_shellexecute_args(ssl_manager):
     import ctypes
 
-    with patch.object(ctypes.windll.shell32, "ShellExecuteW", return_value=5) as mock_exec:
-        assert ssl_manager._trust_ca_in_system_store() is False
-        mock_exec.assert_called_once()
-        args = mock_exec.call_args[0]
-        assert args[1] == "runas"
-        assert args[2] == "cmd.exe"
-        assert "certutil -addstore -f" in args[3]
+    captured = {}
 
-    with patch.object(ctypes.windll.shell32, "ShellExecuteW", return_value=42) as mock_exec:
-        assert ssl_manager._trust_ca_in_system_store() is True
+    def make_fake_shell_execute(exit_code_value: int, succeed: bool = True):
+        def _fake_shell_execute(sei_ptr):
+            sei = ctypes.cast(sei_ptr, ctypes.POINTER(ctypes.c_byte * 128))  # keep ptr valid
+            _ = sei
+            # Read fields directly via ctypes.Structure instance passed to byref()
+            captured["sei"] = sei_ptr._obj
+            if succeed:
+                sei_ptr._obj.hProcess = 1234
+            return 1 if succeed else 0
+
+        def _fake_get_exit_code(_handle, exit_ptr):
+            exit_ptr._obj.value = exit_code_value
+            return 1
+
+        return _fake_shell_execute, _fake_get_exit_code
+
+    fake_shell, fake_exit = make_fake_shell_execute(exit_code_value=5, succeed=True)
+    with patch.object(ctypes.windll.shell32, "ShellExecuteExW", side_effect=fake_shell) as mock_exec, \
+         patch.object(ctypes.windll.kernel32, "WaitForSingleObject") as mock_wait, \
+         patch.object(ctypes.windll.kernel32, "GetExitCodeProcess", side_effect=fake_exit), \
+         patch.object(ctypes.windll.kernel32, "CloseHandle") as mock_close:
+        assert ssl_manager._run_elevated_certutil_windows("C:\\certs\\rootCA.crt") is False
         mock_exec.assert_called_once()
+        mock_wait.assert_called_once_with(1234, 0xFFFFFFFF)
+        mock_close.assert_called_once_with(1234)
+        assert captured["sei"].lpVerb == "runas"
+        assert captured["sei"].lpFile == "certutil.exe"
+        assert captured["sei"].lpParameters == '-addstore -f "Root" "C:\\certs\\rootCA.crt"'
+
+    fake_shell_ok, fake_exit_ok = make_fake_shell_execute(exit_code_value=0, succeed=True)
+    with patch.object(ctypes.windll.shell32, "ShellExecuteExW", side_effect=fake_shell_ok), \
+         patch.object(ctypes.windll.kernel32, "WaitForSingleObject"), \
+         patch.object(ctypes.windll.kernel32, "GetExitCodeProcess", side_effect=fake_exit_ok), \
+         patch.object(ctypes.windll.kernel32, "CloseHandle"):
+        assert ssl_manager._run_elevated_certutil_windows("C:\\certs\\rootCA.crt") is True

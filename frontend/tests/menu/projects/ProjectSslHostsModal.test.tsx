@@ -23,6 +23,10 @@ const mockOverviewData = {
         domain: 'laravel.test',
         target_ip: '127.0.0.1',
         is_mapped: true,
+        project_type: 'php',
+        php_version: '8.2',
+        ssl_ready: true,
+        cert_path: 'C:/vyloserve/data/ssl/laravel.test.crt',
       },
       {
         id: 'proj_2',
@@ -30,6 +34,10 @@ const mockOverviewData = {
         domain: 'react.test',
         target_ip: '127.0.0.1',
         is_mapped: false,
+        project_type: 'node',
+        proxy_port: 3000,
+        ssl_ready: false,
+        cert_path: null,
       },
     ],
   },
@@ -49,6 +57,9 @@ describe('ProjectSslHostsModal Component', () => {
           status: 'success',
           message: 'backend.project.hosts_all_synced',
         }),
+        open_browser: vi.fn().mockResolvedValue({
+          status: 'success',
+        }),
       },
     };
   });
@@ -57,17 +68,38 @@ describe('ProjectSslHostsModal Component', () => {
     delete (window as any).pywebview;
   });
 
-  it('renders modal with trusted CA status and project host domains', async () => {
+  it('renders modal with trusted CA status and enhanced diagnostic columns', async () => {
     renderWithToast(<ProjectSslHostsModal isOpen={true} onClose={vi.fn()} />);
 
     await waitFor(() => {
+      // CA Information
       expect(screen.getByText('VyloServe Local Root CA')).toBeInTheDocument();
       expect(screen.getByText('Trusted by OS')).toBeInTheDocument();
+
+      // Table diagnostic headers
+      expect(screen.getByText('Domain & Project')).toBeInTheDocument();
+      expect(screen.getByText('Local DNS (Hosts)')).toBeInTheDocument();
+      expect(screen.getByText('SSL Certificate')).toBeInTheDocument();
+      expect(screen.getByText('Actions')).toBeInTheDocument();
+
+      // Project rows and domains
       expect(screen.getByText('laravel.test')).toBeInTheDocument();
+      expect(screen.getByText('Laravel Blog')).toBeInTheDocument();
+      expect(screen.getByText('PHP 8.2')).toBeInTheDocument();
+
       expect(screen.getByText('react.test')).toBeInTheDocument();
+      expect(screen.getByText('React App')).toBeInTheDocument();
+      expect(screen.getByText(/node :3000/i)).toBeInTheDocument();
+
+      // DNS mapping status
       expect(screen.getByText('Mapped')).toBeInTheDocument();
       expect(screen.getByText('Not Mapped')).toBeInTheDocument();
-      // Verifies the overview status summary badge
+
+      // SSL Certificate badges
+      expect(screen.getByText('HTTPS Ready')).toBeInTheDocument();
+      expect(screen.getByText('Cert Missing')).toBeInTheDocument();
+
+      // Overview status summary badge
       expect(screen.getByText(/needs_sync|Needs Sync/i)).toBeInTheDocument();
     });
 
@@ -129,7 +161,44 @@ describe('ProjectSslHostsModal Component', () => {
     }
   });
 
-  it('displays untrusted badge when Root CA is not installed', async () => {
+  it('copies hosts mapping entry to clipboard when clicking copy hosts entry button', async () => {
+    const user = userEvent.setup();
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: writeTextMock },
+      configurable: true,
+      writable: true,
+    });
+
+    renderWithToast(<ProjectSslHostsModal isOpen={true} onClose={vi.fn()} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('laravel.test')).toBeInTheDocument();
+    });
+
+    const copyEntryButtons = screen.getAllByTitle(/Copy Hosts Entry/i);
+    expect(copyEntryButtons.length).toBeGreaterThanOrEqual(1);
+    await user.click(copyEntryButtons[0]);
+
+    expect(writeTextMock).toHaveBeenCalledWith('127.0.0.1 laravel.test');
+  });
+
+  it('launches browser with HTTPS domain on clicking test browser button', async () => {
+    const user = userEvent.setup();
+    renderWithToast(<ProjectSslHostsModal isOpen={true} onClose={vi.fn()} />);
+
+    await waitFor(() => {
+      expect(screen.getByText('laravel.test')).toBeInTheDocument();
+    });
+
+    const openBrowserButtons = screen.getAllByTitle(/Test HTTPS in Browser/i);
+    expect(openBrowserButtons.length).toBeGreaterThanOrEqual(1);
+    await user.click(openBrowserButtons[0]);
+
+    expect((window as any).pywebview.api.open_browser).toHaveBeenCalledWith('https://laravel.test');
+  });
+
+  it('displays CA Untrusted badge when domain cert exists but Root CA is not installed', async () => {
     (window as any).pywebview.api.get_ssl_hosts_overview.mockResolvedValueOnce({
       ...mockOverviewData,
       ca: { ...mockOverviewData.ca, installed: false },
@@ -139,6 +208,7 @@ describe('ProjectSslHostsModal Component', () => {
 
     await waitFor(() => {
       expect(screen.getByText('Not Trusted')).toBeInTheDocument();
+      expect(screen.getByText('CA Untrusted')).toBeInTheDocument();
     });
   });
 
@@ -181,6 +251,48 @@ describe('ProjectSslHostsModal Component', () => {
     expect((window as any).pywebview.api.get_ssl_hosts_overview).toHaveBeenCalledTimes(2);
   });
 
+  it('renders educational empty state without create project button when no domains configured', async () => {
+    (window as any).pywebview.api.get_ssl_hosts_overview.mockResolvedValueOnce({
+      ...mockOverviewData,
+      hosts: {
+        ...mockOverviewData.hosts,
+        entries: [],
+      },
+    });
+
+    renderWithToast(
+      <ProjectSslHostsModal
+        isOpen={true}
+        onClose={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/No Project Domains Configured/i)).toBeInTheDocument();
+    });
+
+    // Ensures "Create New Project" button is completely removed from the technical inspector
+    expect(screen.queryByText(/Create New Project/i)).not.toBeInTheDocument();
+  });
+
+  it('shows error toast when get_ssl_hosts_overview returns error status', async () => {
+    (window as any).pywebview.api.get_ssl_hosts_overview.mockResolvedValueOnce({
+      status: 'error',
+      message: 'projects.fetch_projects_error',
+    });
+
+    renderWithToast(
+      <ProjectSslHostsModal
+        isOpen={true}
+        onClose={vi.fn()}
+      />
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText(/Failed to load SSL & hosts data/i)).toBeInTheDocument();
+    });
+  });
+
   it('ignores stale get_ssl_hosts_overview response when reopening rapidly', async () => {
     let resolveSlow!: (val: typeof mockOverviewData) => void;
     const slowOverview = new Promise<typeof mockOverviewData>((resolve) => {
@@ -190,14 +302,14 @@ describe('ProjectSslHostsModal Component', () => {
       ...mockOverviewData,
       hosts: {
         ...mockOverviewData.hosts,
-        entries: [{ id: 'proj_new', name: 'Fresh App', domain: 'fresh.test', target_ip: '127.0.0.1', is_mapped: true }],
+        entries: [{ id: 'proj_new', name: 'Fresh App', domain: 'fresh.test', target_ip: '127.0.0.1', is_mapped: true, project_type: 'php', php_version: '8.2', ssl_ready: false, cert_path: '' }],
       },
     };
     const staleOverview = {
       ...mockOverviewData,
       hosts: {
         ...mockOverviewData.hosts,
-        entries: [{ id: 'proj_old', name: 'Stale App', domain: 'stale.test', target_ip: '127.0.0.1', is_mapped: true }],
+        entries: [{ id: 'proj_old', name: 'Stale App', domain: 'stale.test', target_ip: '127.0.0.1', is_mapped: true, project_type: 'php', php_version: '8.2', ssl_ready: false, cert_path: '' }],
       },
     };
 
