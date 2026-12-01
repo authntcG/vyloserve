@@ -477,9 +477,9 @@ export default function SettingsModals({ activeModal, defaultTab = 'general', on
                 maxWidthClass="sm:w-[720px] md:w-[820px] lg:w-[880px] max-w-[calc(100vw-2rem)]"
                 bodyPaddingClass="p-0"
             >
-                <div className="flex flex-row h-[70vh] min-h-[450px] max-h-[600px] bg-white dark:bg-slate-900 rounded-b-lg overflow-hidden">
+                <div className="flex flex-row h-[70vh] min-h-[450px] max-h-[600px] rounded-b-lg overflow-hidden">
                     {/* VERTICAL SIDEBAR TABS */}
-                    <div className="w-56 bg-slate-50 dark:bg-slate-950 border-r border-slate-200 dark:border-slate-800 p-3 flex flex-col gap-1 shrink-0 overflow-y-auto">
+                    <div className="w-56 bg-slate-100/50 dark:bg-slate-950/35 border-r border-slate-200 dark:border-slate-800 p-3 flex flex-col gap-1 shrink-0 overflow-y-auto">
                         <button 
                             type="button" 
                             onClick={() => setActiveTab('general')}

@@ -165,4 +165,14 @@ describe('Modal', () => {
         );
         expect(modalBox).toHaveClass('sm:w-[720px]', 'md:w-[820px]', 'max-w-[calc(100vw-2rem)]');
     });
+
+    it('applies glass-backdrop class to the backdrop overlay button', () => {
+        render(
+            <Modal isOpen={true} onClose={vi.fn()} title="Backdrop Modal">
+                <div>Modal body</div>
+            </Modal>
+        );
+        const backdropBtn = screen.getByLabelText('Close');
+        expect(backdropBtn).toHaveClass('glass-backdrop');
+    });
 });

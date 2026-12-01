@@ -568,4 +568,18 @@ describe('SettingsModals', () => {
         });
         confirmSpy.mockRestore();
     });
+
+    it('does not override .glass-modal with solid bg-white or dark:bg-slate-900 on the settings body container', () => {
+        render(<SettingsModals activeModal="settings" onClose={vi.fn()} />);
+        const dialog = screen.getByRole('dialog');
+        const bodyContainer = dialog.querySelector('.flex.flex-row.h-\\[70vh\\]');
+        expect(bodyContainer).not.toBeNull();
+        expect(bodyContainer).not.toHaveClass('bg-white');
+        expect(bodyContainer).not.toHaveClass('dark:bg-slate-900');
+
+        const tabSidebar = bodyContainer?.firstElementChild;
+        expect(tabSidebar).not.toBeNull();
+        expect(tabSidebar).not.toHaveClass('bg-slate-50');
+        expect(tabSidebar).not.toHaveClass('dark:bg-slate-950');
+    });
 });

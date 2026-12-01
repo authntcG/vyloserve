@@ -93,7 +93,7 @@ export default function Modal({
             {/* OVERLAY DENGAN ANIMASI OPACITY */}
             <button
                 type="button"
-                className={`absolute inset-0 bg-slate-950/70 backdrop-blur-sm transition-opacity duration-250 ease-out outline-none ${isVisible ? 'opacity-100' : 'opacity-0'}`}
+                className={`absolute inset-0 bg-slate-950/70 glass-backdrop transition-opacity duration-250 ease-out outline-none ${isVisible ? 'opacity-100' : 'opacity-0'}`}
                 onClick={(e) => {
                     e.stopPropagation();
                     if (!isLoading && isVisible) onClose();

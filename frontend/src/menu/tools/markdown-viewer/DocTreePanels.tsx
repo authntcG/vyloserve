@@ -232,7 +232,7 @@ export function DocPeekOverlay({
                     <button
                         type="button"
                         aria-label={t('tools.docs_reader.close_peek_drawer', 'Close peek drawer')}
-                        className={`fixed inset-0 bg-black/25 backdrop-blur-[1px] z-40 transition-opacity duration-300 cursor-default border-0 p-0 ${
+                        className={`fixed inset-0 bg-black/25 glass-backdrop z-40 transition-opacity duration-300 cursor-default border-0 p-0 ${
                             isPeeking ? 'opacity-100 pointer-events-auto' : 'opacity-0 pointer-events-none'
                         }`}
                         onClick={onClosePeek}
