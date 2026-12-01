@@ -11,6 +11,7 @@ interface TerminalTabBarProps {
     readonly onCloseTab: (sessionId: string) => void;
     readonly onNewTab: (shellId?: string) => void;
     readonly actionsSlot?: React.ReactNode;
+    readonly isLightTheme?: boolean;
 }
 
 const TAB_COLOR_MAP: Record<string, string> = {
@@ -28,7 +29,8 @@ export default function TerminalTabBar({
     onSelectTab,
     onCloseTab,
     onNewTab,
-    actionsSlot
+    actionsSlot,
+    isLightTheme = false
 }: TerminalTabBarProps) {
     const { t } = useTranslation();
     const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -114,7 +116,9 @@ export default function TerminalTabBar({
                                 onClick={() => onSelectTab(session.id)}
                                 className={`group flex items-center gap-2 px-3 py-1.5 rounded-t-lg text-xs font-medium cursor-pointer transition-colors max-w-[180px] border-t border-x shrink-0 ${
                                     isActive
-                                        ? "bg-[#090d16] text-white border-slate-700 shadow-sm"
+                                        ? isLightTheme
+                                            ? "bg-surface text-slate-900 border-slate-300 shadow-sm"
+                                            : "bg-slate-950 text-slate-100 border-slate-700 shadow-sm"
                                         : "bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 border-transparent hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-200"
                                 }`}
                             >
@@ -209,7 +213,7 @@ export default function TerminalTabBar({
                         left: panelPosition.left,
                         zIndex: 9999
                     }}
-                    className="w-48 bg-white dark:bg-slate-800 rounded-lg shadow-2xl border border-slate-200 dark:border-slate-700 py-1 select-none animate-in fade-in zoom-in-95"
+                    className="w-48 glass-overlay rounded-lg shadow-2xl py-1 select-none animate-in fade-in zoom-in-95"
                 >
                     <div className="px-3 py-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
                         {t('tools.terminal.shell_selector')}

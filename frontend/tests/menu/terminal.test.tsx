@@ -609,4 +609,72 @@ describe("Terminal Components & Main View", () => {
             );
         });
     });
+
+    it("uses theme-aware tokens on TerminalTabBar active tab, shell selector portal, and TerminalToolbar", () => {
+        const sessions: TerminalSession[] = [
+            {
+                id: "s1",
+                shell_id: "powershell",
+                title: "PowerShell",
+                cwd: "D:\\Projects",
+                isClosed: false,
+                isCustomEnv: false,
+            } as TerminalSession,
+        ];
+
+        const { rerender } = render(
+            <TerminalTabBar
+                sessions={sessions}
+                activeSessionId="s1"
+                availableShells={mockShells}
+                onSelectTab={vi.fn()}
+                onCloseTab={vi.fn()}
+                onNewTab={vi.fn()}
+                isLightTheme={false}
+            />
+        );
+
+        const darkTab = screen.getByRole("tab", { selected: true });
+        expect(darkTab).toHaveClass("bg-slate-950", "text-slate-100");
+        expect(darkTab).not.toHaveClass("bg-[#090d16]");
+
+        // Open shell selector dropdown portal
+        const shellMenuBtn = screen.getByRole("button", { name: /shell_selector/i });
+        fireEvent.click(shellMenuBtn);
+        const shellHeader = screen.getByText("tools.terminal.shell_selector");
+        expect(shellHeader.parentElement).toHaveClass("glass-overlay");
+        expect(shellHeader.parentElement).not.toHaveClass("bg-white");
+
+        rerender(
+            <TerminalTabBar
+                sessions={sessions}
+                activeSessionId="s1"
+                availableShells={mockShells}
+                onSelectTab={vi.fn()}
+                onCloseTab={vi.fn()}
+                onNewTab={vi.fn()}
+                isLightTheme={true}
+            />
+        );
+
+        const lightTab = screen.getByRole("tab", { selected: true });
+        expect(lightTab).toHaveClass("bg-surface", "text-slate-900");
+
+        const { container: toolbarContainer } = render(
+            <TerminalToolbar activeSession={sessions[0]} onClear={vi.fn()} />
+        );
+        expect(toolbarContainer.firstElementChild).toHaveClass("dark:bg-slate-950");
+        expect(toolbarContainer.firstElementChild).not.toHaveClass("dark:bg-[#090d16]");
+    });
+
+    it("uses bg-slate-950 or bg-surface on TerminalMain container instead of bg-[#090d16] or bg-white", async () => {
+        const { container } = render(<TerminalMain isActive={true} />);
+        await waitFor(() => {
+            expect((window as any).pywebview.api.create_terminal_session).toHaveBeenCalledTimes(1);
+        });
+        const terminalBox = container.querySelector(".rounded-lg.border.shadow-xl") as HTMLElement;
+        expect(terminalBox).toBeInTheDocument();
+        expect(terminalBox).toHaveClass("bg-slate-950");
+        expect(terminalBox).not.toHaveClass("bg-[#090d16]");
+    });
 });
