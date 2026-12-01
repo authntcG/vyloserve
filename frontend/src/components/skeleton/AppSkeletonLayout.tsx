@@ -76,14 +76,14 @@ export default function AppSkeletonLayout() {
                                     <Skeleton className="h-3.5 w-64 rounded" />
                                 </div>
                             </div>
-                            <div role="status" aria-busy="true" aria-live="polite" className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
+                            <div role="status" aria-busy="true" aria-live="polite" className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-xs">
                                 <span aria-hidden="true" className="material-symbols-outlined animate-spin text-primary text-[18px]">sync</span>
                                 <span className="text-xs text-slate-500 font-medium">{t('common.connecting_engine')}</span>
                             </div>
                         </div>
 
                         {/* Suggestions banner wireframe */}
-                        <div className="h-[58px] p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs flex items-center gap-3">
+                        <div className="h-[58px] p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-surface dark:bg-slate-900 shadow-xs flex items-center gap-3">
                             <Skeleton className="w-6 h-6 rounded-full shrink-0" />
                             <Skeleton className="h-4 w-72 rounded" />
                         </div>
@@ -91,7 +91,7 @@ export default function AppSkeletonLayout() {
                         {/* Grid 2:1 for GlobalControlPanel & SystemResourcesCard (lg:h-[300px]) */}
                         <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:h-[300px]">
                             {/* GlobalControlPanel Wireframe */}
-                            <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-xs flex flex-col gap-6 relative overflow-hidden h-full">
+                            <div className="lg:col-span-2 bg-surface dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-xs flex flex-col gap-6 relative overflow-hidden h-full">
                                 <div className="flex justify-between items-start gap-4 shrink-0">
                                     <div className="flex flex-col gap-1.5">
                                         <Skeleton className="h-5 w-48 rounded" />
@@ -122,7 +122,7 @@ export default function AppSkeletonLayout() {
                             </div>
 
                             {/* SystemResourcesCard Wireframe */}
-                            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-xs flex flex-col gap-5 h-full shrink-0">
+                            <div className="bg-surface dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-xs flex flex-col gap-5 h-full shrink-0">
                                 <div className="flex flex-col gap-1.5">
                                     <Skeleton className="h-5 w-36 rounded" />
                                     <Skeleton className="h-3 w-48 rounded" />
@@ -149,7 +149,7 @@ export default function AppSkeletonLayout() {
                             </div>
                             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
                                 {[1, 2, 3, 4].map((item) => (
-                                    <div key={item} className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex flex-col gap-4">
+                                    <div key={item} className="bg-surface dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-xs flex flex-col gap-4">
                                         <div className="flex items-start justify-between">
                                             <div className="flex flex-col gap-1.5 w-3/4">
                                                 <Skeleton className="h-4 w-3/4 rounded" />
@@ -169,7 +169,7 @@ export default function AppSkeletonLayout() {
                 </main>
 
                 {/* Bottom LogsPanel Wireframe */}
-                <div className="flex-none min-h-0 relative border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950">
+                <div className="flex-none min-h-0 relative border-t border-slate-200 dark:border-slate-800 bg-surface dark:bg-slate-950">
                     <div className="h-9 px-4 flex items-center justify-between border-b border-slate-200 dark:border-slate-800">
                         <div className="flex items-center gap-2">
                             <Skeleton className="w-4 h-4 rounded" />

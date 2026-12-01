@@ -98,7 +98,7 @@ function SelectTrigger({ id, buttonRef, isOpen, disabled, loading, loadingText, 
     const isSm = size === 'sm';
     if (loading) {
         return (
-            <div className={`border border-slate-200/80 dark:border-white/[0.09] bg-white/70 dark:bg-white/[0.04] backdrop-blur-sm rounded-md flex items-center gap-2 ${isSm ? 'h-[32px] px-2.5 text-xs' : 'h-[42px] px-3 text-sm'}`}>
+            <div className={`border border-slate-200/80 dark:border-white/[0.09] bg-surface dark:bg-white/[0.04] rounded-md flex items-center gap-2 ${isSm ? 'h-[32px] px-2.5 text-xs' : 'h-[42px] px-3 text-sm'}`}>
                 <span aria-hidden="true" className="material-symbols-outlined animate-spin text-slate-400 text-sm">sync</span>
                 <span className={`${isSm ? 'text-xs' : 'text-sm'} text-slate-500`}>{loadingText}</span>
             </div>
@@ -117,7 +117,7 @@ function SelectTrigger({ id, buttonRef, isOpen, disabled, loading, loadingText, 
             disabled={isDisabled}
             aria-haspopup="listbox"
             aria-expanded={isOpen}
-            className={`w-full ${isSm ? 'h-[32px] px-2.5 text-xs' : 'h-[38px] px-3 text-sm'} bg-white/70 dark:bg-white/[0.04] backdrop-blur-sm text-slate-900 dark:text-slate-100 rounded-md outline-none transition-colors border flex justify-between items-center ${isOpen ? 'border-primary ring-1 ring-primary' : 'border-slate-200/80 dark:border-white/[0.09]'} ${isDisabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+            className={`w-full ${isSm ? 'h-[32px] px-2.5 text-xs' : 'h-[38px] px-3 text-sm'} bg-surface dark:bg-white/[0.04] text-slate-900 dark:text-slate-100 rounded-md outline-none transition-colors border flex justify-between items-center ${isOpen ? 'border-primary ring-1 ring-primary' : 'border-slate-200/80 dark:border-white/[0.09]'} ${isDisabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
         >
             <span className="flex items-center gap-2 truncate pr-2">
                 {!isError && <OptionSwatches swatches={swatches} />}
@@ -197,7 +197,7 @@ function SelectPanel<T extends string>({
     highlightedIndex, emptyText, isTruncated, truncatedText, searchInputRef,
 }: SelectPanelProps<T>) {
     return (
-        <div className="w-full glass-modal rounded-md shadow-xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
+        <div className="w-full glass-overlay rounded-md shadow-xl overflow-hidden animate-in fade-in slide-in-from-top-2 duration-200">
             {searchable && (
                 <div className="p-2 border-b border-slate-200/70 dark:border-white/[0.07]">
                     <div className="relative">
@@ -208,7 +208,7 @@ function SelectPanel<T extends string>({
                             placeholder={searchPlaceholder}
                             value={searchQuery}
                             onChange={(e) => onSearchChange(e.target.value)}
-                            className="w-full bg-white/70 dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/[0.09] rounded-lg py-1.5 pl-8 pr-3 text-xs outline-none focus:border-primary transition-colors text-slate-900 dark:text-slate-100"
+                            className="w-full bg-surface dark:bg-white/[0.05] border border-slate-200/80 dark:border-white/[0.09] rounded-lg py-1.5 pl-8 pr-3 text-xs outline-none focus:border-primary transition-colors text-slate-900 dark:text-slate-100"
                         />
                     </div>
                 </div>

@@ -105,7 +105,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
                 disabled={disabled}
                 readOnly={readOnly}
                 value={value}
-                className={`w-full rounded-md border bg-white/70 dark:bg-white/[0.04] backdrop-blur-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed transition-colors ${fontClass} ${sizeConfig.input} ${paddingLeftClass} ${paddingRightClass} ${borderFocusClass}`}
+                className={`w-full rounded-md border bg-surface dark:bg-white/[0.04] text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed transition-colors ${fontClass} ${sizeConfig.input} ${paddingLeftClass} ${paddingRightClass} ${borderFocusClass}`}
                 {...restProps}
             />
 

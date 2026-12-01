@@ -51,4 +51,11 @@ describe('ViewModeToggle', () => {
         expect(screen.getByRole('button', { name: 'Custom Table' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Custom Card' })).toBeInTheDocument();
     });
+
+    it('uses bg-surface instead of bg-white on the active toggle button', () => {
+        render(<ViewModeToggle mode="table" onChange={vi.fn()} />);
+        const tableBtn = screen.getByRole('button', { name: /table/i });
+        expect(tableBtn).toHaveClass('bg-surface');
+        expect(tableBtn).not.toHaveClass('bg-white');
+    });
 });

@@ -186,4 +186,11 @@ describe('FilterChips', () => {
             inline: 'nearest',
         });
     });
+
+    it('uses bg-surface instead of bg-white on unselected chips', () => {
+        render(<FilterChips items={testItems} selectedId="all" onChange={vi.fn()} />);
+        const phpChip = screen.getByRole('button', { name: /php/i });
+        expect(phpChip).toHaveClass('bg-surface');
+        expect(phpChip).not.toHaveClass('bg-white');
+    });
 });

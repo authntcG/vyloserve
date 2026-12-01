@@ -203,7 +203,7 @@ export default function LogsPanel() {
     };
 
     return (
-        <div ref={panelRef} className="bg-white/95 dark:bg-slate-900/95 border-t border-slate-200/80 dark:border-white/[0.08] p-4 flex flex-col gap-3 w-full relative">
+        <div ref={panelRef} className="bg-surface/95 dark:bg-slate-900/95 border-t border-slate-200/80 dark:border-white/[0.08] p-4 flex flex-col gap-3 w-full relative">
             {isExpanded && (
                 <button
                     type="button"

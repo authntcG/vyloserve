@@ -14,7 +14,7 @@ describe('Input Component', () => {
         expect(input.className).toContain('text-slate-900');
         expect(input.className).toContain('dark:text-slate-100');
         expect(input.className).toContain('rounded-md');
-        expect(input.className).toContain('bg-white/70');
+        expect(input.className).toContain('bg-surface');
         expect(input.className).toContain('dark:bg-white/[0.04]');
         expect(input.className).toContain('border-slate-200/80');
         expect(input.className).toContain('dark:border-white/[0.09]');
@@ -140,5 +140,12 @@ describe('Input Component', () => {
         expect(wrapper.className).toContain('inline-flex');
         expect(wrapper.className).toContain('custom-wrapper');
         expect(wrapper.className).toContain('w-24');
+    });
+
+    it('uses bg-surface without backdrop-blur-sm on the input element', () => {
+        render(<Input placeholder="Surface input" />);
+        const input = screen.getByPlaceholderText('Surface input');
+        expect(input).toHaveClass('bg-surface');
+        expect(input).not.toHaveClass('bg-white/70', 'backdrop-blur-sm');
     });
 });

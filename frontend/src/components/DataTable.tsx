@@ -117,7 +117,7 @@ export default function DataTable<T>({
     const hasToolbar = Boolean(title || subtitle || filters || search || headerActions || showDensityControl);
 
     return (
-        <div className={`w-full flex flex-col glass-panel rounded-lg border border-slate-200/80 dark:border-white/[0.08] shadow-xs overflow-hidden ${className}`}>
+        <div className={`w-full flex flex-col bg-surface dark:bg-slate-900/90 rounded-lg border border-slate-200/80 dark:border-white/[0.08] shadow-xs overflow-hidden ${className}`}>
             {/* Optional Header Toolbar */}
             {hasToolbar && (
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3 border-b border-slate-200/70 dark:border-white/[0.07] bg-slate-50/40 dark:bg-white/[0.02]">
@@ -145,7 +145,7 @@ export default function DataTable<T>({
                                     onChange={(e) => search.onChange(e.target.value)}
                                     placeholder={search.placeholder || t('common.search_placeholder', 'Search...')}
                                     aria-label={search.ariaLabel || search.placeholder || t('common.search', 'Search')}
-                                    className={`h-8 w-52 sm:w-64 md:w-72 pl-9 pr-8 text-xs rounded-md border border-slate-200/80 dark:border-white/[0.09] bg-white/70 dark:bg-white/[0.04] text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-colors ${
+                                    className={`h-8 w-52 sm:w-64 md:w-72 pl-9 pr-8 text-xs rounded-md border border-slate-200/80 dark:border-white/[0.09] bg-surface dark:bg-white/[0.04] text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-colors ${
                                         search.className || ''
                                     }`}
                                 />
@@ -176,7 +176,7 @@ export default function DataTable<T>({
                                     aria-label={t('common.density_compact')}
                                     className={`h-7 w-7 flex items-center justify-center rounded-md transition-colors ${
                                         activeDensity === 'compact'
-                                            ? 'bg-white dark:bg-white/[0.1] text-primary shadow-xs font-bold'
+                                            ? 'bg-surface dark:bg-white/[0.1] text-primary shadow-xs font-bold'
                                              : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
                                     }`}
                                 >
@@ -190,7 +190,7 @@ export default function DataTable<T>({
                                     aria-label={t('common.density_normal')}
                                     className={`h-7 w-7 flex items-center justify-center rounded-md transition-colors ${
                                         activeDensity === 'normal'
-                                            ? 'bg-white dark:bg-white/[0.1] text-primary shadow-xs font-bold'
+                                            ? 'bg-surface dark:bg-white/[0.1] text-primary shadow-xs font-bold'
                                             : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
                                     }`}
                                 >
@@ -204,7 +204,7 @@ export default function DataTable<T>({
                                     aria-label={t('common.density_relaxed')}
                                     className={`h-7 w-7 flex items-center justify-center rounded-md transition-colors ${
                                         activeDensity === 'relaxed'
-                                            ? 'bg-white dark:bg-white/[0.1] text-primary shadow-xs font-bold'
+                                            ? 'bg-surface dark:bg-white/[0.1] text-primary shadow-xs font-bold'
                                             : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
                                     }`}
                                 >

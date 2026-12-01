@@ -45,7 +45,7 @@ describe('DataTable', () => {
         expect(screen.getByText('9000')).toBeInTheDocument();
 
         const root = container.firstChild as HTMLElement;
-        expect(root).toHaveClass('rounded-lg', 'glass-panel', 'border-slate-200/80');
+        expect(root).toHaveClass('rounded-lg', 'bg-surface', 'border-slate-200/80');
         expect(root.className).toContain('dark:border-white/[0.08]');
 
         const cells = container.querySelectorAll('th, td');
@@ -220,5 +220,24 @@ describe('DataTable', () => {
         const clearBtn = screen.getByRole('button', { name: /clear/i });
         await user.click(clearBtn);
         expect(onSearchChange).toHaveBeenCalledWith('');
+    });
+
+    it('uses bg-surface instead of glass-panel on the table container and bg-surface on search/density controls', () => {
+        const { container } = render(
+            <DataTable
+                data={testData}
+                columns={testColumns}
+                keyExtractor={(item) => item.id}
+                search={{ value: '', onChange: vi.fn(), placeholder: 'Search rows...' }}
+                showDensityControl={true}
+            />
+        );
+        const root = container.firstElementChild as HTMLElement;
+        expect(root).toHaveClass('bg-surface');
+        expect(root).not.toHaveClass('glass-panel');
+
+        const searchInput = screen.getByPlaceholderText('Search rows...');
+        expect(searchInput).toHaveClass('bg-surface');
+        expect(searchInput).not.toHaveClass('bg-white/70');
     });
 });

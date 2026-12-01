@@ -283,10 +283,10 @@ describe('LogsPanel', () => {
         window.removeEventListener('vylo_system_logs_resize', resizeListener);
     });
 
-    it('uses high-contrast semi-solid background without backdrop-blur for crisp log readability', () => {
+    it('uses high-contrast semi-solid bg-surface without backdrop-blur for crisp log readability', () => {
         const { container } = render(<LogsPanel />);
         const panelEl = container.firstElementChild as HTMLElement;
-        expect(panelEl).toHaveClass('bg-white/95', 'dark:bg-slate-900/95');
+        expect(panelEl).toHaveClass('bg-surface/95', 'dark:bg-slate-900/95');
         expect(panelEl.className).not.toContain('backdrop-blur');
         expect(panelEl.className).not.toContain('glass-panel');
     });

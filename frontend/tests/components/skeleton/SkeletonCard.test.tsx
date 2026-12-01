@@ -32,4 +32,11 @@ describe('SkeletonCard', () => {
         const statusCards = screen.getAllByRole('status');
         expect(statusCards).toHaveLength(3);
     });
+
+    it('uses bg-surface instead of bg-white on skeleton cards', () => {
+        render(<SkeletonCard />);
+        const statusEl = screen.getByRole('status');
+        expect(statusEl).toHaveClass('bg-surface');
+        expect(statusEl).not.toHaveClass('bg-white');
+    });
 });
