@@ -27,12 +27,12 @@ describe('InfoBox', () => {
     });
 
     it.each([
-        ['info', 'bg-primary/10'],
-        ['warning', 'bg-amber-500/10'],
-        ['danger', 'bg-red-50'],
-    ] as const)('applies the %s tone box class', (tone, expectedClass) => {
+        ['info', 'bg-primary/10', 'border-primary/20'],
+        ['warning', 'bg-amber-500/10', 'border-amber-500/20'],
+        ['danger', 'bg-red-50', 'border-red-200'],
+    ] as const)('applies the %s tone box class with rounded-lg and border', (tone, expectedBgClass, expectedBorderClass) => {
         const { container } = render(<InfoBox tone={tone} icon="info">Text</InfoBox>);
-        expect(container.firstChild).toHaveClass(expectedClass);
+        expect(container.firstChild).toHaveClass('rounded-lg', expectedBgClass, expectedBorderClass);
     });
 
     it('defaults to the info tone when no tone is given', () => {

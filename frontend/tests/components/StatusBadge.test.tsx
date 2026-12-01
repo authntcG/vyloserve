@@ -22,6 +22,7 @@ describe('StatusBadge', () => {
 
     it('helper getStatusTheme matches variants correctly', () => {
         expect(getStatusTheme('ACTIVE').dot).toBe('bg-emerald-500');
+        expect(getStatusTheme('Aktif').dot).toBe('bg-emerald-500');
         expect(getStatusTheme('FAILED').dot).toBe('bg-red-500');
         expect(getStatusTheme('SYSTEM').dot).toBe('bg-primary');
         expect(getStatusTheme('OTHER').dot).toBe('bg-slate-400');

@@ -29,7 +29,7 @@ const testData: TestItem[] = [
 
 describe('DataTable', () => {
     it('renders table headers and rows accurately', () => {
-        render(
+        const { container } = render(
             <DataTable
                 data={testData}
                 columns={testColumns}
@@ -43,6 +43,17 @@ describe('DataTable', () => {
         expect(screen.getByText('PHP-FPM')).toBeInTheDocument();
         expect(screen.getByText('80')).toBeInTheDocument();
         expect(screen.getByText('9000')).toBeInTheDocument();
+
+        const root = container.firstChild as HTMLElement;
+        expect(root).toHaveClass('rounded-lg', 'glass-panel', 'border-slate-200/80');
+        expect(root.className).toContain('dark:border-white/[0.08]');
+
+        const cells = container.querySelectorAll('th, td');
+        expect(cells.length).toBeGreaterThan(0);
+        cells.forEach((cell) => {
+            expect(cell.className).not.toMatch(/backdrop-blur|backdrop-filter/);
+            expect((cell as HTMLElement).style.backdropFilter).toBe('');
+        });
     });
 
     it('renders optional toolbar title and header actions', () => {

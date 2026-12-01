@@ -181,7 +181,7 @@ export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
                     return (
                         <div
                             key={toast.id}
-                            className={`flex items-start gap-3 p-4 rounded-xl border shadow-lg pointer-events-auto w-80 max-w-full ${bgColor} ${toast.isClosing ? 'animate-toast-out' : 'animate-toast-in'}`}
+                            className={`flex items-start gap-3 p-4 rounded-md border shadow-lg pointer-events-auto w-80 max-w-full ${bgColor} ${toast.isClosing ? 'animate-toast-out' : 'animate-toast-in'}`}
                         >
                             <span className={`material-symbols-outlined shrink-0 ${iconColor}`} style={{ fontVariationSettings: "'FILL' 1" }}>
                                 {icon}

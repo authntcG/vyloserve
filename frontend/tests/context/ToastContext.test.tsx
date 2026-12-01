@@ -27,15 +27,17 @@ describe('ToastContext', () => {
         ['error', 'error'],
         ['warning', 'warning'],
         ['info', 'info'],
-    ] as const)('renders a %s toast with the matching icon', (type, expectedIcon) => {
+    ] as const)('renders a %s toast with the matching icon and rounded-md container', (type, expectedIcon) => {
         render(
             <ToastProvider>
                 <ToastTrigger message={`hello ${type}`} type={type} />
             </ToastProvider>
         );
 
-        expect(screen.getByText(`hello ${type}`)).toBeInTheDocument();
+        const messageEl = screen.getByText(`hello ${type}`);
+        expect(messageEl).toBeInTheDocument();
         expect(screen.getByText(expectedIcon)).toBeInTheDocument();
+        expect(messageEl.closest('.rounded-md')).toBeInTheDocument();
     });
 
     it('removes the toast automatically after the display timeout elapses', () => {

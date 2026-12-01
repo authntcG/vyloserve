@@ -11,7 +11,12 @@ export function getStatusTheme(statusText: string) {
     // 1. Tema Sukses/Aktif (Hijau) -- bg/border pakai opacity dari shade emerald-500 yang
     // theme-aware (BUKAN emerald-100/900 stok Tailwind, yang tidak punya --theme-* sama
     // sekali -- lihat docs/ui_consistency_guide.md § 1 & docs/known_bugs.md #42).
-    if (lowerText.includes('running') || lowerText.includes('active') || lowerText.includes('install')) {
+    if (
+        lowerText.includes('running') ||
+        lowerText.includes('active') ||
+        lowerText.includes('aktif') ||
+        lowerText.includes('install')
+    ) {
         return {
             badge: 'bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400 border-emerald-500/20 dark:border-emerald-500/30',
             dot: 'bg-emerald-500'

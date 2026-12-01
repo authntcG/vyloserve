@@ -29,7 +29,7 @@ describe('FilterChips', () => {
         expect(screen.getByText('Empty')).toBeInTheDocument();
     });
 
-    it('sets aria-pressed true on the selected chip and false on others', () => {
+    it('sets aria-pressed true on the selected chip and false on others with rounded-lg styling', () => {
         render(
             <FilterChips
                 items={testItems}
@@ -43,6 +43,8 @@ describe('FilterChips', () => {
 
         expect(phpChip).toHaveAttribute('aria-pressed', 'true');
         expect(allChip).toHaveAttribute('aria-pressed', 'false');
+        expect(phpChip).toHaveClass('rounded-lg');
+        expect(allChip).toHaveClass('rounded-lg');
     });
 
     it('calls onChange with the chip id when clicked', async () => {

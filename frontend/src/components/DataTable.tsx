@@ -117,10 +117,10 @@ export default function DataTable<T>({
     const hasToolbar = Boolean(title || subtitle || filters || search || headerActions || showDensityControl);
 
     return (
-        <div className={`w-full flex flex-col rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs overflow-hidden ${className}`}>
+        <div className={`w-full flex flex-col glass-panel rounded-lg border border-slate-200/80 dark:border-white/[0.08] shadow-xs overflow-hidden ${className}`}>
             {/* Optional Header Toolbar */}
             {hasToolbar && (
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-5 py-3 border-b border-slate-200/70 dark:border-white/[0.07] bg-slate-50/40 dark:bg-white/[0.02]">
                     {/* Left side: Title/Subtitle and/or Filters */}
                     <div className="flex items-center gap-3 flex-1 min-w-0">
                         {(title || subtitle) && (
@@ -145,7 +145,7 @@ export default function DataTable<T>({
                                     onChange={(e) => search.onChange(e.target.value)}
                                     placeholder={search.placeholder || t('common.search_placeholder', 'Search...')}
                                     aria-label={search.ariaLabel || search.placeholder || t('common.search', 'Search')}
-                                    className={`h-8 w-52 sm:w-64 md:w-72 pl-9 pr-8 text-xs rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-colors ${
+                                    className={`h-8 w-52 sm:w-64 md:w-72 pl-9 pr-8 text-xs rounded-md border border-slate-200/80 dark:border-white/[0.09] bg-white/70 dark:bg-white/[0.04] text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-colors ${
                                         search.className || ''
                                     }`}
                                 />
@@ -166,7 +166,7 @@ export default function DataTable<T>({
                         {showDensityControl && (
                             <div
                                 aria-label={t('common.density')}
-                                className="h-8 inline-flex items-center p-0.5 bg-slate-100 dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700/60 shrink-0"
+                                className="h-8 inline-flex items-center p-0.5 bg-slate-100/80 dark:bg-white/[0.05] rounded-md border border-slate-200/80 dark:border-white/[0.08] shrink-0"
                             >
                                 <button
                                     type="button"
@@ -176,7 +176,7 @@ export default function DataTable<T>({
                                     aria-label={t('common.density_compact')}
                                     className={`h-7 w-7 flex items-center justify-center rounded-md transition-colors ${
                                         activeDensity === 'compact'
-                                            ? 'bg-white dark:bg-slate-700 text-primary shadow-xs font-bold'
+                                            ? 'bg-white dark:bg-white/[0.1] text-primary shadow-xs font-bold'
                                              : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
                                     }`}
                                 >
@@ -190,7 +190,7 @@ export default function DataTable<T>({
                                     aria-label={t('common.density_normal')}
                                     className={`h-7 w-7 flex items-center justify-center rounded-md transition-colors ${
                                         activeDensity === 'normal'
-                                            ? 'bg-white dark:bg-slate-700 text-primary shadow-xs font-bold'
+                                            ? 'bg-white dark:bg-white/[0.1] text-primary shadow-xs font-bold'
                                             : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
                                     }`}
                                 >
@@ -204,7 +204,7 @@ export default function DataTable<T>({
                                     aria-label={t('common.density_relaxed')}
                                     className={`h-7 w-7 flex items-center justify-center rounded-md transition-colors ${
                                         activeDensity === 'relaxed'
-                                            ? 'bg-white dark:bg-slate-700 text-primary shadow-xs font-bold'
+                                            ? 'bg-white dark:bg-white/[0.1] text-primary shadow-xs font-bold'
                                             : 'text-slate-400 hover:text-slate-600 dark:hover:text-slate-200'
                                     }`}
                                 >
@@ -230,7 +230,7 @@ export default function DataTable<T>({
             <div className="w-full overflow-x-auto overflow-y-hidden">
                 <table className="w-full text-left border-collapse">
                     <thead>
-                        <tr className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/75 dark:bg-slate-800/40 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider">
+                        <tr className="border-b border-slate-200/70 dark:border-white/[0.07] bg-slate-50/50 dark:bg-white/[0.025] text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider">
                             {columns.map((col) => {
                                 const alignClass = ALIGN_CLASSES[col.align || 'left'];
                                 return (
@@ -246,7 +246,7 @@ export default function DataTable<T>({
                             })}
                         </tr>
                     </thead>
-                    <tbody className={`divide-y divide-slate-100 dark:divide-slate-800 ${isLoading && data.length > 0 ? 'opacity-60 pointer-events-none transition-opacity duration-150' : ''}`}>
+                    <tbody className={`divide-y divide-slate-100/80 dark:divide-white/[0.05] ${isLoading && data.length > 0 ? 'opacity-60 pointer-events-none transition-opacity duration-150' : ''}`}>
                         {isLoading && data.length === 0 && (
                             Array.from({ length: 5 }).map((_, rowIndex) => (
                                 <tr
@@ -280,7 +280,7 @@ export default function DataTable<T>({
                         {data.length > 0 && data.map((item, index) => (
                             <tr
                                 key={keyExtractor(item, index)}
-                                className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors"
+                                className="hover:bg-slate-100/50 dark:hover:bg-white/[0.03] transition-colors"
                             >
                                 {columns.map((col) => {
                                     const alignClass = ALIGN_CLASSES[col.align || 'left'];
