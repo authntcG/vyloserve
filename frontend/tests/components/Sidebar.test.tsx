@@ -490,6 +490,8 @@ describe('Sidebar', () => {
         expect(tooltip).toBeInTheDocument();
         expect(tooltip).toHaveClass('animate-vylo-pill-expand');
         expect(tooltip).toHaveTextContent('Git');
+        expect(tooltip.firstElementChild).toHaveClass('glass-overlay');
+        expect(tooltip.firstElementChild).not.toHaveClass('backdrop-blur-md');
 
         // Mouse leave dismisses tooltip
         fireEvent.mouseLeave(gitBtn);

@@ -152,7 +152,7 @@ export default function TableActionMenu({
                     }}
                     role="menu"
                     aria-label={resolvedAriaLabel}
-                    className={`bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-2xl py-1.5 animate-in fade-in zoom-in-95 duration-100 backdrop-blur-md ${menuClassName}`}
+                    className={`glass-overlay rounded-xl shadow-2xl py-1.5 animate-in fade-in zoom-in-95 duration-100 ${menuClassName}`}
                 >
                     {typeof children === 'function' ? children({ close: closeMenu }) : children}
                 </div>,

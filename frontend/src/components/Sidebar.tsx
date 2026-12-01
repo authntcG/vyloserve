@@ -106,10 +106,10 @@ function CollapsedHoverPill({ info, t }: CollapsedHoverPillProps) {
                 left: `${info.left + 8}px`,
             }}
         >
-            <div className={`flex items-center gap-2.5 px-3 py-1.5 rounded-xl backdrop-blur-md shadow-xl border whitespace-nowrap ${
+            <div className={`flex items-center gap-2.5 px-3 py-1.5 rounded-xl glass-overlay shadow-xl whitespace-nowrap ${
                 info.isSelected
-                    ? 'bg-surface/95 dark:bg-slate-900/95 border-primary/40 text-primary shadow-primary/5'
-                    : 'bg-surface/95 dark:bg-slate-900/95 border-slate-200/90 dark:border-slate-700/80 text-slate-800 dark:text-slate-100 shadow-slate-900/10 dark:shadow-black/40'
+                    ? 'border-primary/40 text-primary shadow-primary/5'
+                    : 'text-slate-800 dark:text-slate-100 shadow-slate-900/10 dark:shadow-black/40'
             }`}>
                 <span className="text-xs font-semibold tracking-wide">{info.label}</span>
                 {info.hasStatus && (

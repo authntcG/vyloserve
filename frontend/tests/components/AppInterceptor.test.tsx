@@ -73,6 +73,8 @@ describe('GlobalAppInterceptor', () => {
 
         const menu = screen.getByText('components.interceptor.copy_btn').closest('div')!;
         expect(menu).toHaveStyle({ top: '220px', left: '220px' });
+        expect(menu).toHaveClass('glass-overlay');
+        expect(menu).not.toHaveClass('bg-white', 'dark:bg-slate-800');
     });
 
     it('prefers the current text selection over the element text when copying', async () => {

@@ -123,7 +123,10 @@ describe('NotificationBell', () => {
         );
 
         await user.click(screen.getByRole('button', { name: /Notifications/ }));
-        expect(getHistoryList()).toBeInTheDocument();
+        const historyList = getHistoryList();
+        expect(historyList).toBeInTheDocument();
+        expect(historyList.parentElement).toHaveClass('glass-overlay');
+        expect(historyList.parentElement).not.toHaveClass('bg-white', 'dark:bg-slate-900');
 
         await user.click(screen.getByRole('button', { name: 'outside' }));
 

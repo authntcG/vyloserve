@@ -160,20 +160,20 @@ export function ToastProvider({ children }: Readonly<{ children: ReactNode }>) {
                     // shade yang theme-aware (primary/emerald-500/amber-500), BUKAN shade stok
                     // Tailwind seperti blue-200/emerald-800/amber-800 yang tidak punya --theme-*
                     // sama sekali. Error tetap merah statis sengaja (lihat docs/ui_consistency_guide.md §1).
-                    let bgColor = 'bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl border-primary/20 dark:border-primary/30 text-primary';
+                    let bgColor = 'glass-overlay border-primary/20 dark:border-primary/30 text-primary';
                     let icon = 'info';
                     let iconColor = 'text-primary';
 
                     if (toast.type === 'success') {
-                        bgColor = 'bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl border-emerald-500/20 dark:border-emerald-500/30 text-emerald-600 dark:text-emerald-400';
+                        bgColor = 'glass-overlay border-emerald-500/20 dark:border-emerald-500/30 text-emerald-600 dark:text-emerald-400';
                         icon = 'check_circle';
                         iconColor = 'text-emerald-500 dark:text-emerald-400';
                     } else if (toast.type === 'error') {
-                        bgColor = 'bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl border-red-200/50 dark:border-red-800/50 text-red-800 dark:text-red-300';
+                        bgColor = 'glass-overlay border-red-200/50 dark:border-red-800/50 text-red-800 dark:text-red-300';
                         icon = 'error';
                         iconColor = 'text-red-500 dark:text-red-400';
                     } else if (toast.type === 'warning') {
-                        bgColor = 'bg-white/70 dark:bg-slate-900/70 backdrop-blur-xl border-amber-500/20 dark:border-amber-500/30 text-amber-600 dark:text-amber-500';
+                        bgColor = 'glass-overlay border-amber-500/20 dark:border-amber-500/30 text-amber-600 dark:text-amber-500';
                         icon = 'warning';
                         iconColor = 'text-amber-500';
                     }

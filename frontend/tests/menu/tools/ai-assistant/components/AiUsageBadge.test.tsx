@@ -62,6 +62,8 @@ describe('AiUsageBadge', () => {
 
         const dialog = screen.getByRole('dialog', { name: /token usage/i });
         expect(dialog).toBeInTheDocument();
+        expect(dialog).toHaveClass('glass-overlay');
+        expect(dialog).not.toHaveClass('glass-modal');
         expect(screen.getByText(/1[.,]000\s+Tokens/)).toBeInTheDocument();
         expect(screen.getByText(/5[.,]000\s+Tokens/)).toBeInTheDocument();
 

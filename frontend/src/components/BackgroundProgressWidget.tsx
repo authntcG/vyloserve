@@ -39,7 +39,7 @@ export default function BackgroundProgressWidget({
                 }
             }}
             aria-label={displayTitle}
-            className="fixed bottom-6 right-6 w-80 text-left bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl rounded-xl p-4 z-50 flex flex-col gap-2 animate-in slide-in-from-bottom-5 fade-in duration-300 cursor-pointer hover:border-primary/50 transition-colors group"
+            className="fixed bottom-6 right-6 w-80 text-left glass-overlay shadow-2xl rounded-xl p-4 z-50 flex flex-col gap-2 animate-in slide-in-from-bottom-5 fade-in duration-300 cursor-pointer hover:border-primary/50 transition-colors group"
         >
             <div className="flex justify-between items-center mb-1">
                 <span className="text-xs font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">

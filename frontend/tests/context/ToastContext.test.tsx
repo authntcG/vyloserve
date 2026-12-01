@@ -432,4 +432,16 @@ describe('ToastContext native notification integration', () => {
             expect(showNative).toHaveBeenCalledWith('bg toast', 'error');
         });
     });
+
+    it('uses glass-overlay on toast containers while preserving type-specific border/text accents', () => {
+        render(
+            <ToastProvider>
+                <ToastTrigger message="overlay toast" type="success" />
+            </ToastProvider>
+        );
+        const toastEl = screen.getByText('overlay toast').closest('.rounded-md');
+        expect(toastEl).toHaveClass('glass-overlay');
+        expect(toastEl).toHaveClass('border-emerald-500/20');
+        expect(toastEl).not.toHaveClass('bg-white/70', 'backdrop-blur-xl');
+    });
 });

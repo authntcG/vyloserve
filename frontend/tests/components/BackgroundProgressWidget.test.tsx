@@ -95,4 +95,11 @@ describe('BackgroundProgressWidget', () => {
         expect(screen.getByRole('button', { name: 'common.cancel_install' })).toBeDisabled();
         expect(screen.getByText('progress_activity')).toBeInTheDocument();
     });
+
+    it('uses glass-overlay instead of solid bg-white on the floating progress widget', () => {
+        render(<BackgroundProgressWidget isOpen={true} progress={45} progressText="Downloading..." onRestore={vi.fn()} />);
+        const widget = screen.getByRole('button');
+        expect(widget).toHaveClass('glass-overlay');
+        expect(widget).not.toHaveClass('bg-white', 'dark:bg-slate-900');
+    });
 });

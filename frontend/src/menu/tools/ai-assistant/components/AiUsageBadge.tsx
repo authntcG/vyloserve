@@ -99,7 +99,7 @@ export default function AiUsageBadge({ compact = false, className = '' }: AiUsag
                 <div // NOSONAR typescript:S6819
                     role="dialog"
                     aria-label={t('ai.token_usage', 'Token Usage')}
-                    className="absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-lg glass-modal shadow-xl p-4 z-50 animate-in fade-in zoom-in-95 duration-150 m-0 block"
+                    className="absolute right-0 top-full mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-lg glass-overlay shadow-xl p-4 z-50 animate-in fade-in zoom-in-95 duration-150 m-0 block"
                 >
                     {/* Header */}
                     <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">

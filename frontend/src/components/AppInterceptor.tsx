@@ -176,7 +176,7 @@ export default function GlobalAppInterceptor() {
     return (
         <div
             ref={menuRef}
-            className="fixed z-[9999] bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg shadow-2xl overflow-hidden py-1 min-w-[160px] animate-in fade-in zoom-in-95 duration-100"
+            className="fixed z-[9999] glass-overlay rounded-lg shadow-2xl overflow-hidden py-1 min-w-[160px] animate-in fade-in zoom-in-95 duration-100"
             style={{ top: safeY, left: safeX }}
         >
             <button

@@ -350,4 +350,18 @@ describe('AiFloatingWidget', () => {
             nowSpy.mockRestore();
         }
     });
+
+    it('uses glass-overlay on the floating chat card and kebab menu popover', () => {
+        renderWidget({ activeScreen: 'dashboard' });
+
+        fireEvent.click(screen.getByRole('button', { name: /vyloserve copilot/i }));
+        const popup = screen.getByRole('textbox').closest('div[style*="position: fixed"]') as HTMLElement;
+        expect(popup).toHaveClass('glass-overlay');
+        expect(popup).not.toHaveClass('glass-modal');
+
+        fireEvent.click(screen.getByRole('button', { name: /more options/i }));
+        const menuPopover = screen.getByRole('button', { name: /open in full page/i }).closest('div.absolute') as HTMLElement;
+        expect(menuPopover).toHaveClass('glass-overlay');
+        expect(menuPopover).not.toHaveClass('glass-modal');
+    });
 });

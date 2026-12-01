@@ -464,7 +464,7 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
                         height: `${popupPos.height}px`,
                         zIndex: 65,
                     }}
-                    className={`flex flex-col rounded-lg shadow-2xl glass-modal overflow-hidden ${
+                    className={`flex flex-col rounded-lg shadow-2xl glass-overlay overflow-hidden ${
                         isDragging ? 'transition-none select-none pointer-events-none' : 'animate-in fade-in zoom-in-95 duration-200'
                     }`}
                 >
@@ -513,7 +513,7 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
                                 />
 
                                 {isMenuOpen && (
-                                    <div className="absolute right-0 mt-1.5 w-64 glass-modal rounded-lg shadow-xl py-1 z-30 animate-in fade-in zoom-in-95 duration-150">
+                                    <div className="absolute right-0 mt-1.5 w-64 glass-overlay rounded-lg shadow-xl py-1 z-30 animate-in fade-in zoom-in-95 duration-150">
                                         {/* Quick Model Switcher inside Menu */}
                                         <div className="px-3 py-2.5 border-b border-slate-100 dark:border-slate-800/80">
                                             <label htmlFor="ai-floating-model-select" className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1.5">

@@ -153,7 +153,7 @@ export default function NotificationBell() {
                 <div
                     ref={panelRef}
                     style={{ position: 'fixed', bottom: panelPosition.bottom, left: panelPosition.left, width: PANEL_WIDTH, zIndex: 1000 }}
-                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200"
+                    className="glass-overlay rounded-xl shadow-xl overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-200"
                 >
                     <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100 dark:border-slate-800">
                         <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{t('components.notifications.title', 'Notifications')}</h3>

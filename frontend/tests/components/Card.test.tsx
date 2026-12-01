@@ -43,11 +43,14 @@ describe('Card', () => {
         expect(screen.getByText('Running').className).not.toMatch(/\bbg-emerald-100\b|\btext-emerald-800\b|\bdark:bg-emerald-900\b/);
     });
 
-    it('renders dropdownActions inside the dropdown menu when provided', () => {
+    it('renders dropdownActions inside the dropdown menu with glass-overlay when provided', () => {
         render(
             <Card title="X" dropdownActions={<button type="button">Delete</button>}>content</Card>
         );
-        expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+        const deleteBtn = screen.getByRole('button', { name: 'Delete' });
+        expect(deleteBtn).toBeInTheDocument();
+        expect(deleteBtn.parentElement).toHaveClass('glass-overlay');
+        expect(deleteBtn.parentElement).not.toHaveClass('bg-white', 'dark:bg-slate-800');
     });
 
     it('renders footerActions when provided', () => {
