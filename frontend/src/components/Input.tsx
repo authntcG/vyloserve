@@ -82,7 +82,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
 
     const borderFocusClass = error
         ? 'border-red-500 dark:border-red-500 focus:ring-1 focus:ring-red-500 focus:border-red-500'
-        : 'border-slate-300 dark:border-slate-700 focus:ring-1 focus:ring-primary focus:border-primary';
+        : 'border-slate-200/80 dark:border-white/[0.09] focus:ring-1 focus:ring-primary focus:border-primary';
 
     const fontClass = mono ? 'font-mono' : 'font-sans';
 
@@ -105,7 +105,7 @@ const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
                 disabled={disabled}
                 readOnly={readOnly}
                 value={value}
-                className={`w-full rounded-lg border bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed transition-colors ${fontClass} ${sizeConfig.input} ${paddingLeftClass} ${paddingRightClass} ${borderFocusClass}`}
+                className={`w-full rounded-md border bg-white/70 dark:bg-white/[0.04] backdrop-blur-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none disabled:opacity-60 disabled:cursor-not-allowed transition-colors ${fontClass} ${sizeConfig.input} ${paddingLeftClass} ${paddingRightClass} ${borderFocusClass}`}
                 {...restProps}
             />
 

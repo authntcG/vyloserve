@@ -34,7 +34,7 @@ export default function Card({
     const fallbackUpdateBadge = 'bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-500 border-amber-500/20 dark:border-amber-500/30';
 
     return (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col gap-4 shadow-sm hover:shadow-md transition-shadow duration-200 group vylo-fade-in">
+        <div className="glass-panel rounded-lg p-4 sm:p-5 flex flex-col gap-3.5 transition-all duration-200 group vylo-fade-in">
 
             {/* Header & Status dalam file Card.tsx */}
             <div className="flex justify-between items-start gap-4">

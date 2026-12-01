@@ -20,13 +20,25 @@ describe('Select', () => {
         expect(screen.getByRole('button', { name: /MySQL 8\.0/ })).toBeInTheDocument();
     });
 
+    it('renders translucent rounded-md trigger and glass-modal rounded-md dropdown panel', async () => {
+        const user = userEvent.setup();
+        render(<Select options={OPTIONS} value={null} onChange={vi.fn()} placeholder="Select version" />);
+
+        const trigger = screen.getByRole('button', { name: /Select version/ });
+        expect(trigger).toHaveClass('rounded-md', 'bg-white/70', 'dark:bg-white/[0.04]', 'border-slate-200/80', 'dark:border-white/[0.09]');
+
+        await user.click(trigger);
+        const listbox = screen.getByRole('listbox');
+        expect(listbox.parentElement).toHaveClass('glass-modal', 'rounded-md');
+    });
+
     it('highlights the selected option using the theme-aware primary token, not a hardcoded blue', async () => {
         const user = userEvent.setup();
         render(<Select options={OPTIONS} value="mysql80" onChange={vi.fn()} placeholder="Select version" />);
         await user.click(screen.getByRole('button', { name: /MySQL 8\.0/ }));
 
         const selectedOption = screen.getByRole('option', { name: 'MySQL 8.0' });
-        expect(selectedOption).toHaveClass('bg-primary/10', 'dark:bg-primary/20', 'text-primary');
+        expect(selectedOption).toHaveClass('bg-primary/15', 'text-primary');
         expect(selectedOption.className).not.toMatch(/\bbg-blue-|\btext-blue-/);
     });
 

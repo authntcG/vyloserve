@@ -3,11 +3,12 @@ import { render, screen } from '../test-utils';
 import Card from '../../src/components/Card';
 
 describe('Card', () => {
-    it('renders the title and children', () => {
-        render(<Card title="Apache Web"><span>child-content</span></Card>);
+    it('renders the title and children with glass-panel and rounded-lg surface', () => {
+        const { container } = render(<Card title="Apache Web"><span>child-content</span></Card>);
 
         expect(screen.getByText('Apache Web')).toBeInTheDocument();
         expect(screen.getByText('child-content')).toBeInTheDocument();
+        expect(container.firstChild).toHaveClass('glass-panel', 'rounded-lg');
     });
 
     it('renders no status badge when status is not provided', () => {

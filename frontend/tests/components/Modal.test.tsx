@@ -145,7 +145,7 @@ describe('Modal', () => {
 
         const dialog = screen.getByRole('dialog');
         const modalBox = dialog.querySelector('.relative.w-full');
-        expect(modalBox).toHaveClass('sm:w-[500px]');
+        expect(modalBox).toHaveClass('glass-modal', 'rounded-lg', 'sm:w-[500px]');
 
         // Body wrapper must include min-w-0 and overflow-x-hidden to prevent horizontal clipping
         const bodyWrapper = modalBox?.querySelector('.overflow-y-auto');

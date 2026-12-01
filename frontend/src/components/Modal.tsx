@@ -19,6 +19,7 @@ export interface ModalProps {
     readonly customFooter?: ReactNode;
     readonly customHeader?: ReactNode;
     readonly bodyPaddingClass?: string;
+    readonly bodyHeightClass?: string;
 }
 
 export default function Modal({
@@ -37,7 +38,8 @@ export default function Modal({
     maxWidthClass = 'sm:w-[500px]',
     customFooter,
     customHeader,
-    bodyPaddingClass = 'p-6'
+    bodyPaddingClass = 'p-6',
+    bodyHeightClass = 'max-h-[72vh]',
 }: ModalProps) {
     const { t } = useTranslation();
     const [isRendered, setIsRendered] = useState(isOpen);
@@ -100,10 +102,10 @@ export default function Modal({
             />
 
             {/* KOTAK MODAL DENGAN ANIMASI SCALE, SLIDE & OPACITY */}
-            <div className={`relative w-full ${maxWidthClass} bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-2xl flex flex-col transition-[transform,opacity] duration-250 ease-out ${isVisible ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-95 translate-y-3'} overflow-hidden`}>
+            <div className={`relative w-full ${maxWidthClass} glass-modal rounded-lg flex flex-col transition-[transform,opacity] duration-250 ease-out ${isVisible ? 'opacity-100 scale-100 translate-y-0' : 'opacity-0 scale-95 translate-y-3'} overflow-hidden`}>
                 
                 {customHeader || (
-                    <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 rounded-t-xl">
+                    <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200/70 dark:border-white/[0.07] rounded-t-lg">
                         <div className="flex items-center gap-3">
                             <span className={`material-symbols-outlined ${isDanger || isDestructive ? 'text-red-500' : 'text-slate-700 dark:text-slate-300'}`}>{icon}</span>
                             <h3 className="text-lg font-semibold text-slate-900 dark:text-white">{title}</h3>
@@ -119,12 +121,12 @@ export default function Modal({
                     </div>
                 )}
 
-                <div className={`${bodyPaddingClass} flex flex-col gap-6 max-h-[70vh] overflow-y-auto min-w-0 overflow-x-hidden`}>
+                <div className={`${bodyPaddingClass} ${bodyHeightClass} flex flex-col gap-6 overflow-y-auto min-w-0 overflow-x-hidden`}>
                     {children}
                 </div>
 
                 {customFooter || (
-                    <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 rounded-b-xl">
+                    <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-200/70 dark:border-white/[0.07] rounded-b-lg">
                         <Button variant="secondary" onClick={onClose} disabled={isLoading}>
                             {t('common.close', 'Close')}
                         </Button>

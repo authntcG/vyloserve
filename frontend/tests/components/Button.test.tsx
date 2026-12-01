@@ -6,7 +6,7 @@ import Button from '../../src/components/Button';
 describe('Button', () => {
     it.each([
         ['primary', 'bg-primary'],
-        ['secondary', 'hover:bg-slate-100'],
+        ['secondary', 'bg-slate-100/80'],
         ['ghost', 'text-slate-500'],
         ['danger', 'bg-red-600'],
         ['danger-ghost', 'text-red-600'],
@@ -18,7 +18,29 @@ describe('Button', () => {
     it('defaults to variant="primary" and size="md"', () => {
         render(<Button>Save</Button>);
         const btn = screen.getByRole('button', { name: 'Save' });
-        expect(btn).toHaveClass('bg-primary', 'py-2', 'px-4', 'rounded-lg');
+        expect(btn).toHaveClass('bg-primary', 'py-2', 'px-4', 'rounded-md', 'active:scale-[0.98]');
+    });
+
+    it('renders secondary with translucent background and border, while ghost stays borderless', () => {
+        const { rerender } = render(<Button variant="secondary">Cancel</Button>);
+        const secondaryBtn = screen.getByRole('button', { name: 'Cancel' });
+        expect(secondaryBtn).toHaveClass(
+            'bg-slate-100/80',
+            'dark:bg-white/[0.05]',
+            'border',
+            'border-slate-200/80',
+            'dark:border-white/[0.08]'
+        );
+
+        rerender(<Button variant="ghost">More</Button>);
+        const ghostBtn = screen.getByRole('button', { name: 'More' });
+        expect(ghostBtn).not.toHaveClass('border');
+        expect(ghostBtn).toHaveClass('hover:bg-slate-100/70', 'dark:hover:bg-white/[0.06]');
+    });
+
+    it('uses rounded-md for sm size as well', () => {
+        render(<Button size="sm">Small</Button>);
+        expect(screen.getByRole('button', { name: 'Small' })).toHaveClass('rounded-md', 'active:scale-[0.98]');
     });
 
     it('uses hover:bg-primary/90 for primary (theme-aware hover, not a hardcoded color)', () => {

@@ -13,8 +13,11 @@ describe('Input Component', () => {
         expect(input).toHaveAttribute('id', 'test-input');
         expect(input.className).toContain('text-slate-900');
         expect(input.className).toContain('dark:text-slate-100');
-        expect(input.className).toContain('bg-white');
-        expect(input.className).toContain('dark:bg-slate-800');
+        expect(input.className).toContain('rounded-md');
+        expect(input.className).toContain('bg-white/70');
+        expect(input.className).toContain('dark:bg-white/[0.04]');
+        expect(input.className).toContain('border-slate-200/80');
+        expect(input.className).toContain('dark:border-white/[0.09]');
         expect(input.className).toContain('focus:ring-primary');
     });
 
