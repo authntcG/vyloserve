@@ -555,8 +555,8 @@ export default function SettingsModals({ activeModal, defaultTab = 'general', on
                                             opt.value.toLowerCase().includes(query.toLowerCase())
                                         }
                                         options={[
-                                            { value: 'vyloserve-dark', label: t('settings.theme_vyloserve_dark'), swatches: ['#0f172a', '#3b82f6', '#10b981'] },
-                                            { value: 'vyloserve-light', label: t('settings.theme_vyloserve_light'), swatches: ['#f8fafc', '#3b82f6', '#10b981'] },
+                                            { value: 'vyloserve-dark', label: t('settings.theme_vyloserve_dark'), swatches: ['#0b0e14', '#6366f1', '#10b981'] },
+                                            { value: 'vyloserve-light', label: t('settings.theme_vyloserve_light'), swatches: ['#f8fafc', '#4f46e5', '#10b981'] },
                                             { value: 'darcula-dark', label: t('settings.theme_darcula_dark'), swatches: ['#2b2b2b', '#2f65ca', '#629755'] },
                                             { value: 'solarized-dark', label: t('settings.theme_solarized_dark'), swatches: ['#002b36', '#268bd2', '#2aa198'] },
                                             { value: 'solarized-light', label: t('settings.theme_solarized_light'), swatches: ['#fdf6e3', '#268bd2', '#2aa198'] },

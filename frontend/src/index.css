@@ -178,6 +178,42 @@
 
 @layer base {
 
+  [data-theme="vyloserve-dark"] {
+    --theme-surface: #131822;
+    --theme-slate-950: #0b0e14;
+    --theme-slate-900: #131822;
+    --theme-slate-800: #1b2230;
+    --theme-slate-700: #263042;
+    --theme-slate-600: #475569;
+    --theme-slate-500: #64748b;
+    --theme-slate-400: #94a3b8;
+    --theme-slate-300: #cbd5e1;
+    --theme-slate-200: #e2e8f0;
+    --theme-slate-100: #f1f5f9;
+    --theme-slate-50: #f8fafc;
+    --theme-primary: #6366f1;
+    --theme-emerald-500: #10b981;
+    --theme-emerald-600: #059669;
+    --theme-amber-500: #f59e0b;
+    --theme-amber-600: #d97706;
+  }
+
+  [data-theme="vyloserve-light"] {
+    --theme-surface: #ffffff;
+    --theme-slate-50: #f8fafc;
+    --theme-slate-100: #f1f5f9;
+    --theme-slate-200: #e2e8f0;
+    --theme-slate-300: #cbd5e1;
+    --theme-slate-400: #94a3b8;
+    --theme-slate-500: #64748b;
+    --theme-slate-600: #475569;
+    --theme-slate-700: #334155;
+    --theme-slate-800: #1e293b;
+    --theme-slate-900: #0f172a;
+    --theme-slate-950: #020617;
+    --theme-primary: #4f46e5;
+  }
+
   [data-theme="darcula-dark"] {
     --theme-slate-950: #1e1e1e;
     --theme-slate-900: #2b2b2b;
@@ -489,4 +525,129 @@
 .vylo-cursor-gradient .xterm-cursor-layer,
 .vylo-cursor-gradient .xterm-cursor {
   animation: vylo-cursor-gradient 1.4s ease-in-out infinite !important;
+}
+
+/* Tactile Glassmorphism Optical Layers (Obsidian Acrylic Studio / VyloVault) */
+.glass-canvas {
+  background-color: var(--theme-slate-950, #0b0e14);
+  background-image:
+    radial-gradient(circle at 12% 14%, rgba(99, 102, 241, 0.13), transparent 42%),
+    radial-gradient(circle at 88% 86%, rgba(16, 185, 129, 0.08), transparent 42%);
+}
+
+html:not(.dark) .glass-canvas {
+  background-color: var(--theme-slate-50, #f8fafc);
+  background-image:
+    radial-gradient(circle at 12% 14%, rgba(79, 70, 229, 0.08), transparent 45%),
+    radial-gradient(circle at 88% 86%, rgba(16, 185, 129, 0.06), transparent 45%);
+}
+
+.glass-panel {
+  background-color: rgba(19, 24, 34, 0.58);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 12px 32px -10px rgba(0, 0, 0, 0.45), inset 0 1px 0 0 rgba(255, 255, 255, 0.09);
+}
+
+html:not(.dark) .glass-panel {
+  background-color: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: 0 8px 24px -8px rgba(15, 23, 42, 0.08), inset 0 1px 0 0 rgba(255, 255, 255, 0.9);
+}
+
+.glass-card {
+  background-color: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+}
+
+html:not(.dark) .glass-card {
+  background-color: rgba(255, 255, 255, 0.6);
+  border: 1px solid rgba(15, 23, 42, 0.07);
+}
+
+.glass-strip {
+  background-color: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.06);
+}
+
+html:not(.dark) .glass-strip {
+  background-color: rgba(255, 255, 255, 0.75);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.glass-modal {
+  background-color: rgba(15, 23, 42, 0.82);
+  backdrop-filter: blur(28px);
+  -webkit-backdrop-filter: blur(28px);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  box-shadow: 0 24px 48px -12px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
+}
+
+html:not(.dark) .glass-modal {
+  background-color: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow: 0 24px 48px -12px rgba(15, 23, 42, 0.16), inset 0 1px 0 0 rgba(255, 255, 255, 0.95);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .glass-panel,
+  .glass-modal {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background-color: var(--theme-slate-900, #131822);
+  }
+  html:not(.dark) .glass-panel,
+  html:not(.dark) .glass-modal {
+    background-color: #ffffff;
+  }
+}
+
+.tactile-field-card {
+  background-color: rgba(255, 255, 255, 0.025);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 1px 2px rgba(0, 0, 0, 0.14);
+}
+
+html:not(.dark) .tactile-field-card {
+  background-color: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(15, 23, 42, 0.08);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+/* Solid fallbacks for High-Contrast and Retro XP themes (no blur, no indigo ambient glow) */
+[data-theme="high-contrast-dark"] .glass-canvas,
+[data-theme="high-contrast-light"] .glass-canvas,
+[data-theme="xp-luna-light"] .glass-canvas,
+[data-theme="xp-zune-dark"] .glass-canvas {
+  background-image: none;
+  background-color: var(--theme-slate-950);
+}
+
+[data-theme="high-contrast-light"] .glass-canvas,
+[data-theme="xp-luna-light"] .glass-canvas {
+  background-color: var(--theme-slate-50);
+}
+
+[data-theme="high-contrast-dark"] .glass-panel,
+[data-theme="high-contrast-dark"] .glass-modal,
+[data-theme="high-contrast-dark"] .glass-card,
+[data-theme="high-contrast-dark"] .glass-strip,
+[data-theme="high-contrast-light"] .glass-panel,
+[data-theme="high-contrast-light"] .glass-modal,
+[data-theme="high-contrast-light"] .glass-card,
+[data-theme="high-contrast-light"] .glass-strip,
+[data-theme="xp-luna-light"] .glass-panel,
+[data-theme="xp-luna-light"] .glass-modal,
+[data-theme="xp-luna-light"] .glass-card,
+[data-theme="xp-luna-light"] .glass-strip,
+[data-theme="xp-zune-dark"] .glass-panel,
+[data-theme="xp-zune-dark"] .glass-modal,
+[data-theme="xp-zune-dark"] .glass-card,
+[data-theme="xp-zune-dark"] .glass-strip {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background-image: none;
+  background-color: var(--theme-surface, var(--theme-slate-900));
 }
