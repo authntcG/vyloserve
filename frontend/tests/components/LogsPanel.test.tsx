@@ -258,9 +258,9 @@ describe('LogsPanel', () => {
         const resizeListener = vi.fn();
         window.addEventListener('vylo_system_logs_resize', resizeListener);
 
-        render(<LogsPanel />);
+        const { container } = render(<LogsPanel />);
 
-        const panelEl = screen.getByText('components.logs.title').closest('.bg-white') as HTMLElement;
+        const panelEl = container.firstElementChild as HTMLElement;
         expect(panelEl).toBeInTheDocument();
 
         vi.spyOn(panelEl, 'getBoundingClientRect').mockReturnValue({
@@ -281,5 +281,13 @@ describe('LogsPanel', () => {
         expect(document.documentElement.style.getPropertyValue('--system-logs-height')).toBe('196px');
 
         window.removeEventListener('vylo_system_logs_resize', resizeListener);
+    });
+
+    it('uses high-contrast semi-solid background without backdrop-blur for crisp log readability', () => {
+        const { container } = render(<LogsPanel />);
+        const panelEl = container.firstElementChild as HTMLElement;
+        expect(panelEl).toHaveClass('bg-white/95', 'dark:bg-slate-900/95');
+        expect(panelEl.className).not.toContain('backdrop-blur');
+        expect(panelEl.className).not.toContain('glass-panel');
     });
 });

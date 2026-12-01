@@ -21,4 +21,10 @@ describe('HeaderMobile', () => {
 
         expect(onMenuClick).toHaveBeenCalledTimes(1);
     });
+
+    it('applies glass-panel surface styling to the mobile header', () => {
+        const { container } = render(<HeaderMobile onMenuClick={vi.fn()} />);
+        const header = container.querySelector('header');
+        expect(header).toHaveClass('glass-panel');
+    });
 });

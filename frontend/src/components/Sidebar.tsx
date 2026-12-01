@@ -315,7 +315,7 @@ interface SidebarFooterProps {
 
 function SidebarFooter({ isDesktopCollapsed, systemLoad, systemLoadColorClass, isSettingsOpen, onToggleSettings, onOpenModal, settingsRef, t }: SidebarFooterProps) {
     return (
-        <div className="p-3 sm:p-4 border-t border-slate-200 dark:border-slate-800 mt-auto shrink-0 flex items-center relative bg-surface dark:bg-slate-900 z-10" ref={settingsRef}>
+        <div className="p-3 sm:p-4 border-t border-slate-200/80 dark:border-white/[0.08] mt-auto shrink-0 flex items-center relative z-10" ref={settingsRef}>
             {isDesktopCollapsed ? (
                 // Mode collapsed: bell di ATAS ikon system-load, satu kolom vertikal (tanpa
                 // tombol Settings -- popovernya butuh ruang horizontal yang tidak ada di rail
@@ -357,7 +357,7 @@ function SidebarFooter({ isDesktopCollapsed, systemLoad, systemLoadColorClass, i
                 <div
                     role="menu"
                     aria-label={t('settings.settings', 'Settings')}
-                    className="absolute bottom-full mb-2 right-4 w-48 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl z-50 overflow-hidden text-sm font-medium vylo-fade-in"
+                    className="absolute bottom-full mb-2 right-4 w-48 glass-modal rounded-lg shadow-xl z-50 overflow-hidden text-sm font-medium vylo-fade-in"
                 >
                     <button type="button"
                         role="menuitem"
@@ -575,7 +575,7 @@ export default function Sidebar({
                 />
             )}
 
-            <nav className={`bg-surface dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 flex flex-col h-[calc(100vh-64px)] md:h-screen fixed left-0 top-[64px] md:top-0 z-50 transition-[width,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-hidden md:translate-x-0 ${sidebarWidthClass} ${mobileTranslateClass}`}>
+            <nav className={`glass-panel !border-y-0 !border-l-0 flex flex-col h-[calc(100vh-64px)] md:h-screen fixed left-0 top-[64px] md:top-0 z-50 transition-[width,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-hidden md:translate-x-0 ${sidebarWidthClass} ${mobileTranslateClass}`}>
 
                 <SidebarHeader isDesktopCollapsed={isDesktopCollapsed} onToggleDesktop={onToggleDesktop} onCloseMobile={onCloseMobile} />
 

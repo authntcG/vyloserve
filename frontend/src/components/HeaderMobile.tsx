@@ -7,7 +7,7 @@ interface HeaderMobileProps {
 export default function HeaderMobile({ onMenuClick }: HeaderMobileProps) {
     const { t } = useTranslation();
     return (
-        <header className="flex items-center justify-between px-4 py-2 bg-surface dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 w-full sticky top-0 z-40 md:hidden">
+        <header className="flex items-center justify-between px-4 py-2 glass-panel !border-x-0 !border-t-0 w-full sticky top-0 z-40 md:hidden">
             <div className="flex items-center gap-2">
                 <button type="button"
                     onClick={onMenuClick}

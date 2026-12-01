@@ -286,4 +286,12 @@ describe('App', () => {
 
         expect(logsPanelRenderCount).toBe(rendersBeforeStream);
     });
+
+    it('applies glass-canvas to the root shell container while preserving layout', () => {
+        window.pywebview = { api: { test_connection: vi.fn() } };
+        const { container } = render(<App />);
+        const rootShell = container.firstElementChild;
+        expect(rootShell).toHaveClass('glass-canvas');
+        expect(rootShell).toHaveClass('flex', 'flex-col', 'h-screen');
+    });
 });

@@ -384,7 +384,7 @@ function AppContent() {
   const mainContentMargin = isDesktopCollapsed ? 'md:ml-20' : 'md:ml-sidebar-width';
 
   return (
-    <div className="flex flex-col h-screen relative overflow-hidden bg-slate-50 dark:bg-slate-900">
+    <div className="flex flex-col h-screen relative overflow-hidden glass-canvas">
       <HeaderMobile onMenuClick={() => setIsMobileOpen(true)} />
 
       <div className="flex flex-1 relative w-full h-[calc(100vh-64px)] md:h-screen">
