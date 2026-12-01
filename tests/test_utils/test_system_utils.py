@@ -243,6 +243,14 @@ def test_get_theme_titlebar_palette_fallbacks():
     assert none_fallback["dark_mode"] is True
 
 
+def test_vyloserve_dark_titlebar_matches_vylovault_palette():
+    cfg = THEME_TITLEBAR_CONFIGS["vyloserve-dark"]
+    assert cfg["bg"] == "#0b0e14"
+    assert cfg["border"] == "#131822"
+    assert cfg["text"] == "#f8fafc"
+    assert cfg["dark_mode"] is True
+
+
 def test_get_window_handle_direct_int():
     """Jika input sudah berupa integer HWND positif, kembalikan langsung."""
     with patch('sys.platform', 'win32'):

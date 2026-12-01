@@ -579,9 +579,9 @@ DWMWA_TEXT_COLOR = 36
 
 THEME_TITLEBAR_CONFIGS = {
     "vyloserve-dark": {
-        "bg": "#0f172a",
+        "bg": "#0b0e14",
         "text": "#f8fafc",
-        "border": "#1e293b",
+        "border": "#131822",
         "dark_mode": True,
     },
     "vyloserve-light": {
