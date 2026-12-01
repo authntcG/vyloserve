@@ -261,14 +261,14 @@ export function GitGlobalConfigCard() {
                     />
                 </div>
                 <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex justify-end">
-                    <button
-                        type="button"
+                    <Button
+                        variant="primary"
                         onClick={handleSaveConfig}
                         disabled={isProcessing}
-                        className="bg-slate-900 dark:bg-white hover:bg-slate-800 disabled:opacity-50 text-white dark:text-slate-900 text-sm font-medium py-2 px-4 rounded-lg transition-colors"
+                        loading={isProcessing}
                     >
                         {isProcessing ? t('tools.git.saving') : t('tools.git.save_config')}
-                    </button>
+                    </Button>
                 </div>
             </div>
         </Card>

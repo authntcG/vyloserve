@@ -222,14 +222,14 @@ export default function AiAssistantMain({ isActive = true }: AiAssistantMainProp
             )}
 
             {/* MAIN CHAT CONTAINER */}
-            <div className="flex-1 flex flex-col min-h-0 p-0 overflow-hidden border border-slate-200 dark:border-slate-800 shadow-sm rounded-xl bg-white dark:bg-slate-900/90">
+            <div className="flex-1 flex flex-col min-h-0 p-0 overflow-hidden glass-panel rounded-lg">
                 {/* MESSAGES SCROLL AREA */}
                 <div ref={chatScrollRef} className="flex-1 overflow-y-auto p-4 md:p-6 space-y-2 min-h-0 custom-scrollbar">
                     {messages.length === 0 && !isGenerating ? (
                         /* EMPTY STATE WITH QUICK PROMPTS */
                         <div className="h-full flex flex-col items-center justify-center p-4 md:p-8">
-                            <div className="w-full max-w-3xl rounded-2xl p-6 md:p-8 border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-950/40 text-center flex flex-col items-center gap-4 shadow-2xs">
-                                <div className="w-14 h-14 rounded-2xl bg-primary/10 dark:bg-primary/20 text-primary flex items-center justify-center shadow-xs">
+                            <div className="w-full max-w-3xl rounded-lg p-6 md:p-8 border border-dashed border-slate-200/80 dark:border-white/[0.08] glass-card text-center flex flex-col items-center gap-4 shadow-2xs">
+                                <div className="w-14 h-14 rounded-lg bg-primary/10 dark:bg-primary/20 text-primary flex items-center justify-center shadow-xs">
                                     <span className="material-symbols-outlined text-[28px]">smart_toy</span>
                                 </div>
                                 <div className="flex flex-col gap-1.5 max-w-lg">
@@ -254,7 +254,7 @@ export default function AiAssistantMain({ isActive = true }: AiAssistantMainProp
                                         <button
                                             type="button"
                                             onClick={() => handleQuickPrompt(t('ai.quick_prompt_logs', 'Analyze recent error logs'))}
-                                            className="p-3.5 text-left rounded-xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-slate-900/80 hover:border-primary/50 dark:hover:border-primary/50 hover:bg-primary/5 dark:hover:bg-primary/10 transition-colors flex flex-col justify-between gap-3 group cursor-pointer shadow-2xs"
+                                            className="p-3.5 text-left rounded-lg glass-card hover:border-primary/50 dark:hover:border-primary/50 hover:bg-primary/5 dark:hover:bg-primary/10 transition-colors flex flex-col justify-between gap-3 group cursor-pointer shadow-2xs"
                                         >
                                             <div className="flex items-center gap-2.5 min-w-0">
                                                 <div className="w-8 h-8 rounded-lg bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0">
@@ -271,10 +271,10 @@ export default function AiAssistantMain({ isActive = true }: AiAssistantMainProp
                                         <button
                                             type="button"
                                             onClick={() => handleQuickPrompt(t('ai.quick_prompt_vhost', 'How to create an Apache VirtualHost?'))}
-                                            className="p-3.5 text-left rounded-xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-slate-900/80 hover:border-primary/50 dark:hover:border-primary/50 hover:bg-primary/5 dark:hover:bg-primary/10 transition-colors flex flex-col justify-between gap-3 group cursor-pointer shadow-2xs"
+                                            className="p-3.5 text-left rounded-lg glass-card hover:border-primary/50 dark:hover:border-primary/50 hover:bg-primary/5 dark:hover:bg-primary/10 transition-colors flex flex-col justify-between gap-3 group cursor-pointer shadow-2xs"
                                         >
                                             <div className="flex items-center gap-2.5 min-w-0">
-                                                <div className="w-8 h-8 rounded-lg bg-blue-500/10 text-blue-500 flex items-center justify-center shrink-0">
+                                                <div className="w-8 h-8 rounded-lg bg-sky-500/10 text-sky-500 flex items-center justify-center shrink-0">
                                                     <span className="material-symbols-outlined text-[18px]">dns</span>
                                                 </div>
                                                 <span className="text-xs font-medium text-slate-700 dark:text-slate-300 leading-snug">
@@ -288,10 +288,10 @@ export default function AiAssistantMain({ isActive = true }: AiAssistantMainProp
                                         <button
                                             type="button"
                                             onClick={() => handleQuickPrompt(t('ai.quick_prompt_php', 'Recommended php.ini settings for development'))}
-                                            className="p-3.5 text-left rounded-xl border border-slate-200 dark:border-slate-800/80 bg-white dark:bg-slate-900/80 hover:border-primary/50 dark:hover:border-primary/50 hover:bg-primary/5 dark:hover:bg-primary/10 transition-colors flex flex-col justify-between gap-3 group cursor-pointer shadow-2xs"
+                                            className="p-3.5 text-left rounded-lg glass-card hover:border-primary/50 dark:hover:border-primary/50 hover:bg-primary/5 dark:hover:bg-primary/10 transition-colors flex flex-col justify-between gap-3 group cursor-pointer shadow-2xs"
                                         >
                                             <div className="flex items-center gap-2.5 min-w-0">
-                                                <div className="w-8 h-8 rounded-lg bg-indigo-500/10 text-indigo-500 flex items-center justify-center shrink-0">
+                                                <div className="w-8 h-8 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
                                                     <span className="material-symbols-outlined text-[18px]">settings_suggest</span>
                                                 </div>
                                                 <span className="text-xs font-medium text-slate-700 dark:text-slate-300 leading-snug">

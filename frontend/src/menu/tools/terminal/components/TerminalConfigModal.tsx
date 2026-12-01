@@ -256,7 +256,7 @@ export default function TerminalConfigModal({
                 </div>
             }
         >
-            <div className="flex flex-row h-[70vh] min-h-[450px] max-h-[600px] bg-white dark:bg-slate-900 rounded-b-xl overflow-hidden">
+            <div className="flex flex-row h-[70vh] min-h-[450px] max-h-[600px] bg-white dark:bg-slate-900 rounded-b-lg overflow-hidden">
                 {/* VERTICAL SIDEBAR TABS */}
                 <div
                     role="tablist"
@@ -314,7 +314,7 @@ export default function TerminalConfigModal({
                 {activeTab === "env" && (
                     <div className="flex flex-col gap-4">
                         {/* 1. Scope Selector */}
-                        <div className="flex flex-col gap-2 p-3.5 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-800/60 shadow-2xs">
+                        <div className="flex flex-col gap-2 p-3.5 rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-800/60 shadow-2xs">
                             <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 uppercase tracking-wider">
                                 {t("tools.terminal.scope_title")}
                             </span>
@@ -409,7 +409,7 @@ export default function TerminalConfigModal({
                                     return (
                                         <div
                                             key={engineKey}
-                                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs"
+                                            className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xs"
                                         >
                                             <div className="flex items-center gap-2.5 min-w-[140px]">
                                                 <span className="material-symbols-outlined text-primary text-[20px]">
@@ -652,7 +652,7 @@ export default function TerminalConfigModal({
                         </div>
 
                         {/* Copy on Select */}
-                        <div className="flex items-center justify-between p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60">
+                        <div className="flex items-center justify-between p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60">
                             <div className="flex flex-col">
                                 <span className="font-medium text-slate-800 dark:text-slate-200 text-sm">
                                     {t("tools.terminal.settings_copy_on_select")}

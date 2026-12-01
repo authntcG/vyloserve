@@ -219,7 +219,7 @@ function DocSummaryTabView({
     return (
         <div className="flex-1 min-h-0 overflow-y-auto p-3.5 flex flex-col gap-3 custom-scrollbar">
             {summaryError && (
-                <div className="p-3 rounded-xl border border-red-200 dark:border-red-900/50 bg-red-50/80 dark:bg-red-950/30 flex items-start justify-between gap-2 text-xs">
+                <div className="p-3 rounded-lg border border-red-200 dark:border-red-900/50 bg-red-500/10 dark:bg-red-950/30 flex items-start justify-between gap-2 text-xs">
                     <div className="flex items-start gap-2 text-red-600 dark:text-red-400 min-w-0">
                         <span className="material-symbols-outlined text-[16px] shrink-0 mt-0.5">error</span>
                         <span className="leading-relaxed break-words">{summaryError}</span>
@@ -238,8 +238,8 @@ function DocSummaryTabView({
 
             {!summary && !isSummaryLoading && (
                 <div className="flex-1 flex flex-col items-center justify-center p-3">
-                    <div className="w-full rounded-2xl p-6 border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-center flex flex-col items-center gap-3.5 shadow-2xs">
-                        <div className="w-12 h-12 rounded-xl bg-primary/10 dark:bg-primary/20 text-primary flex items-center justify-center">
+                    <div className="w-full rounded-lg p-6 border border-dashed border-slate-200/80 dark:border-white/[0.08] glass-card text-center flex flex-col items-center gap-3.5 shadow-2xs">
+                        <div className="w-12 h-12 rounded-lg bg-primary/10 dark:bg-primary/20 text-primary flex items-center justify-center">
                             <span className="material-symbols-outlined text-[24px]">auto_awesome</span>
                         </div>
                         <div className="flex flex-col gap-1 max-w-[280px]">
@@ -276,7 +276,7 @@ function DocSummaryTabView({
                             {t('tools.docs_reader.stop_generating')}
                         </Button>
                     </div>
-                    <div className="text-xs text-slate-800 dark:text-slate-200 leading-relaxed bg-slate-50/70 dark:bg-slate-950/40 p-4 rounded-xl border border-slate-200/60 dark:border-slate-800/60 flex flex-col gap-3">
+                    <div className="text-xs text-slate-800 dark:text-slate-200 leading-relaxed glass-card p-4 rounded-lg flex flex-col gap-3">
                         <div className="flex items-center gap-2 text-primary font-medium text-xs">
                             <span className="material-symbols-outlined text-[16px] animate-spin">sync</span>
                             <span>{t('tools.docs_reader.summary_generating')}</span>
@@ -329,7 +329,7 @@ function DocSummaryTabView({
                             )}
                         </div>
                     </div>
-                    <div className="min-w-0 overflow-hidden break-words text-xs text-slate-800 dark:text-slate-200 leading-relaxed bg-slate-50/70 dark:bg-slate-950/40 p-3 rounded-xl border border-slate-200/60 dark:border-slate-800/60">
+                    <div className="min-w-0 overflow-hidden break-words text-xs text-slate-800 dark:text-slate-200 leading-relaxed glass-card p-3 rounded-lg">
                         <MarkdownRenderer isCompact content={summary} rootPath={docPath || ''} readerTheme={readerTheme} />
                     </div>
                 </div>
@@ -369,8 +369,8 @@ function DocQaTabView({
             <div className="flex-1 overflow-y-auto overflow-x-hidden p-2.5 flex flex-col gap-2.5 custom-scrollbar">
                 {qaMessages.length === 0 ? (
                     <div className="flex-1 flex flex-col items-center justify-center p-3">
-                        <div className="w-full rounded-2xl p-6 border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-center flex flex-col items-center gap-3.5 shadow-2xs">
-                            <div className="w-12 h-12 rounded-xl bg-primary/10 dark:bg-primary/20 text-primary flex items-center justify-center">
+                        <div className="w-full rounded-lg p-6 border border-dashed border-slate-200/80 dark:border-white/[0.08] glass-card text-center flex flex-col items-center gap-3.5 shadow-2xs">
+                            <div className="w-12 h-12 rounded-lg bg-primary/10 dark:bg-primary/20 text-primary flex items-center justify-center">
                                 <span className="material-symbols-outlined text-[24px]">forum</span>
                             </div>
                             <div className="flex flex-col gap-1 max-w-[280px]">
@@ -391,7 +391,7 @@ function DocQaTabView({
                                         key={chip.key}
                                         type="button"
                                         onClick={() => onSendQa(chip.text)}
-                                        className="w-full py-1.5 px-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/80 hover:border-primary/50 hover:bg-primary/5 text-slate-700 dark:text-slate-300 text-xs transition-colors flex items-center gap-2 text-left cursor-pointer group"
+                                        className="w-full py-1.5 px-3 rounded-lg glass-card hover:border-primary/50 hover:bg-primary/5 text-slate-700 dark:text-slate-300 text-xs transition-colors flex items-center gap-2 text-left cursor-pointer group"
                                     >
                                         <span className="material-symbols-outlined text-[14px] text-primary shrink-0 group-hover:scale-110 transition-transform">
                                             {chip.icon}
@@ -776,10 +776,10 @@ const DocAiDrawer = memo(function DocAiDrawer({
     return (
         <aside
             aria-label={t('tools.docs_reader.ai_drawer_aria', 'AI Document Copilot Drawer')}
-            className="w-full flex-1 min-h-0 flex flex-col h-full bg-white dark:bg-slate-900 shadow-xl overflow-hidden z-20"
+            className="w-full flex-1 min-h-0 flex flex-col h-full bg-transparent overflow-hidden z-20"
         >
             {/* Unified Drawer Header */}
-            <div className="flex items-center justify-between px-2.5 py-2 border-b border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-950/60 shrink-0 gap-1.5 min-w-0">
+            <div className="flex items-center justify-between px-2.5 py-2 border-b border-slate-200/80 dark:border-white/[0.08] bg-slate-50/60 dark:bg-white/[0.02] shrink-0 gap-1.5 min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
                     <span className="material-symbols-outlined text-[16px] text-primary shrink-0">
                         psychology
@@ -788,27 +788,27 @@ const DocAiDrawer = memo(function DocAiDrawer({
                         {t('tools.docs_reader.ai_copilot')}
                     </span>
                     {isLocal ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/50 shrink-0">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400 border border-emerald-500/20 dark:border-emerald-500/30 shrink-0">
                             <span className="material-symbols-outlined text-[11px]">verified_user</span>
                             <span>{t('tools.docs_reader.privacy_local_badge')}</span>
                         </span>
                     ) : (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-amber-50 text-amber-600 dark:bg-amber-950/40 dark:text-amber-400 border border-amber-200 dark:border-amber-800/50 shrink-0">
+                        <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-500 border border-amber-500/20 dark:border-amber-500/30 shrink-0">
                             <span className="material-symbols-outlined text-[11px]">cloud</span>
                             <span>{effectiveProvider ? effectiveProvider.toUpperCase() : t('tools.docs_reader.provider_cloud', 'Cloud')}</span>
                         </span>
                     )}
                 </div>
                 <div className="flex items-center gap-0.5 shrink-0">
-                    <button
-                        type="button"
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        icon="settings"
                         onClick={handleOpenAiSettings}
                         title={t('tools.docs_reader.ai_open_settings')}
                         aria-label={t('tools.docs_reader.ai_open_settings')}
-                        className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-md hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                    >
-                        <span className="material-symbols-outlined text-[15px]">settings</span>
-                    </button>
+                        className="p-1"
+                    />
                     <button
                         type="button"
                         onClick={onOpenPrivacyModal}
@@ -816,23 +816,23 @@ const DocAiDrawer = memo(function DocAiDrawer({
                         aria-label={isAiEnabled ? t('tools.docs_reader.privacy_status_on') : t('tools.docs_reader.privacy_status_off')}
                         className={`p-1 rounded-md transition-colors cursor-pointer ${
                             isAiEnabled
-                                ? 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
-                                : 'text-amber-500 hover:bg-amber-50 dark:hover:bg-amber-950/40'
+                                ? 'text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10'
+                                : 'text-amber-500 hover:bg-amber-500/10'
                         }`}
                     >
                         <span className="material-symbols-outlined text-[15px]">
                             {isAiEnabled ? 'lock_open' : 'lock'}
                         </span>
                     </button>
-                    <button
-                        type="button"
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        icon="close"
                         onClick={onClose}
                         title={t('tools.docs_reader.close_drawer', 'Close Drawer')}
                         aria-label={t('tools.docs_reader.close_drawer', 'Close Drawer')}
-                        className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-md hover:bg-slate-200 dark:hover:bg-slate-800 transition-colors cursor-pointer"
-                    >
-                        <span className="material-symbols-outlined text-[16px]">close</span>
-                    </button>
+                        className="p-1"
+                    />
                 </div>
             </div>
 

@@ -363,7 +363,7 @@ export default function AiSettingsModal({ isOpen: controlledIsOpen, onClose: con
         >
             <div className="flex flex-col gap-6 text-slate-800 dark:text-slate-200 min-w-0">
                 {/* 1. MASTER TOGGLES */}
-                <section className="flex flex-col gap-3.5 p-4 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-100/70 dark:bg-slate-800/60 shadow-2xs">
+                <section className="flex flex-col gap-3.5 p-4 rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-100/70 dark:bg-slate-800/60 shadow-2xs">
                     <div className="flex items-center justify-between">
                         <div>
                             <span className="font-medium text-slate-900 dark:text-slate-100 text-sm block">
@@ -632,7 +632,7 @@ export default function AiSettingsModal({ isOpen: controlledIsOpen, onClose: con
                 </section>
 
                 {/* 5. DANGER ZONE: CLEAR CHAT HISTORY */}
-                <section className="flex items-center justify-between p-3.5 rounded-xl border border-red-200 dark:border-red-900/40 bg-red-50/40 dark:bg-red-950/20">
+                <section className="flex items-center justify-between p-3.5 rounded-lg border border-red-200 dark:border-red-900/40 bg-red-50/40 dark:bg-red-950/20">
                     <div>
                         <span className="font-medium text-sm text-red-900 dark:text-red-300 block">
                             {t('ai.clear_confirm_title', 'Clear Chat History?')}

@@ -37,7 +37,7 @@ export default function MailDetailView({
 
   if (!selectedEmail && !isLoadingDetail) {
     return (
-      <div className="border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900 p-12 text-center">
+      <div className="glass-panel rounded-lg p-12 text-center">
         <EmptyState
           icon="mail"
           title={t(
@@ -51,7 +51,7 @@ export default function MailDetailView({
 
   if (isLoadingDetail) {
     return (
-      <div className="border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900 p-6 shadow-sm">
+      <div className="glass-panel rounded-lg p-6">
         <SkeletonDocument />
       </div>
     );
@@ -60,7 +60,7 @@ export default function MailDetailView({
   if (!selectedEmail) return null;
 
   return (
-    <div className="border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900 p-6 flex flex-col gap-5 shadow-sm">
+    <div className="glass-panel rounded-lg p-6 flex flex-col gap-5">
       {/* Header Meta */}
       <div className="flex flex-wrap items-start justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
         <div className="flex flex-col gap-2 flex-1 min-w-0">

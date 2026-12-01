@@ -4,6 +4,7 @@ import remarkGfm from 'remark-gfm';
 import mermaid from 'mermaid';
 import { TransformWrapper, TransformComponent } from 'react-zoom-pan-pinch';
 import { useTranslation } from 'react-i18next';
+import Button from '../../../components/Button';
 import { copyToClipboard } from '../../../utils/clipboard';
 
 const MERMAID_BASE_CONFIG = {
@@ -376,15 +377,9 @@ const MermaidBlock = memo(function MermaidBlock({ code, readerTheme }: MermaidBl
                 {({ zoomIn, zoomOut, resetTransform }) => (
                     <>
                         <div className={`absolute top-2 right-2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity z-10 backdrop-blur rounded shadow-sm border p-1 ${isDark ? 'bg-slate-800/80 border-slate-700 text-slate-300' : 'bg-white/80 border-slate-200 text-slate-600'}`}>
-                            <button type="button" title={t('tools.docs_reader.zoom_in')} onClick={() => zoomIn()} className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded text-slate-600 dark:text-slate-300">
-                                <span className="material-symbols-outlined text-[16px]">zoom_in</span>
-                            </button>
-                            <button type="button" title={t('tools.docs_reader.zoom_out')} onClick={() => zoomOut()} className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded text-slate-600 dark:text-slate-300">
-                                <span className="material-symbols-outlined text-[16px]">zoom_out</span>
-                            </button>
-                            <button type="button" title={t('tools.docs_reader.reset_zoom')} onClick={() => resetTransform()} className="p-1 hover:bg-slate-200 dark:hover:bg-slate-700 rounded text-slate-600 dark:text-slate-300">
-                                <span className="material-symbols-outlined text-[16px]">restart_alt</span>
-                            </button>
+                            <Button variant="ghost" size="icon" icon="zoom_in" title={t('tools.docs_reader.zoom_in')} aria-label={t('tools.docs_reader.zoom_in')} onClick={() => zoomIn()} className="p-1" />
+                            <Button variant="ghost" size="icon" icon="zoom_out" title={t('tools.docs_reader.zoom_out')} aria-label={t('tools.docs_reader.zoom_out')} onClick={() => zoomOut()} className="p-1" />
+                            <Button variant="ghost" size="icon" icon="restart_alt" title={t('tools.docs_reader.reset_zoom')} aria-label={t('tools.docs_reader.reset_zoom')} onClick={() => resetTransform()} className="p-1" />
                         </div>
                         <TransformComponent wrapperClass="w-full cursor-grab active:cursor-grabbing">
                             <div dangerouslySetInnerHTML={{ __html: svg }} />
@@ -425,7 +420,7 @@ function MarkdownBlockquote({ node, children, ...props }: any) {
             return (
                 <div
                     role="note"
-                    className={`my-4 rounded-r-xl border-l-4 p-4 shadow-xs not-prose ${isDark ? style.darkBox : style.lightBox}`}
+                    className={`my-4 rounded-r-lg border-l-4 p-4 shadow-xs not-prose ${isDark ? style.darkBox : style.lightBox}`}
                 >
                     <div className={`flex items-center gap-2 font-semibold text-sm mb-1.5 ${isDark ? style.darkHeader : style.lightHeader}`}>
                         <span className="material-symbols-outlined text-[18px] shrink-0">
@@ -483,7 +478,7 @@ const MarkdownPre = memo(function MarkdownPre({ children, ...props }: MarkdownPr
     return (
         <InPreContext.Provider value={true}>
             <div
-                className={`relative group ${isCompact ? 'my-2 rounded-lg' : 'my-4 rounded-xl'} border overflow-hidden not-prose shadow-xs ${
+                className={`relative group ${isCompact ? 'my-2' : 'my-4'} rounded-lg border overflow-hidden not-prose shadow-xs ${
                     isDark ? 'border-slate-700/80 bg-slate-900/90' : 'border-slate-200 bg-slate-900 text-slate-100'
                 }`}
             >

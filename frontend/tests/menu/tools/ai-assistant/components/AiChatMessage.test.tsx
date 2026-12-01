@@ -127,7 +127,7 @@ describe('AiChatMessage', () => {
         expect(pre?.className).toContain('break-all');
         expect(pre?.className).toContain('whitespace-pre-wrap');
 
-        const contextCard = pre?.closest('.rounded-xl');
+        const contextCard = pre?.closest('.rounded-lg');
         expect(contextCard?.className).toContain('max-w-full');
         expect(contextCard?.className).not.toContain('sm:max-w-md');
     });

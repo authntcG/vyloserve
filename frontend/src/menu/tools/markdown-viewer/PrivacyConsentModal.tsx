@@ -43,7 +43,7 @@ const PrivacyConsentModal = memo(function PrivacyConsentModal({
             icon="security"
             maxWidthClass="sm:w-[540px]"
             customFooter={
-                <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 rounded-b-xl w-full">
+                <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-200/80 dark:border-white/[0.08] bg-slate-50/50 dark:bg-white/[0.02] rounded-b-lg w-full">
                     <Button variant="secondary" onClick={onClose}>
                         {isAiEnabled ? t('common.close') : t('tools.docs_reader.privacy_btn_cancel')}
                     </Button>
@@ -61,7 +61,7 @@ const PrivacyConsentModal = memo(function PrivacyConsentModal({
         >
             <div className="flex flex-col gap-4 text-sm text-slate-700 dark:text-slate-300">
                 {folderPath && (
-                    <div className="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/50 text-xs">
+                    <div className="flex items-center gap-2 p-2.5 rounded-lg glass-card text-xs">
                         <span className="material-symbols-outlined text-[18px] text-primary shrink-0">folder</span>
                         <div className="flex flex-col min-w-0">
                             <span className="text-[10px] text-slate-500 font-medium">
@@ -73,7 +73,7 @@ const PrivacyConsentModal = memo(function PrivacyConsentModal({
                         </div>
                     </div>
                 )}
-                <div className="p-3.5 rounded-xl border border-amber-300 dark:border-amber-700/60 bg-amber-50/80 dark:bg-amber-950/30 flex gap-3 items-start">
+                <div className="p-3.5 rounded-lg border border-amber-500/30 bg-amber-500/10 dark:bg-amber-500/15 flex gap-3 items-start">
                     <span className="material-symbols-outlined text-[20px] text-amber-600 dark:text-amber-400 shrink-0 mt-0.5">
                         warning
                     </span>
@@ -85,7 +85,7 @@ const PrivacyConsentModal = memo(function PrivacyConsentModal({
                     </div>
                 </div>
 
-                <div className="border border-slate-200 dark:border-slate-800 rounded-xl p-3.5 bg-slate-50 dark:bg-slate-900/50 flex flex-col gap-2">
+                <div className="glass-card rounded-lg p-3.5 flex flex-col gap-2">
                     <div className="flex items-center justify-between text-xs">
                         <span className="text-slate-500 dark:text-slate-400 font-medium">
                             {t('tools.docs_reader.privacy_provider_active')}:
@@ -97,12 +97,12 @@ const PrivacyConsentModal = memo(function PrivacyConsentModal({
 
                     <div className="mt-1">
                         {isLocal ? (
-                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800/80">
+                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400 border border-emerald-500/20 dark:border-emerald-500/30">
                                 <span className="material-symbols-outlined text-[15px]">verified_user</span>
                                 <span>{t('tools.docs_reader.privacy_local_badge')}</span>
                             </div>
                         ) : (
-                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-800/80">
+                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-500 border border-amber-500/20 dark:border-amber-500/30">
                                 <span className="material-symbols-outlined text-[15px]">cloud</span>
                                 <span>{t('tools.docs_reader.privacy_cloud_badge')}</span>
                             </div>

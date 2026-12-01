@@ -54,7 +54,7 @@ export default function TerminalContextMenu({
         <div
             ref={menuRef}
             style={{ top: `${adjustedY}px`, left: `${adjustedX}px` }}
-            className="fixed z-50 w-52 bg-slate-900 border border-slate-700/80 rounded-lg shadow-2xl py-1 text-xs select-none animate-in fade-in zoom-in-95 backdrop-blur-md"
+            className="fixed z-50 w-52 bg-slate-900 border border-slate-700/80 rounded-lg shadow-2xl py-1 text-xs select-none animate-in fade-in zoom-in-95"
         >
             <button
                 type="button"

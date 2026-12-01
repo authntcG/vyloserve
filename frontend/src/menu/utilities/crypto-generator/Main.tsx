@@ -491,14 +491,15 @@ export default function CryptoGeneratorMain() {
                         <td className="py-2 px-3 text-right text-slate-400 select-none">{idx + 1}</td>
                         <td className="py-2 px-3 text-slate-800 dark:text-slate-200 font-semibold">{val}</td>
                         <td className="py-2 px-3 text-right">
-                          <button
-                            type="button"
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            icon="content_copy"
                             onClick={() => handleCopy(val)}
-                            className="p-1 text-slate-400 hover:text-primary transition-colors cursor-pointer"
+                            className="p-1 inline-flex"
                             title={t('utilities.crypto_generator.copy_id', 'Copy ID')}
-                          >
-                            <span className="material-symbols-outlined text-[16px]">content_copy</span>
-                          </button>
+                            aria-label={t('utilities.crypto_generator.copy_id', 'Copy ID')}
+                          />
                         </td>
                       </tr>
                     ))}
@@ -566,14 +567,15 @@ export default function CryptoGeneratorMain() {
                           {digest}
                         </td>
                         <td className="py-2.5 px-3 text-right">
-                          <button
-                            type="button"
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            icon="content_copy"
                             onClick={() => handleCopy(digest)}
-                            className="p-1 text-slate-400 hover:text-primary transition-colors cursor-pointer"
+                            className="p-1 inline-flex"
                             title={t('utilities.crypto_generator.copy_algo_hash', 'Copy {{algo}} hash', { algo })}
-                          >
-                            <span className="material-symbols-outlined text-[16px]">content_copy</span>
-                          </button>
+                            aria-label={t('utilities.crypto_generator.copy_algo_hash', 'Copy {{algo}} hash', { algo })}
+                          />
                         </td>
                       </tr>
                     );

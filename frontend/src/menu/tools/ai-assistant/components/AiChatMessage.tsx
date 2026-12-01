@@ -208,7 +208,7 @@ function UserChatMessage({ content, context, variant }: UserChatMessageProps) {
                     </button>
 
                     {showContext && (
-                        <div className="mt-2 w-full max-w-full rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700/80 overflow-hidden shadow-xs text-left animate-in fade-in duration-150 box-border">
+                        <div className="mt-2 w-full max-w-full rounded-lg glass-card overflow-hidden shadow-xs text-left animate-in fade-in duration-150 box-border">
                             <div className="px-3 py-1.5 bg-slate-100/90 dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700/60 flex items-center justify-between text-[11px]">
                                 <div className="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
                                     <span className="material-symbols-outlined text-[14px] text-primary">terminal</span>

@@ -44,13 +44,14 @@ export function DocEmptyWorkspace({
                             <span className="text-xs text-slate-500 font-medium">
                                 {t('tools.docs_reader.recent_folders')}
                             </span>
-                            <button
-                                type="button"
+                            <Button
+                                variant="danger-ghost"
+                                size="sm"
                                 onClick={onClearRecent}
-                                className="text-xs text-rose-500 hover:underline"
+                                className="text-xs px-2 py-0.5"
                             >
                                 {t('tools.docs_reader.clear_recent')}
-                            </button>
+                            </Button>
                         </div>
                         <div className="flex flex-col gap-1.5">
                             {recentFolders.map((path) => (
@@ -112,42 +113,41 @@ export function DocDockedTreePane({
     const { t } = useTranslation();
 
     return (
-        <div className="w-full lg:col-span-3 h-full min-h-0 flex flex-col bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 shadow-xs">
+        <div className="w-full lg:col-span-3 h-full min-h-0 flex flex-col glass-panel rounded-lg p-3">
             <div className="flex items-center justify-between mb-2 px-1 shrink-0 gap-1 min-w-0">
                 <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider truncate min-w-0 flex-1">
                     {workspaceFolders.length > 1 ? t('tools.docs_reader.workspace_title') : t('tools.docs_reader.tree_title')}
                 </span>
                 <div className="flex items-center gap-0.5 shrink-0">
-                    <button
-                        type="button"
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        icon="create_new_folder"
                         onClick={onAddFolder}
                         title={t('tools.docs_reader.add_folder')}
                         aria-label={t('tools.docs_reader.add_folder')}
-                        className="p-1 rounded-md text-slate-400 hover:text-primary hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center justify-center cursor-pointer"
-                    >
-                        <span className="material-symbols-outlined text-[15px]">create_new_folder</span>
-                    </button>
-                    <button
-                        type="button"
+                        className="p-1"
+                    />
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        icon="refresh"
+                        loading={isRefreshingTree}
                         onClick={onRefreshTree}
                         disabled={isRefreshingTree}
                         title={t('tools.docs_reader.refresh_tree')}
                         aria-label={t('tools.docs_reader.refresh_tree')}
-                        className="p-1 rounded-md text-slate-400 hover:text-primary hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center justify-center disabled:opacity-50 cursor-pointer"
-                    >
-                        <span className={`material-symbols-outlined text-[15px] ${isRefreshingTree ? 'animate-spin' : ''}`}>
-                            refresh
-                        </span>
-                    </button>
-                    <button
-                        type="button"
+                        className="p-1"
+                    />
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        icon="dock_to_left"
                         onClick={onHideSidebar}
                         title={t('tools.docs_reader.hide_sidebar')}
                         aria-label={t('tools.docs_reader.hide_sidebar')}
-                        className="p-1 rounded-md text-slate-400 hover:text-primary hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center justify-center cursor-pointer"
-                    >
-                        <span className="material-symbols-outlined text-[15px]">dock_to_left</span>
-                    </button>
+                        className="p-1"
+                    />
                 </div>
             </div>
             <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar pr-1">
@@ -219,7 +219,7 @@ export function DocPeekOverlay({
                     onClick={onPinSidebar}
                     title={t('tools.docs_reader.peek_handle')}
                     aria-label={t('tools.docs_reader.peek_handle')}
-                    className={`w-8 sm:w-9 h-20 sm:h-24 rounded-r-xl border-y border-r shadow-xl flex items-center justify-center cursor-pointer transition-all duration-200 group select-none active:scale-95 ${getPeekHandleThemeClass(isPeeking, isReaderDark)}`}
+                    className={`w-8 sm:w-9 h-20 sm:h-24 rounded-r-lg border-y border-r shadow-xl flex items-center justify-center cursor-pointer transition-all duration-200 group select-none active:scale-95 ${getPeekHandleThemeClass(isPeeking, isReaderDark)}`}
                 >
                     <span className="material-symbols-outlined text-[20px] font-bold text-primary transition-transform duration-200 group-hover:scale-125 group-hover:translate-x-0.5 pointer-events-none">
                         chevron_right
@@ -249,7 +249,7 @@ export function DocPeekOverlay({
                             width: '20rem',
                             zIndex: 50,
                         }}
-                        className={`fixed bg-white/95 dark:bg-slate-900/95 backdrop-blur-md shadow-2xl border border-slate-200/80 dark:border-slate-800/80 rounded-xl flex flex-col p-3 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
+                        className={`fixed glass-modal shadow-2xl rounded-lg flex flex-col p-3 transition-all duration-300 ease-[cubic-bezier(0.16,1,0.3,1)] ${
                             isPeeking
                                 ? 'opacity-100 translate-x-0 scale-100 pointer-events-auto'
                                 : 'opacity-0 -translate-x-4 scale-[0.98] pointer-events-none'
@@ -262,24 +262,24 @@ export function DocPeekOverlay({
                                 {workspaceFolders.length > 1 ? t('tools.docs_reader.workspace_title') : t('tools.docs_reader.tree_title')}
                             </span>
                             <div className="flex items-center gap-0.5 shrink-0">
-                                <button
-                                    type="button"
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    icon="push_pin"
                                     onClick={onPinSidebar}
                                     title={t('tools.docs_reader.pin_sidebar')}
                                     aria-label={t('tools.docs_reader.pin_sidebar')}
-                                    className="p-1 rounded-md text-slate-400 hover:text-primary hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center justify-center cursor-pointer"
-                                >
-                                    <span className="material-symbols-outlined text-[16px]">push_pin</span>
-                                </button>
-                                <button
-                                    type="button"
+                                    className="p-1"
+                                />
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    icon="close"
                                     onClick={onClosePeek}
                                     title={t('common.close')}
                                     aria-label={t('common.close')}
-                                    className="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors flex items-center justify-center cursor-pointer"
-                                >
-                                    <span className="material-symbols-outlined text-[16px]">close</span>
-                                </button>
+                                    className="p-1"
+                                />
                             </div>
                         </div>
                         <div className="flex-1 min-h-0 overflow-y-auto custom-scrollbar pr-1">

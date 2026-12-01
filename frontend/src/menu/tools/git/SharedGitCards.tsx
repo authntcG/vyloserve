@@ -220,7 +220,7 @@ export function SharedAccountsCard({
                                                 </span>
                                             )}
                                             {acc.isPushActive && (
-                                                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                                                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary/10 text-primary dark:bg-primary/20 border border-primary/20">
                                                     {activePushBadgeLabel}
                                                 </span>
                                             )}
@@ -440,7 +440,7 @@ export function SharedAssignedProjectsCard({
                                             </span>
                                             <ProjectVisibilityBadge visibility={p.visibility} />
                                             {p.source === 'local' && (
-                                                <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20">
+                                                <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-primary/10 text-primary dark:bg-primary/20 border border-primary/20">
                                                     {t('tools.git.source_local', 'Local')}
                                                 </span>
                                             )}

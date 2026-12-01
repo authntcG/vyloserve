@@ -128,7 +128,7 @@ export default function WebhookListenerCard({
             </Button>
 
             {/* Local URL Endpoint Pill */}
-            <div className="flex items-center gap-2 px-3 py-1.5 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-mono">
+            <div className="flex items-center gap-2 px-3 py-1.5 glass-card rounded-lg text-xs font-mono">
               <span className="material-symbols-outlined text-slate-400 text-[16px]">link</span>
               <span className="text-slate-500 select-none">
                 {t('tools.webhook_inspector.local_url_label', 'Local Webhook URL')}:

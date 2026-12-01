@@ -503,13 +503,13 @@ export default function JsonStudioMain() {
                   {/* Toolbar & Diff Options */}
                   <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-100 dark:border-slate-800">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300">
+                      <span className="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                         +{diffStats.added} {t('utilities.json_studio.diff_added', 'Added')}
                       </span>
-                      <span className="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-red-100 dark:bg-red-900/30 text-red-700 dark:text-red-300">
+                      <span className="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-red-500/10 dark:bg-red-500/20 text-red-600 dark:text-red-400 border border-red-500/20">
                         -{diffStats.removed} {t('utilities.json_studio.diff_removed', 'Removed')}
                       </span>
-                      <span className="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300">
+                      <span className="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-amber-500/10 dark:bg-amber-500/20 text-amber-600 dark:text-amber-500 border border-amber-500/20">
                         ~{diffStats.modified} {t('utilities.json_studio.diff_changed', 'Changed')}
                       </span>
                       <span className="px-2.5 py-0.5 rounded-md text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
@@ -558,7 +558,7 @@ export default function JsonStudioMain() {
                   </div>
 
                   {/* VISUAL DIFF CONTAINER */}
-                  <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-x-auto max-h-[550px] overflow-y-auto bg-white dark:bg-slate-900/90">
+                  <div className="glass-card rounded-lg overflow-x-auto max-h-[550px] overflow-y-auto">
                     {diffViewMode === 'split' ? (
                       /* SIDE BY SIDE (SPLIT VIEW) */
                       <table className="w-full border-collapse font-mono text-xs">
@@ -688,10 +688,10 @@ export default function JsonStudioMain() {
                             {diffResult.diffs
                               .filter((d) => d.type !== 'unchanged')
                               .map((entry: JsonDiffEntry) => {
-                                let badgeClass = 'bg-slate-100 text-slate-600';
-                                if (entry.type === 'added') badgeClass = 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300';
-                                if (entry.type === 'removed') badgeClass = 'bg-red-100 dark:bg-red-900/40 text-red-700 dark:text-red-300';
-                                if (entry.type === 'changed') badgeClass = 'bg-amber-100 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300';
+                                let badgeClass = 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400';
+                                if (entry.type === 'added') badgeClass = 'bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400';
+                                if (entry.type === 'removed') badgeClass = 'bg-red-500/10 dark:bg-red-500/20 text-red-600 dark:text-red-400';
+                                if (entry.type === 'changed') badgeClass = 'bg-amber-500/10 dark:bg-amber-500/20 text-amber-600 dark:text-amber-500';
 
                                 return (
                                   <tr key={`diff-${entry.path}-${entry.type}`} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">

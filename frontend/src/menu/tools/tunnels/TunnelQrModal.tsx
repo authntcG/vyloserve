@@ -115,7 +115,7 @@ export default function TunnelQrModal({ isOpen, onClose, url, label }: TunnelQrM
                 <p className="text-xs text-slate-500 dark:text-slate-400">
                     {t('tools.tunnels.qr_modal_desc')}
                 </p>
-                <div className="p-3 bg-white rounded-xl border border-slate-200 shadow-xs inline-flex items-center justify-center">
+                <div className="p-3 bg-white rounded-lg border border-slate-200 shadow-xs inline-flex items-center justify-center">
                     <div ref={handleQrRef} data-testid="tunnel-qr-canvas" />
                 </div>
                 <div className="w-full flex flex-col gap-1.5 min-w-0">
@@ -124,19 +124,19 @@ export default function TunnelQrModal({ isOpen, onClose, url, label }: TunnelQrM
                             {label}
                         </span>
                     )}
-                    <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 min-w-0">
+                    <div className="flex items-center justify-between gap-2 px-3 py-2 rounded-lg glass-card min-w-0">
                         <span className="font-mono text-xs text-primary break-all text-left flex-1">
                             {url}
                         </span>
-                        <button
-                            type="button"
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            icon="content_copy"
                             onClick={handleCopyUrl}
                             title={t('tools.tunnels.copy_url')}
                             aria-label={t('tools.tunnels.copy_url')}
-                            className="p-1.5 rounded-md text-slate-500 hover:text-primary hover:bg-slate-200/60 dark:hover:bg-slate-800 transition-colors shrink-0 cursor-pointer"
-                        >
-                            <span className="material-symbols-outlined text-[16px]">content_copy</span>
-                        </button>
+                            className="p-1.5 shrink-0"
+                        />
                     </div>
                 </div>
             </div>

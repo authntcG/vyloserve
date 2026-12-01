@@ -121,7 +121,7 @@ export default function TerminalPresetsMenu({
                         right: panelPosition.right,
                         zIndex: 9999
                     }}
-                    className="w-72 bg-white dark:bg-slate-800 rounded-xl shadow-2xl border border-slate-200 dark:border-slate-700 py-2 select-none animate-in fade-in zoom-in-95 max-h-[460px] overflow-y-auto"
+                    className="w-72 bg-white dark:bg-slate-800 rounded-lg shadow-2xl border border-slate-200 dark:border-slate-700 py-2 select-none animate-in fade-in zoom-in-95 max-h-[460px] overflow-y-auto"
                 >
                     {/* Header */}
                     <div className="px-3 pb-2 border-b border-slate-200 dark:border-slate-700/80 flex items-center justify-between">

@@ -162,10 +162,10 @@ export default function PortManagerMain() {
             :{item.port}
           </span>
           <span
-            className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${
+            className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
               item.protocol === 'TCP'
-                ? 'bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300'
-                : 'bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300'
+                ? 'bg-primary/10 dark:bg-primary/20 text-primary border-primary/20'
+                : 'bg-purple-500/10 dark:bg-purple-500/20 text-purple-600 dark:text-purple-400 border-purple-500/20'
             }`}
           >
             {item.protocol}

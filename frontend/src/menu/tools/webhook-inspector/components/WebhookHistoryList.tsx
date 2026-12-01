@@ -113,7 +113,7 @@ export default function WebhookHistoryList({
       </div>
 
       {/* History Scroll Box */}
-      <div className="border border-slate-200 dark:border-slate-800 rounded-xl bg-white dark:bg-slate-900 overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 max-h-[620px] overflow-y-auto">
+      <div className="glass-panel rounded-lg overflow-hidden divide-y divide-slate-100 dark:divide-white/[0.06] max-h-[620px] overflow-y-auto">
         {filteredHistory.length === 0 ? (
           <div className="p-8 text-center">
             <EmptyState

@@ -464,7 +464,7 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
                         height: `${popupPos.height}px`,
                         zIndex: 65,
                     }}
-                    className={`flex flex-col rounded-2xl shadow-2xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border border-slate-200 dark:border-slate-800 overflow-hidden ${
+                    className={`flex flex-col rounded-lg shadow-2xl glass-modal overflow-hidden ${
                         isDragging ? 'transition-none select-none pointer-events-none' : 'animate-in fade-in zoom-in-95 duration-200'
                     }`}
                 >
@@ -513,7 +513,7 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
                                 />
 
                                 {isMenuOpen && (
-                                    <div className="absolute right-0 mt-1.5 w-64 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-xl py-1 z-30 animate-in fade-in zoom-in-95 duration-150">
+                                    <div className="absolute right-0 mt-1.5 w-64 glass-modal rounded-lg shadow-xl py-1 z-30 animate-in fade-in zoom-in-95 duration-150">
                                         {/* Quick Model Switcher inside Menu */}
                                         <div className="px-3 py-2.5 border-b border-slate-100 dark:border-slate-800/80">
                                             <label htmlFor="ai-floating-model-select" className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1.5">
@@ -637,8 +637,8 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
                     <div ref={chatScrollRef} className="flex-1 overflow-y-auto p-3.5 space-y-2 min-h-0 custom-scrollbar">
                         {messages.length === 0 && !isGenerating && (
                             <div className="h-full flex flex-col justify-center py-2 text-slate-400">
-                                <div className="w-full rounded-2xl p-4 border border-dashed border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 text-center flex flex-col items-center gap-3 shadow-2xs">
-                                    <div className="w-11 h-11 rounded-xl bg-primary/10 dark:bg-primary/20 text-primary flex items-center justify-center shadow-xs">
+                                <div className="w-full rounded-lg p-4 border border-dashed border-slate-200/80 dark:border-white/[0.08] glass-card text-center flex flex-col items-center gap-3 shadow-2xs">
+                                    <div className="w-11 h-11 rounded-lg bg-primary/10 dark:bg-primary/20 text-primary flex items-center justify-center shadow-xs">
                                         <span className="material-symbols-outlined text-[22px]">smart_toy</span>
                                     </div>
                                     <div className="flex flex-col gap-0.5 max-w-[260px]">
@@ -663,7 +663,7 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
                                         <button
                                             type="button"
                                             onClick={() => sendMessage(t('ai.quick_prompt_logs'), activeScreen)}
-                                            className="group text-left p-2 rounded-xl border border-slate-200 dark:border-slate-800/80 hover:border-primary/50 dark:hover:border-primary/50 bg-white dark:bg-slate-900/80 hover:bg-primary/5 dark:hover:bg-primary/10 transition-colors flex items-center justify-between gap-2 cursor-pointer shadow-2xs"
+                                            className="group text-left p-2 rounded-lg glass-card hover:border-primary/50 dark:hover:border-primary/50 hover:bg-primary/5 dark:hover:bg-primary/10 transition-colors flex items-center justify-between gap-2 cursor-pointer shadow-2xs"
                                         >
                                             <div className="flex items-center gap-2 min-w-0">
                                                 <div className="w-6 h-6 rounded-md bg-amber-500/10 text-amber-500 flex items-center justify-center shrink-0">
@@ -681,10 +681,10 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
                                         <button
                                             type="button"
                                             onClick={() => sendMessage(t('ai.quick_prompt_vhost'), activeScreen)}
-                                            className="group text-left p-2 rounded-xl border border-slate-200 dark:border-slate-800/80 hover:border-primary/50 dark:hover:border-primary/50 bg-white dark:bg-slate-900/80 hover:bg-primary/5 dark:hover:bg-primary/10 transition-colors flex items-center justify-between gap-2 cursor-pointer shadow-2xs"
+                                            className="group text-left p-2 rounded-lg glass-card hover:border-primary/50 dark:hover:border-primary/50 hover:bg-primary/5 dark:hover:bg-primary/10 transition-colors flex items-center justify-between gap-2 cursor-pointer shadow-2xs"
                                         >
                                             <div className="flex items-center gap-2 min-w-0">
-                                                <div className="w-6 h-6 rounded-md bg-blue-500/10 text-blue-500 flex items-center justify-center shrink-0">
+                                                <div className="w-6 h-6 rounded-md bg-sky-500/10 text-sky-500 flex items-center justify-center shrink-0">
                                                     <span className="material-symbols-outlined text-[14px]">dns</span>
                                                 </div>
                                                 <span className="text-xs font-medium text-slate-700 dark:text-slate-200 truncate">
@@ -699,10 +699,10 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
                                         <button
                                             type="button"
                                             onClick={() => sendMessage(t('ai.quick_prompt_php'), activeScreen)}
-                                            className="group text-left p-2 rounded-xl border border-slate-200 dark:border-slate-800/80 hover:border-primary/50 dark:hover:border-primary/50 bg-white dark:bg-slate-900/80 hover:bg-primary/5 dark:hover:bg-primary/10 transition-colors flex items-center justify-between gap-2 cursor-pointer shadow-2xs"
+                                            className="group text-left p-2 rounded-lg glass-card hover:border-primary/50 dark:hover:border-primary/50 hover:bg-primary/5 dark:hover:bg-primary/10 transition-colors flex items-center justify-between gap-2 cursor-pointer shadow-2xs"
                                         >
                                             <div className="flex items-center gap-2 min-w-0">
-                                                <div className="w-6 h-6 rounded-md bg-indigo-500/10 text-indigo-500 flex items-center justify-center shrink-0">
+                                                <div className="w-6 h-6 rounded-md bg-primary/10 text-primary flex items-center justify-center shrink-0">
                                                     <span className="material-symbols-outlined text-[14px]">settings_suggest</span>
                                                 </div>
                                                 <span className="text-xs font-medium text-slate-700 dark:text-slate-200 truncate">

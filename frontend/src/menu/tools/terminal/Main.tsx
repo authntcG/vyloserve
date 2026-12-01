@@ -563,7 +563,7 @@ export default function TerminalMain({ isActive = true }: TerminalMainProps) {
                 />
             </div>
 
-            <div className={`flex flex-col flex-1 min-h-0 w-full ${terminalSettings?.theme?.includes("light") ? "bg-white" : "bg-[#090d16]"} rounded-xl border border-slate-300 dark:border-slate-800 shadow-xl overflow-hidden`}>
+            <div className={`flex flex-col flex-1 min-h-0 w-full ${terminalSettings?.theme?.includes("light") ? "bg-white" : "bg-[#090d16]"} rounded-lg border border-slate-300 dark:border-slate-800 shadow-xl overflow-hidden`}>
                 <TerminalTabBar
                     sessions={sessions}
                     activeSessionId={activeSessionId}
@@ -666,7 +666,7 @@ export default function TerminalMain({ isActive = true }: TerminalMainProps) {
                 icon="restart_alt"
                 maxWidthClass="sm:w-[480px]"
                 customFooter={
-                    <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 rounded-b-xl">
+                    <div className="flex items-center justify-end gap-2 px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 rounded-b-lg">
                         <Button
                             variant="secondary"
                             onClick={() => setPendingProfile(null)}

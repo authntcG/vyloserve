@@ -235,8 +235,8 @@ const AiChatInput = forwardRef<AiChatInputHandle, AiChatInputProps>(function AiC
             <div
                 className={
                     variant === 'full'
-                        ? 'relative flex items-center gap-2 bg-white dark:bg-slate-800/90 rounded-xl border border-slate-200 dark:border-slate-700/80 p-2 shadow-2xs focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/20 transition-all'
-                        : 'relative flex items-center gap-1.5 bg-slate-50/80 dark:bg-slate-950/60 rounded-xl p-1.5 border border-slate-200 dark:border-slate-800 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/20 transition-all'
+                        ? 'relative flex items-center gap-2 glass-card rounded-lg p-2 shadow-2xs focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/20 transition-all'
+                        : 'relative flex items-center gap-1.5 bg-slate-50/80 dark:bg-slate-950/60 rounded-lg p-1.5 border border-slate-200 dark:border-slate-800 focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/20 transition-all'
                 }
             >
                 <label htmlFor={inputId} className="sr-only">

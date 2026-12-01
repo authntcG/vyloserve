@@ -134,7 +134,7 @@ export default function TerminalSavePresetModal({
             maxWidthClass="sm:w-[540px] max-w-[calc(100vw-2rem)]"
             bodyPaddingClass="p-6"
             customFooter={
-                <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 rounded-b-xl w-full">
+                <div className="flex items-center justify-end gap-3 px-6 py-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 rounded-b-lg w-full">
                     <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>
                         {t("common.cancel")}
                     </Button>
@@ -194,7 +194,7 @@ export default function TerminalSavePresetModal({
 
                         {/* 3. Captured Log History Card */}
                         {historyLinesCount > 0 && (
-                            <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 flex flex-col gap-2">
+                            <div className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 flex flex-col gap-2">
                                 <div className="flex items-center justify-between">
                                     <div className="flex items-center gap-2 text-slate-700 dark:text-slate-300">
                                         <span className="material-symbols-outlined text-[17px] text-primary">history</span>
@@ -294,7 +294,7 @@ export default function TerminalSavePresetModal({
                             <span className="font-semibold text-slate-800 dark:text-slate-200 text-sm">
                                 {t("tools.terminal.included_tabs_label")} ({sessions.length})
                             </span>
-                            <div className="max-h-52 overflow-y-auto space-y-1.5 p-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60">
+                            <div className="max-h-52 overflow-y-auto space-y-1.5 p-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60">
                                 {sessions.map((tab, idx) => (
                                     <div
                                         key={tab.id}

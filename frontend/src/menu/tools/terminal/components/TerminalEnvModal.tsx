@@ -126,7 +126,7 @@ export default function TerminalEnvModal({
         >
             <div className="flex flex-col gap-5 text-sm">
                 {/* 1. Scope Selector */}
-                <div className="flex flex-col gap-2 p-4 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-100/70 dark:bg-slate-800/60 shadow-2xs">
+                <div className="flex flex-col gap-2 p-4 rounded-lg border border-slate-200 dark:border-slate-700/80 bg-slate-100/70 dark:bg-slate-800/60 shadow-2xs">
                     <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 uppercase tracking-wider">
                         {t("tools.terminal.scope_title")}
                     </span>
@@ -223,7 +223,7 @@ export default function TerminalEnvModal({
                             return (
                                 <div
                                     key={engineKey}
-                                    className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 flex flex-col gap-2 transition-colors hover:border-slate-300 dark:hover:border-slate-700"
+                                    className="p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 flex flex-col gap-2 transition-colors hover:border-slate-300 dark:hover:border-slate-700"
                                 >
                                     <div className="flex items-center justify-between gap-3">
                                         <div className="flex items-center gap-2 min-w-0">
@@ -241,7 +241,7 @@ export default function TerminalEnvModal({
                                                 </span>
                                             )}
                                             {item.has_os && (
-                                                <span className="px-2 py-0.5 rounded-full bg-blue-500/10 text-blue-600 dark:text-blue-400 text-[10px] font-mono font-medium shrink-0">
+                                                <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary dark:bg-primary/20 text-[10px] font-mono font-medium shrink-0">
                                                     OS
                                                 </span>
                                             )}

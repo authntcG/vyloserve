@@ -194,7 +194,7 @@ export default function RegexEpochMain() {
       {activeTab === 'epoch' && (
         <div className="flex flex-col gap-6">
           {/* Live Ticker Card */}
-          <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs flex flex-wrap items-center justify-between gap-4">
+          <div className="p-4 rounded-lg glass-panel flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <span className="material-symbols-outlined text-primary text-[28px] animate-pulse">
                 timer
@@ -274,7 +274,7 @@ export default function RegexEpochMain() {
 
                 {epochToDateResult.isValid ? (
                   <div className="flex flex-col gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
-                    <div className="flex items-center justify-between p-2 rounded bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-800/60">
+                    <div className="flex items-center justify-between p-2 rounded glass-card">
                       <span className="text-slate-500 font-medium">
                         {t('utilities.regex_epoch.out_utc', 'UTC Time')}:
                       </span>
@@ -282,18 +282,19 @@ export default function RegexEpochMain() {
                         <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
                           {epochToDateResult.utc}
                         </span>
-                        <button
-                          type="button"
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          icon="content_copy"
                           onClick={() => handleCopy(epochToDateResult.utc || '')}
-                          className="p-1 text-slate-400 hover:text-primary cursor-pointer"
+                          className="p-1"
                           title={t('utilities.regex_epoch.copy_utc', 'Copy UTC')}
-                        >
-                          <span className="material-symbols-outlined text-[15px]">content_copy</span>
-                        </button>
+                          aria-label={t('utilities.regex_epoch.copy_utc', 'Copy UTC')}
+                        />
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between p-2 rounded bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-800/60">
+                    <div className="flex items-center justify-between p-2 rounded glass-card">
                       <span className="text-slate-500 font-medium">
                         {t('utilities.regex_epoch.out_local', 'Local Time')}:
                       </span>
@@ -301,18 +302,19 @@ export default function RegexEpochMain() {
                         <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
                           {epochToDateResult.local}
                         </span>
-                        <button
-                          type="button"
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          icon="content_copy"
                           onClick={() => handleCopy(epochToDateResult.local || '')}
-                          className="p-1 text-slate-400 hover:text-primary cursor-pointer"
+                          className="p-1"
                           title={t('utilities.regex_epoch.copy_local', 'Copy Local')}
-                        >
-                          <span className="material-symbols-outlined text-[15px]">content_copy</span>
-                        </button>
+                          aria-label={t('utilities.regex_epoch.copy_local', 'Copy Local')}
+                        />
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between p-2 rounded bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-800/60">
+                    <div className="flex items-center justify-between p-2 rounded glass-card">
                       <span className="text-slate-500 font-medium">
                         {t('utilities.regex_epoch.out_iso', 'ISO 8601')}:
                       </span>
@@ -320,18 +322,19 @@ export default function RegexEpochMain() {
                         <span className="font-mono font-semibold text-primary">
                           {epochToDateResult.iso}
                         </span>
-                        <button
-                          type="button"
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          icon="content_copy"
                           onClick={() => handleCopy(epochToDateResult.iso || '')}
-                          className="p-1 text-slate-400 hover:text-primary cursor-pointer"
+                          className="p-1"
                           title={t('utilities.regex_epoch.copy_iso', 'Copy ISO')}
-                        >
-                          <span className="material-symbols-outlined text-[15px]">content_copy</span>
-                        </button>
+                          aria-label={t('utilities.regex_epoch.copy_iso', 'Copy ISO')}
+                        />
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between p-2 rounded bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-800/60">
+                    <div className="flex items-center justify-between p-2 rounded glass-card">
                       <span className="text-slate-500 font-medium">
                         {t('utilities.regex_epoch.out_relative', 'Relative Time')}:
                       </span>
@@ -369,37 +372,39 @@ export default function RegexEpochMain() {
 
                 {dateToEpochResult.isValid ? (
                   <div className="flex flex-col gap-2.5 pt-3 border-t border-slate-100 dark:border-slate-800 text-xs">
-                    <div className="flex items-center justify-between p-2.5 rounded bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-800/60">
+                    <div className="flex items-center justify-between p-2.5 rounded glass-card">
                       <span className="text-slate-500 font-medium">{t('utilities.regex_epoch.out_epoch_seconds', 'Epoch Seconds (s)')}:</span>
                       <div className="flex items-center gap-2">
                         <span className="font-mono font-bold text-slate-800 dark:text-slate-200 text-sm">
                           {dateToEpochResult.seconds}
                         </span>
-                        <button
-                          type="button"
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          icon="content_copy"
                           onClick={() => handleCopy(String(dateToEpochResult.seconds || ''))}
-                          className="p-1 text-slate-400 hover:text-primary cursor-pointer"
+                          className="p-1"
                           title={t('utilities.regex_epoch.copy_seconds', 'Copy seconds')}
-                        >
-                          <span className="material-symbols-outlined text-[15px]">content_copy</span>
-                        </button>
+                          aria-label={t('utilities.regex_epoch.copy_seconds', 'Copy seconds')}
+                        />
                       </div>
                     </div>
 
-                    <div className="flex items-center justify-between p-2.5 rounded bg-slate-50 dark:bg-slate-800/40 border border-slate-200/60 dark:border-slate-800/60">
+                    <div className="flex items-center justify-between p-2.5 rounded glass-card">
                       <span className="text-slate-500 font-medium">{t('utilities.regex_epoch.out_epoch_ms', 'Epoch Milliseconds (ms)')}:</span>
                       <div className="flex items-center gap-2">
                         <span className="font-mono font-bold text-slate-800 dark:text-slate-200 text-sm">
                           {dateToEpochResult.milliseconds}
                         </span>
-                        <button
-                          type="button"
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          icon="content_copy"
                           onClick={() => handleCopy(String(dateToEpochResult.milliseconds || ''))}
-                          className="p-1 text-slate-400 hover:text-primary cursor-pointer"
+                          className="p-1"
                           title={t('utilities.regex_epoch.copy_ms', 'Copy ms')}
-                        >
-                          <span className="material-symbols-outlined text-[15px]">content_copy</span>
-                        </button>
+                          aria-label={t('utilities.regex_epoch.copy_ms', 'Copy ms')}
+                        />
                       </div>
                     </div>
                   </div>
@@ -536,7 +541,7 @@ export default function RegexEpochMain() {
                   <span
                     className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${
                       regexResult.totalMatches > 0
-                        ? 'bg-emerald-100 dark:bg-emerald-900/40 text-emerald-700 dark:text-emerald-300'
+                        ? 'bg-emerald-500/10 dark:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
                         : 'bg-slate-100 dark:bg-slate-800 text-slate-500'
                     }`}
                   >

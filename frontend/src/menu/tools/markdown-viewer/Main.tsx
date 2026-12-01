@@ -777,7 +777,7 @@ export default function MarkdownViewer() {
 
                     {!isFullscreen && (
                         <div className={`w-full ${getCenterPaneColSpan(isSidebarCollapsed, isAiDrawerOpen)} h-full min-h-0 relative min-w-0 flex flex-col`}>
-                            <div className={`w-full h-full min-h-0 border rounded-xl shadow-xs transition-colors flex flex-col overflow-hidden ${
+                            <div className={`w-full h-full min-h-0 border rounded-lg shadow-xs transition-colors flex flex-col overflow-hidden ${
                                 isReaderDark
                                     ? 'bg-[#0b0f19] text-slate-100 border-slate-800'
                                     : 'bg-[#fafbfc] text-slate-800 border-slate-200'
@@ -788,7 +788,7 @@ export default function MarkdownViewer() {
                     )}
 
                     {isAiDrawerOpen && (
-                        <div className="w-full lg:col-span-4 min-w-0 h-full min-h-0 flex flex-col rounded-xl overflow-hidden shadow-xs border border-slate-200 dark:border-slate-800">
+                        <div className="w-full lg:col-span-4 min-w-0 h-full min-h-0 flex flex-col glass-panel rounded-lg overflow-hidden">
                             <DocAiDrawer
                                 isOpen={isAiDrawerOpen}
                                 onClose={() => setIsAiDrawerOpen(false)}
