@@ -3,15 +3,15 @@ import { render, screen } from '../test-utils';
 import PageHeader from '../../src/components/PageHeader';
 
 describe('PageHeader', () => {
-    it('renders the icon and title with unified compact styling', () => {
+    it('renders the icon and title with distinct page-level hierarchy', () => {
         render(<PageHeader icon="dns" title="Apache Web Server" />);
 
         const title = screen.getByText('Apache Web Server');
         const icon = screen.getByText('dns');
         expect(title).toBeInTheDocument();
-        expect(title).toHaveClass('text-lg', 'font-semibold');
+        expect(title).toHaveClass('text-2xl', 'font-semibold');
         expect(icon).toBeInTheDocument();
-        expect(icon).toHaveClass('text-[22px]', 'text-primary');
+        expect(icon).toHaveClass('text-[28px]', 'text-primary');
     });
 
     it('does not render subtitle/actions containers when they are not provided', () => {
