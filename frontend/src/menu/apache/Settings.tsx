@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useToast } from '../../context/ToastContext';
 import LogFileViewerModal from '../../components/LogFileViewerModal';
+import Button from '../../components/Button';
 import Select from '../../components/Select';
 import FieldLabel from '../../components/FieldLabel';
 import Skeleton from '../../components/skeleton/Skeleton';
@@ -128,13 +129,13 @@ export default function ApacheSettings() {
                         </div>
                     );
                     if (installedVersions.length === 0) return (
-                    <div className="text-sm text-slate-500 italic p-3 border border-dashed border-slate-300 dark:border-slate-700 rounded-lg text-center bg-slate-50 dark:bg-slate-900/50">
+                    <div className="text-sm text-slate-500 italic p-3 border-dashed rounded-lg text-center glass-card">
                         {t('apache.install_first_config')}
                     </div>
                     );
                     return (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <button type="button" onClick={() => handleOpenFile('httpd')} className="flex items-center gap-3 p-3 border border-slate-200 dark:border-slate-700 rounded-lg hover:border-primary dark:hover:border-primary hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors text-left group">
+                        <button type="button" onClick={() => handleOpenFile('httpd')} className="flex items-center gap-3 p-3 glass-card rounded-lg hover:border-primary/60 dark:hover:border-primary/60 hover:bg-slate-100/60 dark:hover:bg-white/[0.06] transition-colors text-left group">
                             <span className="material-symbols-outlined text-slate-400 group-hover:text-primary transition-colors">description</span>
                             <div className="flex flex-col">
                                 <span className="text-sm font-medium text-slate-900 dark:text-slate-100">httpd.conf</span>
@@ -142,7 +143,7 @@ export default function ApacheSettings() {
                             </div>
                         </button>
 
-                        <button type="button" onClick={() => handleOpenFile('vhosts')} className="flex items-center gap-3 p-3 border border-slate-200 dark:border-slate-700 rounded-lg hover:border-primary dark:hover:border-primary hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors text-left group">
+                        <button type="button" onClick={() => handleOpenFile('vhosts')} className="flex items-center gap-3 p-3 glass-card rounded-lg hover:border-primary/60 dark:hover:border-primary/60 hover:bg-slate-100/60 dark:hover:bg-white/[0.06] transition-colors text-left group">
                             <span className="material-symbols-outlined text-slate-400 group-hover:text-primary transition-colors">link</span>
                             <div className="flex flex-col">
                                 <span className="text-sm font-medium text-slate-900 dark:text-slate-100">vhosts.conf</span>
@@ -150,7 +151,7 @@ export default function ApacheSettings() {
                             </div>
                         </button>
 
-                        <div className="flex items-center gap-1 p-3 border border-slate-200 dark:border-slate-700 rounded-lg hover:border-primary dark:hover:border-primary hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors group">
+                        <div className="flex items-center gap-1 p-3 glass-card rounded-lg hover:border-primary/60 dark:hover:border-primary/60 hover:bg-slate-100/60 dark:hover:bg-white/[0.06] transition-colors group">
                             <button type="button" onClick={() => setLogViewerType('error')} className="flex items-center gap-3 flex-1 text-left min-w-0">
                                 <span className="material-symbols-outlined text-slate-400 group-hover:text-primary transition-colors">bug_report</span>
                                 <div className="flex flex-col min-w-0">
@@ -158,12 +159,19 @@ export default function ApacheSettings() {
                                     <span className="text-xs text-slate-500 truncate">{t('apache.view_crash_reports')}</span>
                                 </div>
                             </button>
-                            <button type="button" onClick={() => handleOpenFile('error')} title={t('common.open_externally') as string} className="p-1.5 text-slate-400 hover:text-primary rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shrink-0">
-                                <span className="material-symbols-outlined text-[18px]">open_in_new</span>
-                            </button>
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                icon="open_in_new"
+                                onClick={() => handleOpenFile('error')}
+                                title={t('common.open_externally') as string}
+                                aria-label={t('common.open_externally') as string}
+                                className="p-1.5 hover:text-primary shrink-0"
+                            />
                         </div>
 
-                        <div className="flex items-center gap-1 p-3 border border-slate-200 dark:border-slate-700 rounded-lg hover:border-primary dark:hover:border-primary hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors group">
+                        <div className="flex items-center gap-1 p-3 glass-card rounded-lg hover:border-primary/60 dark:hover:border-primary/60 hover:bg-slate-100/60 dark:hover:bg-white/[0.06] transition-colors group">
                             <button type="button" onClick={() => setLogViewerType('access')} className="flex items-center gap-3 flex-1 text-left min-w-0">
                                 <span className="material-symbols-outlined text-slate-400 group-hover:text-primary transition-colors">receipt_long</span>
                                 <div className="flex flex-col min-w-0">

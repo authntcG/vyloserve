@@ -43,6 +43,8 @@ interface Props {
     readonly isLoading: boolean;
 }
 
+const dbInputClass = 'w-full bg-white/70 dark:bg-white/[0.04] backdrop-blur-sm border border-slate-200/80 dark:border-white/[0.09] text-slate-900 dark:text-slate-100 text-sm rounded-md focus:ring-1 focus:ring-primary focus:border-primary block p-2.5 outline-none transition-colors font-mono';
+
 export default function DbSettings({ instance, config, onChange, isLoading }: Props) {
     const { t } = useTranslation();
     const isPostgres = instance.engine === 'postgres';
@@ -75,18 +77,18 @@ export default function DbSettings({ instance, config, onChange, isLoading }: Pr
                 <div className="grid grid-cols-2 gap-4">
                     <div className="flex flex-col gap-2">
                         <FieldLabel htmlFor="db-port" size="sm">{t('database.port')}</FieldLabel>
-                        <input type="number" id="db-port" value={config.port || ''} onChange={(e) => onChange('port', Number(e.target.value))} className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg focus:ring-primary focus:border-primary block p-2.5 outline-none transition-colors font-mono" />
+                        <input type="number" id="db-port" value={config.port || ''} onChange={(e) => onChange('port', Number(e.target.value))} className={dbInputClass} />
                     </div>
                     <div className="flex flex-col gap-2">
                         <FieldLabel htmlFor="db-bind-address" size="sm">
                             {bindLabel}
                         </FieldLabel>
-                        <input type="text" id="db-bind-address" value={config[bindFieldKey] || ''} onChange={(e) => onChange(bindFieldKey, e.target.value)} className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg focus:ring-primary focus:border-primary block p-2.5 outline-none transition-colors font-mono" />
+                        <input type="text" id="db-bind-address" value={config[bindFieldKey] || ''} onChange={(e) => onChange(bindFieldKey, e.target.value)} className={dbInputClass} />
                     </div>
                 </div>
             </div>
 
-            <hr className="border-slate-200 dark:border-slate-800" />
+            <hr className="border-slate-200/80 dark:border-white/[0.08]" />
 
             <div className="flex flex-col gap-4">
                 <h4 className="text-sm font-semibold text-slate-900 dark:text-white uppercase tracking-wider flex justify-between">
@@ -100,15 +102,15 @@ export default function DbSettings({ instance, config, onChange, isLoading }: Pr
                         <>
                             <div className="flex flex-col gap-2">
                                 <FieldLabel htmlFor="db-innodb-buffer-pool-size" size="sm">innodb_buffer_pool_size</FieldLabel>
-                                <input type="text" id="db-innodb-buffer-pool-size" value={config.innodb_buffer_pool_size || ''} onChange={(e) => onChange('innodb_buffer_pool_size', e.target.value)} className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg block p-2.5 outline-none font-mono" />
+                                <input type="text" id="db-innodb-buffer-pool-size" value={config.innodb_buffer_pool_size || ''} onChange={(e) => onChange('innodb_buffer_pool_size', e.target.value)} className={dbInputClass} />
                             </div>
                             <div className="flex flex-col gap-2">
                                 <FieldLabel htmlFor="db-max-allowed-packet" size="sm">max_allowed_packet</FieldLabel>
-                                <input type="text" id="db-max-allowed-packet" value={config.max_allowed_packet || ''} onChange={(e) => onChange('max_allowed_packet', e.target.value)} className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg block p-2.5 outline-none font-mono" />
+                                <input type="text" id="db-max-allowed-packet" value={config.max_allowed_packet || ''} onChange={(e) => onChange('max_allowed_packet', e.target.value)} className={dbInputClass} />
                             </div>
                             <div className="flex flex-col gap-2">
                                 <FieldLabel htmlFor="db-max-connections-mysql" size="sm">max_connections</FieldLabel>
-                                <input type="number" id="db-max-connections-mysql" value={config.max_connections || ''} onChange={(e) => onChange('max_connections', e.target.value)} className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg block p-2.5 outline-none font-mono" />
+                                <input type="number" id="db-max-connections-mysql" value={config.max_connections || ''} onChange={(e) => onChange('max_connections', e.target.value)} className={dbInputClass} />
                             </div>
                             <Select
                                 searchable={false}
@@ -120,11 +122,11 @@ export default function DbSettings({ instance, config, onChange, isLoading }: Pr
                             />
                             <div className="flex flex-col gap-2">
                                 <FieldLabel htmlFor="db-collation-server" size="sm">collation_server</FieldLabel>
-                                <input type="text" id="db-collation-server" value={config.collation_server || 'utf8mb4_unicode_ci'} onChange={(e) => onChange('collation_server', e.target.value)} className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg block p-2.5 outline-none font-mono" />
+                                <input type="text" id="db-collation-server" value={config.collation_server || 'utf8mb4_unicode_ci'} onChange={(e) => onChange('collation_server', e.target.value)} className={dbInputClass} />
                             </div>
                             <div className="flex flex-col gap-2">
                                 <FieldLabel htmlFor="db-default-storage-engine" size="sm">default_storage_engine</FieldLabel>
-                                <input type="text" id="db-default-storage-engine" value={config.default_storage_engine || 'InnoDB'} onChange={(e) => onChange('default_storage_engine', e.target.value)} className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg block p-2.5 outline-none font-mono" />
+                                <input type="text" id="db-default-storage-engine" value={config.default_storage_engine || 'InnoDB'} onChange={(e) => onChange('default_storage_engine', e.target.value)} className={dbInputClass} />
                             </div>
                         </>
                     )}
@@ -134,27 +136,27 @@ export default function DbSettings({ instance, config, onChange, isLoading }: Pr
                         <>
                             <div className="flex flex-col gap-2">
                                 <FieldLabel htmlFor="shared_buffers" size="sm">shared_buffers</FieldLabel>
-                                <input type="text" id="shared_buffers" value={config.shared_buffers || ''} onChange={(e) => onChange('shared_buffers', e.target.value)} className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg block p-2.5 outline-none font-mono" />
+                                <input type="text" id="shared_buffers" value={config.shared_buffers || ''} onChange={(e) => onChange('shared_buffers', e.target.value)} className={dbInputClass} />
                             </div>
                             <div className="flex flex-col gap-2">
                                 <FieldLabel htmlFor="db-work-mem" size="sm">work_mem</FieldLabel>
-                                <input type="text" id="db-work-mem" value={config.work_mem || ''} onChange={(e) => onChange('work_mem', e.target.value)} className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg block p-2.5 outline-none font-mono" />
+                                <input type="text" id="db-work-mem" value={config.work_mem || ''} onChange={(e) => onChange('work_mem', e.target.value)} className={dbInputClass} />
                             </div>
                             <div className="flex flex-col gap-2">
                                 <FieldLabel htmlFor="db-maintenance-work-mem" size="sm">maintenance_work_mem</FieldLabel>
-                                <input type="text" id="db-maintenance-work-mem" value={config.maintenance_work_mem || ''} onChange={(e) => onChange('maintenance_work_mem', e.target.value)} className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg block p-2.5 outline-none font-mono" />
+                                <input type="text" id="db-maintenance-work-mem" value={config.maintenance_work_mem || ''} onChange={(e) => onChange('maintenance_work_mem', e.target.value)} className={dbInputClass} />
                             </div>
                             <div className="flex flex-col gap-2">
                                 <FieldLabel htmlFor="effective_cache_size" size="sm">effective_cache_size</FieldLabel>
-                                <input type="text" id="effective_cache_size" value={config.effective_cache_size || ''} onChange={(e) => onChange('effective_cache_size', e.target.value)} className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg block p-2.5 outline-none font-mono" />
+                                <input type="text" id="effective_cache_size" value={config.effective_cache_size || ''} onChange={(e) => onChange('effective_cache_size', e.target.value)} className={dbInputClass} />
                             </div>
                             <div className="flex flex-col gap-2">
                                 <FieldLabel htmlFor="db-max-connections-pg" size="sm">max_connections</FieldLabel>
-                                <input type="number" id="db-max-connections-pg" value={config.max_connections || ''} onChange={(e) => onChange('max_connections', e.target.value)} className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg block p-2.5 outline-none font-mono" />
+                                <input type="number" id="db-max-connections-pg" value={config.max_connections || ''} onChange={(e) => onChange('max_connections', e.target.value)} className={dbInputClass} />
                             </div>
                             <div className="flex flex-col gap-2">
                                 <FieldLabel htmlFor="timezone" size="sm">timezone</FieldLabel>
-                                <input type="text" id="timezone" value={config.timezone || ''} onChange={(e) => onChange('timezone', e.target.value)} className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg block p-2.5 outline-none font-mono" />
+                                <input type="text" id="timezone" value={config.timezone || ''} onChange={(e) => onChange('timezone', e.target.value)} className={dbInputClass} />
                             </div>
                         </>
                     )}
@@ -164,7 +166,7 @@ export default function DbSettings({ instance, config, onChange, isLoading }: Pr
                         <>
                             <div className="flex flex-col gap-2">
                                 <FieldLabel htmlFor="db-redis-maxmemory" size="sm">{t('database.redis_maxmemory')}</FieldLabel>
-                                <input type="text" id="db-redis-maxmemory" value={config.maxmemory || '256mb'} onChange={(e) => onChange('maxmemory', e.target.value)} className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg block p-2.5 outline-none font-mono" placeholder="256mb" />
+                                <input type="text" id="db-redis-maxmemory" value={config.maxmemory || '256mb'} onChange={(e) => onChange('maxmemory', e.target.value)} className={dbInputClass} placeholder="256mb" />
                             </div>
                             <Select
                                 searchable={false}
@@ -176,7 +178,7 @@ export default function DbSettings({ instance, config, onChange, isLoading }: Pr
                             />
                             <div className="flex flex-col gap-2">
                                 <FieldLabel htmlFor="db-redis-databases" size="sm">{t('database.redis_databases')}</FieldLabel>
-                                <input type="number" id="db-redis-databases" value={config.databases || 16} onChange={(e) => onChange('databases', Number(e.target.value))} className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg block p-2.5 outline-none font-mono" min={1} max={128} />
+                                <input type="number" id="db-redis-databases" value={config.databases || 16} onChange={(e) => onChange('databases', Number(e.target.value))} className={dbInputClass} min={1} max={128} />
                             </div>
                             <Select
                                 searchable={false}

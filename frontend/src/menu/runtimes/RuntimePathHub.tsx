@@ -103,10 +103,10 @@ export default function RuntimePathHub({
     };
 
     return (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 shadow-sm mb-6 flex flex-col gap-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+        <div className="glass-panel rounded-lg p-5 mb-6 flex flex-col gap-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-white/[0.08]">
                 <div className="flex items-center gap-3.5 min-w-0">
-                    <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <div className="w-10 h-10 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
                         <span className="material-symbols-outlined text-[22px]">tune</span>
                     </div>
                     <div className="flex flex-col min-w-0">
@@ -140,13 +140,13 @@ export default function RuntimePathHub({
                         warning
                     </span>
                     <div className="flex flex-col gap-1 min-w-0">
-                        <span className="font-semibold text-amber-900 dark:text-amber-300">
+                        <span className="font-semibold text-amber-700 dark:text-amber-300">
                             {t('runtimes.external_overview_title')} (v{ext.version})
                         </span>
                         {ext.path && (
                             <div className="flex items-center gap-1.5 min-w-0">
                                 <span
-                                    className="font-mono text-[11px] text-slate-700 dark:text-slate-300 bg-white/70 dark:bg-slate-950/50 px-2 py-0.5 rounded border border-amber-500/20 truncate"
+                                    className="font-mono text-[11px] text-slate-700 dark:text-slate-300 bg-white/60 dark:bg-white/[0.04] px-2 py-0.5 rounded border border-amber-500/20 truncate"
                                     title={ext.path}
                                 >
                                     {ext.path}

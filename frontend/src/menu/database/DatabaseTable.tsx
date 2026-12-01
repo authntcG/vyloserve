@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import DataTable, { type ColumnDef } from '../../components/DataTable';
+import Button from '../../components/Button';
 import ServiceToggleButton from '../../components/ServiceToggleButton';
 import TableActionMenu, {
     tableActionItemClass,
@@ -79,7 +80,7 @@ export default function DatabaseTable({
                             <span className="font-semibold text-slate-900 dark:text-white">
                                 {db.name}
                             </span>
-                            <span className="text-[10px] font-bold uppercase tracking-wider font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                            <span className="text-[10px] font-bold uppercase tracking-wider font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-white/[0.08]">
                                 {db.engine}
                             </span>
                             {update && (
@@ -115,15 +116,16 @@ export default function DatabaseTable({
                     <span className="font-mono text-xs text-slate-500 dark:text-slate-400 truncate" title={db.dataDir}>
                         {db.dataDir}
                     </span>
-                    <button
+                    <Button
                         type="button"
+                        variant="ghost"
+                        size="icon"
+                        icon="folder_open"
                         onClick={() => onOpenDataDir(db)}
                         title={t('database.open_data_folder')}
                         aria-label={t('database.open_data_folder')}
-                        className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded transition-colors shrink-0"
-                    >
-                        <span className="material-symbols-outlined text-[16px]">folder_open</span>
-                    </button>
+                        className="p-1 shrink-0"
+                    />
                 </div>
             ),
         },
@@ -158,38 +160,39 @@ export default function DatabaseTable({
                         />
 
                         {db.engine !== 'redis' ? (
-                            <button
+                            <Button
                                 type="button"
+                                variant="secondary"
+                                size="icon"
+                                icon="database"
                                 disabled={!isRunning}
                                 onClick={() => onOpenSchemas?.(db)}
                                 title={t('database.manage_schemas')}
                                 aria-label={t('database.manage_schemas')}
-                                className="p-2 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
-                            >
-                                <span className="material-symbols-outlined text-[18px]">database</span>
-                            </button>
+                            />
                         ) : (
-                            <button
+                            <Button
                                 type="button"
+                                variant="danger-ghost"
+                                size="icon"
+                                icon="cleaning_services"
                                 disabled={!isRunning}
                                 onClick={() => onFlushRedis?.(db)}
                                 title={t('database.flush_redis', 'Flush Keys')}
                                 aria-label={t('database.flush_redis', 'Flush Keys')}
-                                className="p-2 border border-rose-200 dark:border-rose-900/40 text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/30 rounded-lg transition-colors flex items-center justify-center disabled:opacity-40 disabled:cursor-not-allowed"
-                            >
-                                <span className="material-symbols-outlined text-[18px]">cleaning_services</span>
-                            </button>
+                                className="border border-red-500/20 dark:border-red-500/30"
+                            />
                         )}
 
-                        <button
+                        <Button
                             type="button"
+                            variant="secondary"
+                            size="icon"
+                            icon="tune"
                             onClick={() => onOpenSettings(db)}
                             title={t('database.config')}
                             aria-label={t('database.config')}
-                            className="p-2 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors flex items-center justify-center"
-                        >
-                            <span className="material-symbols-outlined text-[18px]">tune</span>
-                        </button>
+                        />
 
                         <TableActionMenu estimatedHeight={db.engine === 'mysql' ? 320 : 280}>
                             {db.engine !== 'redis' ? (

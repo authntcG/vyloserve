@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import DataTable, { type ColumnDef } from '../../components/DataTable';
+import Button from '../../components/Button';
 import { type RuntimeVersionItem, type RuntimeEngine } from '../../context/RuntimesContext';
 
 export interface RuntimeTableProps {
@@ -125,14 +126,16 @@ export default function RuntimeTable({
                     <span className="font-mono text-xs text-slate-500 dark:text-slate-400 truncate" title={item.path}>
                         {item.path}
                     </span>
-                    <button
+                    <Button
                         type="button"
+                        variant="ghost"
+                        size="icon"
+                        icon="folder_open"
                         onClick={() => onOpenFolder(item.version)}
                         title={t('runtimes.open_folder')}
-                        className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded transition-colors shrink-0"
-                    >
-                        <span className="material-symbols-outlined text-[16px]">folder_open</span>
-                    </button>
+                        aria-label={t('runtimes.open_folder')}
+                        className="p-1 shrink-0"
+                    />
                 </div>
             ),
         },
@@ -143,47 +146,51 @@ export default function RuntimeTable({
             render: (item) => (
                 <div className="flex items-center justify-end gap-1.5">
                     {item.is_active ? (
-                        <button
+                        <Button
                             type="button"
+                            variant="ghost"
+                            size="icon"
                             onClick={() => onDeactivate?.(item.version)}
                             disabled={isProcessing}
                             title={t('runtimes.deactivate_active_version_tooltip')}
                             aria-label={t('runtimes.deactivate_active_version')}
-                            className="p-2 border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 rounded-lg transition-colors flex items-center justify-center disabled:opacity-50"
+                            className="border border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20"
                         >
-                            <span className="material-symbols-outlined text-[16px] text-emerald-500">task_alt</span>
-                        </button>
+                            <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-emerald-500">task_alt</span>
+                        </Button>
                     ) : (
-                        <button
+                        <Button
                             type="button"
+                            variant="secondary"
+                            size="icon"
                             onClick={() => onSetActive(item.version)}
                             disabled={isProcessing}
                             title={hasExternal ? t('runtimes.set_as_active_vyloserve_tooltip') : t('runtimes.set_as_active_tooltip')}
                             aria-label={t('runtimes.set_as_active')}
-                            className="p-2 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors flex items-center justify-center disabled:opacity-50"
                         >
-                            <span className="material-symbols-outlined text-[16px] text-slate-400 hover:text-emerald-500">radio_button_unchecked</span>
-                        </button>
+                            <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-slate-400 hover:text-emerald-500">radio_button_unchecked</span>
+                        </Button>
                     )}
-                    <button
+                    <Button
                         type="button"
+                        variant="secondary"
+                        size="icon"
+                        icon="terminal"
                         onClick={() => onOpenTerminal(item.version)}
                         title={t('runtimes.open_in_terminal')}
                         aria-label={t('runtimes.open_in_terminal')}
-                        className="p-2 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors flex items-center justify-center"
-                    >
-                        <span className="material-symbols-outlined text-[16px]">terminal</span>
-                    </button>
-                    <button
+                    />
+                    <Button
                         type="button"
+                        variant="danger-ghost"
+                        size="icon"
+                        icon="delete"
                         onClick={() => onUninstall(item.version)}
                         disabled={isProcessing}
                         title={t('runtimes.uninstall_version_title')}
                         aria-label={t('runtimes.uninstall_version_title')}
-                        className="p-2 border border-red-200 dark:border-red-900/50 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg transition-colors flex items-center justify-center disabled:opacity-50"
-                    >
-                        <span className="material-symbols-outlined text-[16px]">delete</span>
-                    </button>
+                        className="border border-red-500/20 dark:border-red-500/30"
+                    />
                 </div>
             ),
         },

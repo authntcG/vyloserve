@@ -1,9 +1,11 @@
 import { useTranslation } from 'react-i18next';
 import Card from '../../components/Card';
+import Button from '../../components/Button';
 import ToggleSwitch from '../../components/ToggleSwitch';
 import EmptyState from '../../components/EmptyState';
 import InfoBox from '../../components/InfoBox';
 import SkeletonCard from '../../components/skeleton/SkeletonCard';
+import { tableActionItemDangerClass } from '../../components/TableActionMenu';
 import { type EngineData, type RuntimeEngine } from '../../context/RuntimesContext';
 import RuntimeTable from './RuntimeTable';
 import RuntimePathHub from './RuntimePathHub';
@@ -37,7 +39,7 @@ export function ExternalRuntimeCard({ data, engineTitle, field2Label, field2Valu
                     {ext.path}
                 </span>
             </div>
-            <div className="col-span-1 md:col-span-2 mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 w-full min-w-0">
+            <div className="col-span-1 md:col-span-2 mt-4 pt-3 border-t border-slate-100 dark:border-white/[0.08] w-full min-w-0">
                 <div
                     data-testid="external-runtime-warning-alert"
                     className="flex items-start gap-3 p-3.5 rounded-lg bg-amber-500/10 border border-amber-500/20 text-xs"
@@ -46,13 +48,13 @@ export function ExternalRuntimeCard({ data, engineTitle, field2Label, field2Valu
                         warning
                     </span>
                     <div className="flex flex-col gap-1 min-w-0">
-                        <span className="font-semibold text-amber-900 dark:text-amber-300">
+                        <span className="font-semibold text-amber-700 dark:text-amber-300">
                             {t('runtimes.external_overview_title')} (v{ext.version})
                         </span>
                         {ext.path && (
                             <div className="flex items-center gap-1.5 min-w-0">
                                 <span
-                                    className="font-mono text-[11px] text-slate-700 dark:text-slate-300 bg-white/70 dark:bg-slate-950/50 px-2 py-0.5 rounded border border-amber-500/20 truncate"
+                                    className="font-mono text-[11px] text-slate-700 dark:text-slate-300 bg-white/60 dark:bg-white/[0.04] px-2 py-0.5 rounded border border-amber-500/20 truncate"
                                     title={ext.path}
                                 >
                                     {ext.path}
@@ -255,7 +257,7 @@ export function RuntimeEnginePanel({
                                                 type="button"
                                                 onClick={() => onSetActiveVersion(ver.version)}
                                                 disabled={isProcessing}
-                                                className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 disabled:opacity-50 transition-colors"
+                                                className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 disabled:opacity-50 transition-colors cursor-pointer"
                                             >
                                                 <span className="material-symbols-outlined text-[16px] text-emerald-500 shrink-0">task_alt</span>
                                                 <span className="truncate">{t('runtimes.set_as_active')}</span>
@@ -266,7 +268,7 @@ export function RuntimeEnginePanel({
                                                 type="button"
                                                 onClick={onDeactivateVersion}
                                                 disabled={isProcessing}
-                                                className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20 disabled:opacity-50 transition-colors"
+                                                className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 disabled:opacity-50 transition-colors cursor-pointer"
                                             >
                                                 <span className="material-symbols-outlined text-[16px] text-amber-500 shrink-0">radio_button_unchecked</span>
                                                 <span className="truncate">{t('runtimes.deactivate_version')}</span>
@@ -286,7 +288,7 @@ export function RuntimeEnginePanel({
                                             type="button"
                                             onClick={() => (onUninstallVersion ? onUninstallVersion(ver.version) : onUninstallClick())}
                                             disabled={isProcessing}
-                                            className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-50 transition-colors"
+                                            className={tableActionItemDangerClass}
                                         >
                                             <span className="material-symbols-outlined text-[16px] text-red-500 shrink-0">delete</span>
                                             <span className="truncate">{uninstallLabel}</span>
@@ -297,28 +299,32 @@ export function RuntimeEnginePanel({
                                     (onOpenFolderForVersion || onOpenTerminalForVersion || onOpenFolder || onOpenTerminal) ? (
                                         <>
                                             {(onOpenFolderForVersion || onOpenFolder) && (
-                                                <button
+                                                <Button
                                                     type="button"
+                                                    variant="secondary"
+                                                    size="sm"
+                                                    icon="folder_open"
                                                     onClick={() => (onOpenFolderForVersion ? onOpenFolderForVersion(ver.version) : onOpenFolder?.())}
                                                     title={t('runtimes.open_folder')}
                                                     aria-label={t('runtimes.open_folder')}
-                                                    className="flex-1 min-w-0 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900 text-xs font-medium py-2 px-3 rounded-lg transition-[transform,colors] active:scale-95 flex items-center justify-center gap-1.5 shadow-xs"
+                                                    className="flex-1 min-w-0 py-2"
                                                 >
-                                                    <span className="material-symbols-outlined text-[16px] shrink-0">folder_open</span>
                                                     <span className="truncate">{t('runtimes.open_folder')}</span>
-                                                </button>
+                                                </Button>
                                             )}
                                             {(onOpenTerminalForVersion || onOpenTerminal) && (
-                                                <button
+                                                <Button
                                                     type="button"
+                                                    variant="primary"
+                                                    size="sm"
+                                                    icon="terminal"
                                                     onClick={() => (onOpenTerminalForVersion ? onOpenTerminalForVersion(ver.version) : onOpenTerminal?.())}
                                                     title={t('runtimes.open_in_terminal')}
                                                     aria-label={t('runtimes.open_in_terminal')}
-                                                    className="flex-1 min-w-0 bg-slate-900 dark:bg-slate-800 text-white hover:bg-slate-800 dark:hover:bg-slate-700 text-xs font-medium py-2 px-3 rounded-lg transition-[transform,colors] active:scale-95 flex items-center justify-center gap-1.5 shadow-xs"
+                                                    className="flex-1 min-w-0 py-2"
                                                 >
-                                                    <span className="material-symbols-outlined text-[16px] shrink-0">terminal</span>
                                                     <span className="truncate">{t('runtimes.open_in_terminal')}</span>
-                                                </button>
+                                                </Button>
                                             )}
                                         </>
                                     ) : undefined
@@ -385,7 +391,7 @@ export function RuntimeEnginePanel({
                                         <span className="truncate">{t('ui.update.update_to_target', { version: data.updateAvailable })}</span>
                                     </button>
                                 )}
-                                <button type="button" onClick={onUninstallClick} disabled={isProcessing} className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-50 transition-colors">
+                                <button type="button" onClick={onUninstallClick} disabled={isProcessing} className={tableActionItemDangerClass}>
                                     <span className="material-symbols-outlined text-[16px] text-red-500 shrink-0">delete</span>
                                     <span className="truncate">{uninstallLabel}</span>
                                 </button>
@@ -395,28 +401,32 @@ export function RuntimeEnginePanel({
                             (onOpenFolder || onOpenTerminal) ? (
                                 <>
                                     {onOpenFolder && (
-                                        <button
+                                        <Button
                                             type="button"
+                                            variant="secondary"
+                                            size="sm"
+                                            icon="folder_open"
                                             onClick={onOpenFolder}
                                             title={t('runtimes.open_folder')}
                                             aria-label={t('runtimes.open_folder')}
-                                            className="flex-1 min-w-0 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900 text-xs font-medium py-2 px-3 rounded-lg transition-[transform,colors] active:scale-95 flex items-center justify-center gap-1.5 shadow-xs"
+                                            className="flex-1 min-w-0 py-2"
                                         >
-                                            <span className="material-symbols-outlined text-[16px] shrink-0">folder_open</span>
                                             <span className="truncate">{t('runtimes.open_folder')}</span>
-                                        </button>
+                                        </Button>
                                     )}
                                     {onOpenTerminal && (
-                                        <button
+                                        <Button
                                             type="button"
+                                            variant="primary"
+                                            size="sm"
+                                            icon="terminal"
                                             onClick={onOpenTerminal}
                                             title={t('runtimes.open_in_terminal')}
                                             aria-label={t('runtimes.open_in_terminal')}
-                                            className="flex-1 min-w-0 bg-slate-900 dark:bg-slate-800 text-white hover:bg-slate-800 dark:hover:bg-slate-700 text-xs font-medium py-2 px-3 rounded-lg transition-[transform,colors] active:scale-95 flex items-center justify-center gap-1.5 shadow-xs"
+                                            className="flex-1 min-w-0 py-2"
                                         >
-                                            <span className="material-symbols-outlined text-[16px] shrink-0">terminal</span>
                                             <span className="truncate">{t('runtimes.open_in_terminal')}</span>
-                                        </button>
+                                        </Button>
                                     )}
                                 </>
                             ) : undefined

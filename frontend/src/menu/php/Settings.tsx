@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import FieldLabel from '../../components/FieldLabel';
+import Input from '../../components/Input';
 import ToggleSwitch from '../../components/ToggleSwitch';
 import SkeletonForm from '../../components/skeleton/SkeletonForm';
 
@@ -67,12 +68,13 @@ export default function PhpSettings({ config, setConfig, extensions, setExtensio
                 <div className="grid grid-cols-2 gap-4">
                     <div className="flex flex-col gap-2">
                         <FieldLabel htmlFor="php_fastcgi_port" size="sm">{t('php.fastcgi_port')}</FieldLabel>
-                        <input
+                        <Input
                             id="php_fastcgi_port"
                             type="number"
+                            mono
+                            error={isPortConflict}
                             value={config.port}
                             onChange={(e) => handleConfigChange(e, 'port')}
-                            className={`w-full bg-white dark:bg-slate-950 border ${isPortConflict ? 'border-red-500 text-red-600 focus:ring-red-500' : 'border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 focus:ring-primary focus:border-primary'} text-sm rounded-lg block p-2.5 outline-none transition-colors font-mono`}
                         />
                         {/* WARNING KONFLIK PORT */}
                         {isPortConflict && (
@@ -84,38 +86,35 @@ export default function PhpSettings({ config, setConfig, extensions, setExtensio
                     </div>
                     <div className="flex flex-col gap-2">
                         <FieldLabel htmlFor="php_memory_limit" size="sm">memory_limit</FieldLabel>
-                        <input
+                        <Input
                             id="php_memory_limit"
                             type="text"
                             value={config.memory_limit}
                             onChange={(e) => handleConfigChange(e, 'memory_limit')}
-                            className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg focus:ring-primary focus:border-primary block p-2.5 outline-none transition-colors"
                         />
                     </div>
                     <div className="flex flex-col gap-2">
                         <FieldLabel htmlFor="php_max_execution_time" size="sm">max_execution_time (sec)</FieldLabel>
-                        <input
+                        <Input
                             id="php_max_execution_time"
                             type="text"
                             value={config.max_execution_time}
                             onChange={(e) => handleConfigChange(e, 'max_execution_time')}
-                            className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg focus:ring-primary focus:border-primary block p-2.5 outline-none transition-colors"
                         />
                     </div>
                     <div className="flex flex-col gap-2">
                         <FieldLabel htmlFor="php_upload_max_filesize" size="sm">upload_max_filesize</FieldLabel>
-                        <input
+                        <Input
                             id="php_upload_max_filesize"
                             type="text"
                             value={config.upload_max_filesize}
                             onChange={(e) => handleConfigChange(e, 'upload_max_filesize')}
-                            className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg focus:ring-primary focus:border-primary block p-2.5 outline-none transition-colors"
                         />
                     </div>
                 </div>
             </div>
 
-            <hr className="border-slate-200 dark:border-slate-800" />
+            <hr className="border-slate-200/80 dark:border-white/[0.08]" />
 
             {/* --- EXTENSIONS TOGGLE DENGAN SEARCH BAR --- */}
             <div className="flex flex-col gap-3">
@@ -124,20 +123,20 @@ export default function PhpSettings({ config, setConfig, extensions, setExtensio
                         <span className="material-symbols-outlined text-[18px] text-emerald-500">extension</span>
                         {t('php.php_extensions')}
                     </h4>
-                    <span className="text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 py-1 px-2 rounded">
+                    <span className="text-xs font-medium glass-card text-slate-600 dark:text-slate-300 py-1 px-2 rounded-md">
                         {extensions.filter(e => e.active).length}{t('php.active')}
                     </span>
                 </div>
 
                 {/* SEARCH BAR (ENHANCEMENT UX) */}
-                <div className="relative mb-1">
-                    <span className="material-symbols-outlined absolute left-3 top-2.5 text-[18px] text-slate-400 pointer-events-none">search</span>
-                    <input
+                <div className="mb-1">
+                    <Input
                         type="text"
+                        leftIcon="search"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
+                        onClear={searchQuery ? () => setSearchQuery('') : undefined}
                         placeholder={t('php.search_extension')}
-                        className="w-full bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 text-sm rounded-lg pl-9 pr-3 py-2 outline-none focus:border-primary transition-colors text-slate-700 dark:text-slate-300 placeholder-slate-400"
                     />
                 </div>
 
@@ -149,9 +148,9 @@ export default function PhpSettings({ config, setConfig, extensions, setExtensio
                                 type="button"
                                 key={ext.name}
                                 onClick={() => toggleExtension(ext.name)}
-                                className={`flex items-center justify-between p-2 rounded border cursor-pointer select-none transition-colors ${ext.active
-                                    ? 'border-primary/50 bg-primary/5 dark:bg-primary/10 dark:border-primary/40'
-                                    : 'border-slate-200 dark:border-slate-700/50 hover:bg-slate-50 dark:hover:bg-slate-800'
+                                className={`flex items-center justify-between p-2 rounded-md border cursor-pointer select-none transition-colors ${ext.active
+                                    ? 'border-primary/50 bg-primary/10 dark:bg-primary/15 dark:border-primary/40'
+                                    : 'glass-card hover:bg-slate-100/70 dark:hover:bg-white/[0.06]'
                                     }`}
                             >
                                 <span className={`text-xs font-medium truncate pr-2 ${ext.active ? 'text-primary' : 'text-slate-600 dark:text-slate-400'}`}>

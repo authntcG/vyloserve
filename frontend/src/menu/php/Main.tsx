@@ -9,6 +9,11 @@ import BackgroundProgressWidget from '../../components/BackgroundProgressWidget'
 import PageHeader from '../../components/PageHeader';
 import SkeletonCard from '../../components/SkeletonCard';
 import EmptyState from '../../components/EmptyState';
+import {
+    tableActionItemClass,
+    tableActionItemDangerClass,
+    tableActionDividerClass,
+} from '../../components/TableActionMenu';
 import { compareVersions } from '../../utils/version';
 
 import { PhpProvider, usePhp } from '../../context/PhpContext';
@@ -109,22 +114,22 @@ function PhpMainView() {
                                                 <>
                                                     {!isSystem && (
                                                         <>
-                                                            <button type="button" onClick={() => openPhpIni(php.version)} className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors">
+                                                            <button type="button" onClick={() => openPhpIni(php.version)} className={tableActionItemClass}>
                                                                 <span className="material-symbols-outlined text-[16px] text-slate-400 shrink-0">description</span>
                                                                 <span className="truncate">{t('php.open_php_ini')}</span>
                                                             </button>
-                                                            <button type="button" onClick={() => openPhpDir(php.version)} className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700/70 transition-colors">
+                                                            <button type="button" onClick={() => openPhpDir(php.version)} className={tableActionItemClass}>
                                                                 <span className="material-symbols-outlined text-[16px] text-slate-400 shrink-0">folder_open</span>
                                                                 <span className="truncate">{t('php.open_directory')}</span>
                                                             </button>
-                                                            <div className="border-t border-slate-200 dark:border-slate-700 my-1"></div>
+                                                            <div className={tableActionDividerClass}></div>
                                                             {updateVer && (
-                                                                <button type="button" onClick={() => handleUpdatePhp(php, updateVer.version, updateVer.filename)} className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-primary hover:bg-slate-100 dark:hover:bg-slate-700/70 font-medium transition-colors">
+                                                                <button type="button" onClick={() => handleUpdatePhp(php, updateVer.version, updateVer.filename)} className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-primary hover:bg-slate-100 dark:hover:bg-slate-700/70 font-medium transition-colors cursor-pointer">
                                                                     <span className="material-symbols-outlined text-[16px] text-primary shrink-0">upgrade</span>
                                                                     <span className="truncate">{t('php.update_to', { version: updateVer.version })}</span>
                                                                 </button>
                                                             )}
-                                                            <button type="button" onClick={() => handleConfirmUninstall(php)} className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors">
+                                                            <button type="button" onClick={() => handleConfirmUninstall(php)} className={tableActionItemDangerClass}>
                                                                 <span className="material-symbols-outlined text-[16px] text-red-500 shrink-0">delete</span>
                                                                 <span className="truncate">{t('php.uninstall')}</span>
                                                             </button>
@@ -153,16 +158,17 @@ function PhpMainView() {
                                                         }}
                                                     />
                                                     {!isSystem && (
-                                                        <button
+                                                        <Button
                                                             type="button"
+                                                            variant="secondary"
+                                                            icon="tune"
                                                             onClick={() => handleOpenSettings(php)}
                                                             title={t('php.config')}
                                                             aria-label={t('php.config')}
-                                                            className="flex-1 min-w-0 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900 text-sm font-medium py-2 px-3 rounded-lg transition-[transform,colors] active:scale-95 flex items-center justify-center gap-1.5 shadow-sm"
+                                                            className="flex-1 min-w-0"
                                                         >
-                                                            <span className="material-symbols-outlined text-[16px]">tune</span>
                                                             <span className="truncate">{t('php.config')}</span>
-                                                        </button>
+                                                        </Button>
                                                     )}
                                                 </>
                                             }

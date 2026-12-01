@@ -29,7 +29,7 @@ const InstallPython = forwardRef<InstallPythonRef, InstallPythonProps>(({ target
             advancedContent={
                 <label
                     htmlFor="install-pip-checkbox"
-                    className="flex items-start gap-3 cursor-pointer p-3 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-900/50 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                    className="flex items-start gap-3 cursor-pointer p-3 rounded-lg glass-card hover:bg-slate-100/70 dark:hover:bg-white/[0.06] transition-colors"
                 >
                     <input
                         id="install-pip-checkbox"

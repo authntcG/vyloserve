@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import Modal from '../../components/Modal';
 import Button from '../../components/Button';
+import Input from '../../components/Input';
 import { useDatabase } from '../../context/DatabaseContext';
 import { useToast } from '../../context/ToastContext';
 import { useAlert } from '../../context/AlertContext';
@@ -185,40 +186,42 @@ export default function DatabaseSchemaModal() {
                 </p>
 
                 {/* Password Bar (Collapsible if not needed) */}
-                <div className="bg-slate-50 dark:bg-slate-800/40 border border-slate-200 dark:border-slate-800 rounded-lg p-3">
+                <div className="glass-card rounded-lg p-3">
                     <div className="flex items-center justify-between">
-                        <button
+                        <Button
                             type="button"
+                            variant="ghost"
+                            size="sm"
+                            icon={showAuthPassword ? 'expand_less' : 'key'}
                             onClick={() => setShowAuthPassword(!showAuthPassword)}
-                            className="flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-primary transition-colors"
+                            className="px-1.5 py-1 text-xs text-slate-700 dark:text-slate-300 hover:text-primary"
                         >
-                            <span className="material-symbols-outlined text-[16px]">
-                                {showAuthPassword ? 'expand_less' : 'key'}
-                            </span>
                             <span>{t('database.auth_password_optional')}</span>
-                        </button>
+                        </Button>
                         <span className="text-[11px] text-slate-400">
                             {t('database.auth_password_hint')}
                         </span>
                     </div>
                     {showAuthPassword && (
                         <div className="mt-2.5 flex items-center gap-2">
-                            <input
+                            <Input
                                 id="schema_auth_password_input"
                                 type="password"
+                                size="sm"
                                 value={authPassword}
                                 onChange={(e) => setAuthPassword(e.target.value)}
                                 placeholder="••••••••"
-                                className="flex-1 bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-md px-3 py-1.5 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-primary"
+                                containerClassName="flex-1"
                             />
                             <Button
                                 size="sm"
                                 variant="secondary"
+                                icon="refresh"
                                 onClick={() => fetchSchemas()}
                                 disabled={isLoading}
-                            >
-                                <span className="material-symbols-outlined text-[14px]">refresh</span>
-                            </Button>
+                                title={t('common.refresh', 'Refresh')}
+                                aria-label={t('common.refresh', 'Refresh')}
+                            />
                         </div>
                     )}
                 </div>
@@ -229,27 +232,23 @@ export default function DatabaseSchemaModal() {
                         {t('database.new_schema_name')}
                     </label>
                     <div className="flex items-center gap-2">
-                        <div className="relative flex-1">
-                            <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[16px] text-slate-400">
-                                database
-                            </span>
-                            <input
-                                id="new_schema_input"
-                                type="text"
-                                value={newSchemaName}
-                                onChange={(e) => setNewSchemaName(e.target.value)}
-                                placeholder={t('database.placeholder_schema_name')}
-                                className="w-full bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 rounded-lg pl-9 pr-3 py-2 text-xs text-slate-800 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:border-primary"
-                                disabled={isCreating}
-                            />
-                        </div>
+                        <Input
+                            id="new_schema_input"
+                            type="text"
+                            leftIcon="database"
+                            value={newSchemaName}
+                            onChange={(e) => setNewSchemaName(e.target.value)}
+                            placeholder={t('database.placeholder_schema_name')}
+                            containerClassName="flex-1"
+                            disabled={isCreating}
+                        />
                         <Button
                             type="submit"
                             variant="primary"
+                            icon="add"
                             disabled={!newSchemaName.trim() || isCreating}
                             loading={isCreating}
                         >
-                            <span className="material-symbols-outlined text-[16px]">add</span>
                             <span>{isCreating ? t('database.creating_schema') : t('database.create_schema_btn')}</span>
                         </Button>
                     </div>
@@ -267,7 +266,7 @@ export default function DatabaseSchemaModal() {
                             </span>
                         )}
                     </div>
-                    <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden divide-y divide-slate-100 dark:divide-slate-800 max-h-[320px] overflow-y-auto">
+                    <div className="border border-slate-200/80 dark:border-white/[0.08] rounded-lg overflow-hidden divide-y divide-slate-100 dark:divide-white/[0.06] max-h-[320px] overflow-y-auto">
                         {isLoading && (
                             <div className="p-4 space-y-3">
                                 <Skeleton className="h-8 w-full" />
@@ -295,7 +294,7 @@ export default function DatabaseSchemaModal() {
                                     return (
                                         <div
                                             key={schema.name}
-                                            className="flex items-center justify-between p-2.5 px-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                                            className="flex items-center justify-between p-2.5 px-3 hover:bg-slate-100/60 dark:hover:bg-white/[0.04] transition-colors"
                                         >
                                             <div className="flex items-center gap-2.5 min-w-0">
                                                 <div className="w-7 h-7 rounded-md bg-emerald-500/10 text-emerald-500 flex items-center justify-center shrink-0">
@@ -362,7 +361,7 @@ export default function DatabaseSchemaModal() {
                                 {systemSchemas.map((schema) => (
                                     <div
                                         key={schema.name}
-                                        className="flex items-center justify-between p-2.5 px-3 bg-slate-50/40 dark:bg-slate-900/40 opacity-75"
+                                        className="flex items-center justify-between p-2.5 px-3 bg-slate-50/40 dark:bg-white/[0.02] opacity-75"
                                     >
                                         <div className="flex items-center gap-2.5 min-w-0">
                                             <div className="w-7 h-7 rounded-md bg-slate-500/10 text-slate-400 flex items-center justify-center shrink-0">
@@ -373,7 +372,7 @@ export default function DatabaseSchemaModal() {
                                             <span className="text-xs font-medium text-slate-600 dark:text-slate-400 truncate">
                                                 {schema.name}
                                             </span>
-                                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-medium">
+                                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-white/[0.08] text-slate-500 dark:text-slate-400 font-medium">
                                                 {t('database.system_db_badge')}
                                             </span>
                                         </div>

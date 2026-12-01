@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import DataTable, { type ColumnDef } from '../../components/DataTable';
+import Button from '../../components/Button';
 import ServiceToggleButton from '../../components/ServiceToggleButton';
 import TableActionMenu, {
     tableActionItemClass,
@@ -116,15 +117,16 @@ export default function PhpTable({
                     <span className="font-mono text-xs text-slate-500 dark:text-slate-400 truncate" title={php.dir}>
                         {php.dir}
                     </span>
-                    <button
+                    <Button
                         type="button"
+                        variant="ghost"
+                        size="icon"
+                        icon="folder_open"
                         onClick={() => onOpenPhpDir(php.version)}
                         title={t('php.open_directory')}
                         aria-label={t('php.open_directory')}
-                        className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded transition-colors shrink-0"
-                    >
-                        <span className="material-symbols-outlined text-[16px]">folder_open</span>
-                    </button>
+                        className="p-1 shrink-0"
+                    />
                 </div>
             ),
         },
@@ -154,15 +156,15 @@ export default function PhpTable({
                         />
 
                         {!isSystem && (
-                            <button
+                            <Button
                                 type="button"
+                                variant="secondary"
+                                size="icon"
+                                icon="tune"
                                 onClick={() => onOpenSettings(php)}
                                 title={t('php.config')}
                                 aria-label={t('php.config')}
-                                className="p-2 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg transition-colors flex items-center justify-center"
-                            >
-                                <span className="material-symbols-outlined text-[18px]">tune</span>
-                            </button>
+                            />
                         )}
 
                         <TableActionMenu estimatedHeight={isSystem ? 70 : 190}>

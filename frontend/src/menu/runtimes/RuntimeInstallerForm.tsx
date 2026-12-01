@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useToast } from '../../context/ToastContext';
 import { RuntimesContext } from '../../context/RuntimesContext';
 import FieldLabel from '../../components/FieldLabel';
+import Button from '../../components/Button';
 import RuntimeVersionSelect from './RuntimeVersionSelect';
 
 export interface RuntimeInstallerRef {
@@ -149,7 +150,7 @@ const RuntimeInstallerForm = forwardRef<RuntimeInstallerRef, RuntimeInstallerFor
             <div className="flex flex-col gap-1">
                 <label
                     htmlFor={checkboxId}
-                    className="flex items-start gap-3 p-3 border rounded-lg transition-colors border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/50 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
+                    className="flex items-start gap-3 p-3 rounded-lg transition-colors glass-card hover:bg-slate-100/70 dark:hover:bg-white/[0.06] cursor-pointer"
                 >
                     <input
                         id={checkboxId}
@@ -177,17 +178,19 @@ const RuntimeInstallerForm = forwardRef<RuntimeInstallerRef, RuntimeInstallerFor
             </div>
 
             {advancedContent && (
-                <div className="border-t border-slate-200 dark:border-slate-800 pt-2">
-                    <button
+                <div className="border-t border-slate-200/80 dark:border-white/[0.08] pt-2">
+                    <Button
                         type="button"
+                        variant="ghost"
+                        size="sm"
                         onClick={() => setIsAdvancedOpen(!isAdvancedOpen)}
-                        className="flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-primary transition-colors outline-none w-fit"
+                        className="px-0 hover:bg-transparent hover:text-primary w-fit"
                     >
                         <span className={`material-symbols-outlined text-[18px] transition-transform duration-300 ${isAdvancedOpen ? 'rotate-180' : ''}`}>
                             expand_more
                         </span>
                         {t('runtimes.advanced_settings')}
-                    </button>
+                    </Button>
                     <div className={`flex flex-col gap-4 overflow-hidden transition-[max-height,opacity] duration-300 ${isAdvancedOpen ? `${advancedMaxHeightClass} opacity-100 mt-4` : 'max-h-0 opacity-0'}`}>
                         {advancedContent}
                     </div>

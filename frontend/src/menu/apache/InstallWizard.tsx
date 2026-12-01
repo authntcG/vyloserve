@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import ProgressStatusBlock from '../../components/ProgressStatusBlock';
 import OsCompatibilityCard from '../../components/OsCompatibilityCard';
 import Select from '../../components/Select';
+import Button from '../../components/Button';
+import Input from '../../components/Input';
 import FieldLabel from '../../components/FieldLabel';
 import OfflineBanner from '../../components/OfflineBanner';
 import { useNetworkStatus } from '../../context/NetworkContext';
@@ -175,7 +177,7 @@ export default function ApacheInstallWizard({
                     )}
 
                     {isLinuxManualSetup && (
-                        <div className="flex flex-col gap-3 p-3.5 mt-2 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60">
+                        <div className="flex flex-col gap-3 p-3.5 mt-2 rounded-lg glass-card">
                             <div className="flex items-start gap-2.5">
                                 <span className="p-1.5 rounded-lg bg-primary/10 text-primary material-symbols-outlined text-[18px] shrink-0">
                                     terminal
@@ -190,35 +192,35 @@ export default function ApacheInstallWizard({
                                 </div>
                             </div>
 
-                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-2.5 bg-slate-900 text-slate-100 rounded-lg font-mono text-xs shadow-inner">
+                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-2 p-2.5 bg-slate-950/90 dark:bg-black/40 border border-slate-800/80 dark:border-white/[0.08] text-slate-100 rounded-lg font-mono text-xs shadow-inner">
                                 <code className="truncate selection:bg-primary selection:text-white">{linuxCommand}</code>
-                                <button
+                                <Button
                                     type="button"
+                                    size="sm"
+                                    variant={copied ? 'primary' : 'secondary'}
+                                    icon={copied ? 'check' : 'content_copy'}
                                     onClick={handleCopyCommand}
-                                    className={`px-2.5 py-1 rounded text-xs font-sans font-medium flex items-center justify-center gap-1.5 transition-all shrink-0 ${copied ? 'bg-emerald-600 text-white' : 'bg-slate-800 hover:bg-slate-700 text-slate-200 hover:text-white border border-slate-700'}`}
+                                    className="shrink-0 font-sans"
                                     title={t('apache.copy_command')}
                                 >
-                                    <span className="material-symbols-outlined text-[14px]">
-                                        {copied ? 'check' : 'content_copy'}
-                                    </span>
                                     <span>{copied ? t('apache.copied_command') : t('apache.copy_command')}</span>
-                                </button>
+                                </Button>
                             </div>
 
-                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800 text-[11px] text-slate-500">
+                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pt-2 border-t border-slate-200/80 dark:border-white/[0.08] text-[11px] text-slate-500">
                                 <span>{t('apache.run_in_terminal_hint')}</span>
                                 {onRefreshStatus && (
-                                    <button
+                                    <Button
                                         type="button"
+                                        size="sm"
+                                        variant="secondary"
+                                        icon="refresh"
+                                        loading={isRefreshing}
                                         onClick={handleRefresh}
                                         disabled={isRefreshing}
-                                        className="px-2.5 py-1 rounded bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium flex items-center gap-1.5 transition-all shadow-sm disabled:opacity-50"
                                     >
-                                        <span className={`material-symbols-outlined text-[15px] ${isRefreshing ? 'animate-spin' : ''}`}>
-                                            refresh
-                                        </span>
                                         <span>{isRefreshing ? t('apache.refreshing') : t('apache.refresh_status')}</span>
-                                    </button>
+                                    </Button>
                                 )}
                             </div>
                         </div>
@@ -226,7 +228,7 @@ export default function ApacheInstallWizard({
                 </div>
             </div>
 
-            <hr className="border-slate-200 dark:border-slate-800" />
+            <hr className="border-slate-200/80 dark:border-white/[0.08]" />
 
             {/* --- PENGATURAN PORT ESENSIAL --- */}
             <div className="flex flex-col gap-3">
@@ -238,24 +240,24 @@ export default function ApacheInstallWizard({
                 <div className="grid grid-cols-2 gap-4">
                     <div className="flex flex-col gap-2">
                         <FieldLabel htmlFor="apache_http_port" size="xs">{t('apache.http_port')}</FieldLabel>
-                        <input
+                        <Input
                             id="apache_http_port"
                             type="number"
+                            mono
                             value={httpPort}
                             onChange={(e) => setHttpPort(Number.parseInt(e.target.value) || 80)}
                             disabled={isInstalling}
-                            className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg focus:ring-primary focus:border-primary block p-2.5 outline-none disabled:opacity-50 transition-colors font-mono"
                         />
                     </div>
                     <div className="flex flex-col gap-2">
                         <FieldLabel htmlFor="apache_https_port" size="xs">{t('apache.https_port')}</FieldLabel>
-                        <input
+                        <Input
                             id="apache_https_port"
                             type="number"
+                            mono
                             value={httpsPort}
                             onChange={(e) => setHttpsPort(Number.parseInt(e.target.value) || 443)}
                             disabled={isInstalling}
-                            className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg focus:ring-primary focus:border-primary block p-2.5 outline-none disabled:opacity-50 transition-colors font-mono"
                         />
                     </div>
                 </div>

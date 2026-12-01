@@ -63,6 +63,8 @@ const ChangePassword = forwardRef<ChangePasswordRef, Props>(({ instance }, ref) 
         }
     }));
 
+    const inputClass = 'w-full bg-white/70 dark:bg-white/[0.04] backdrop-blur-sm border border-slate-200/80 dark:border-white/[0.09] text-slate-900 dark:text-slate-100 text-sm rounded-md block p-2.5 outline-none focus:ring-1 focus:ring-primary focus:border-primary transition-colors font-mono';
+
     return (
         <div className="flex flex-col gap-4">
             <InfoBox tone="info" icon="info" title={t('database.direct_sql_inject')} className="mb-2">
@@ -76,7 +78,7 @@ const ChangePassword = forwardRef<ChangePasswordRef, Props>(({ instance }, ref) 
                     type="text"
                     value={credUser}
                     onChange={(e) => setCredUser(e.target.value)}
-                    className="w-full bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg block p-2.5 outline-none font-mono"
+                    className={inputClass}
                 />
             </div>
             <div className="flex flex-col gap-2">
@@ -87,7 +89,7 @@ const ChangePassword = forwardRef<ChangePasswordRef, Props>(({ instance }, ref) 
                     placeholder={t('database.leave_empty_no_password')}
                     value={credOld}
                     onChange={(e) => setCredOld(e.target.value)}
-                    className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg block p-2.5 outline-none focus:ring-primary focus:border-primary transition-colors font-mono"
+                    className={inputClass}
                 />
             </div>
             <div className="flex flex-col gap-2">
@@ -98,7 +100,7 @@ const ChangePassword = forwardRef<ChangePasswordRef, Props>(({ instance }, ref) 
                     placeholder={t('database.enter_new_password')}
                     value={credNew}
                     onChange={(e) => setCredNew(e.target.value)}
-                    className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg block p-2.5 outline-none focus:ring-primary focus:border-primary transition-colors font-mono"
+                    className={inputClass}
                 />
             </div>
         </div>

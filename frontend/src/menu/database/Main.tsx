@@ -12,6 +12,11 @@ import LogFileViewerModal from '../../components/LogFileViewerModal';
 import PageHeader from '../../components/PageHeader';
 import SkeletonCard from '../../components/SkeletonCard';
 import EmptyState from '../../components/EmptyState';
+import {
+    tableActionItemClass,
+    tableActionItemDangerClass,
+    tableActionDividerClass,
+} from '../../components/TableActionMenu';
 
 import {
     DatabaseProvider,
@@ -178,7 +183,7 @@ function DatabaseMainView() {
                                                         type="button"
                                                         onClick={() => openSchemaModal(db)}
                                                         disabled={!isRunning}
-                                                        className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700/70 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                                                        className={tableActionItemClass}
                                                     >
                                                         <span className="material-symbols-outlined text-[16px] text-slate-400 shrink-0">database</span>
                                                         <span className="truncate">{t('database.manage_schemas')}</span>
@@ -189,16 +194,16 @@ function DatabaseMainView() {
                                                         type="button"
                                                         onClick={() => handleFlushRedis(db)}
                                                         disabled={!isRunning}
-                                                        className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-rose-600 hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/20 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                                                        className={tableActionItemDangerClass}
                                                     >
-                                                        <span className="material-symbols-outlined text-[16px] text-rose-500 shrink-0">cleaning_services</span>
+                                                        <span className="material-symbols-outlined text-[16px] text-red-500 shrink-0">cleaning_services</span>
                                                         <span className="truncate">{t('database.flush_redis')}</span>
                                                     </button>
                                                 )}
                                                 <button
                                                     type="button"
                                                     onClick={() => window.pywebview?.api?.open_db_config_file(db.id)}
-                                                    className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700/70 transition-colors"
+                                                    className={tableActionItemClass}
                                                 >
                                                     <span className="material-symbols-outlined text-[16px] text-slate-400 shrink-0">description</span>
                                                     <span className="truncate">{getConfigFileLabel(db.engine, t)}</span>
@@ -206,7 +211,7 @@ function DatabaseMainView() {
                                                 <button
                                                     type="button"
                                                     onClick={() => window.pywebview?.api?.open_db_dir(db.id)}
-                                                    className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700/70 transition-colors"
+                                                    className={tableActionItemClass}
                                                 >
                                                     <span className="material-symbols-outlined text-[16px] text-slate-400 shrink-0">folder_open</span>
                                                     <span className="truncate">{t('database.open_data_folder')}</span>
@@ -214,7 +219,7 @@ function DatabaseMainView() {
                                                 <button
                                                     type="button"
                                                     onClick={() => setLogViewer({ dbId: db.id, type: 'startup' })}
-                                                    className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700/70 transition-colors"
+                                                    className={tableActionItemClass}
                                                 >
                                                     <span className="material-symbols-outlined text-[16px] text-slate-400 shrink-0">history</span>
                                                     <span className="truncate">{t('settings.log_file_startup')}</span>
@@ -224,7 +229,7 @@ function DatabaseMainView() {
                                                     <button
                                                         type="button"
                                                         onClick={() => setLogViewer({ dbId: db.id, type: 'native' })}
-                                                        className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700/70 transition-colors"
+                                                        className={tableActionItemClass}
                                                     >
                                                         <span className="material-symbols-outlined text-[16px] text-slate-400 shrink-0">article</span>
                                                         <span className="truncate">{t('settings.log_file_native')}</span>
@@ -235,20 +240,20 @@ function DatabaseMainView() {
                                                     <button
                                                         type="button"
                                                         onClick={() => openPasswordModal(db)}
-                                                        className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-700/70 transition-colors"
+                                                        className={tableActionItemClass}
                                                     >
                                                         <span className="material-symbols-outlined text-[16px] text-slate-400 shrink-0">key</span>
                                                         <span className="truncate">{t('database.change_password')}</span>
                                                     </button>
                                                 )}
 
-                                                <div className="border-t border-slate-200 dark:border-slate-700 my-1"></div>
+                                                <div className={tableActionDividerClass}></div>
                                                 {update && (
                                                     <button
                                                         type="button"
                                                         onClick={() => handleUpdateDatabase(db)}
                                                         disabled={isInstalling}
-                                                        className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-primary hover:bg-slate-100 dark:hover:bg-slate-700/70 font-medium disabled:opacity-50 transition-colors"
+                                                        className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-primary hover:bg-slate-100 dark:hover:bg-slate-700/70 font-medium disabled:opacity-50 transition-colors cursor-pointer"
                                                     >
                                                         <span className="material-symbols-outlined text-[16px] text-primary shrink-0">upgrade</span>
                                                         <span className="truncate">{t('database.update_to', { version: update.version })}</span>
@@ -257,7 +262,7 @@ function DatabaseMainView() {
                                                 <button
                                                     type="button"
                                                     onClick={() => handleConfirmUninstall(db)}
-                                                    className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-red-900/20 transition-colors"
+                                                    className={tableActionItemDangerClass}
                                                 >
                                                     <span className="material-symbols-outlined text-[16px] text-red-500 shrink-0">delete</span>
                                                     <span className="truncate">{t('database.drop_engine')}</span>
@@ -279,39 +284,42 @@ function DatabaseMainView() {
                                                     }}
                                                 />
                                                 {isRunning && db.engine !== 'redis' && (
-                                                    <button
+                                                    <Button
                                                         type="button"
+                                                        variant="secondary"
+                                                        icon="database"
                                                         onClick={() => openSchemaModal(db)}
                                                         title={t('database.manage_schemas')}
                                                         aria-label={t('database.manage_schemas')}
-                                                        className="flex-1 min-w-0 bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-900 text-sm font-medium py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors"
+                                                        className="flex-1 min-w-0"
                                                     >
-                                                        <span className="material-symbols-outlined text-[18px] shrink-0">database</span>
                                                         <span className="truncate">{t('database.manage_schemas')}</span>
-                                                    </button>
+                                                    </Button>
                                                 )}
                                                 {isRunning && db.engine === 'redis' && (
-                                                    <button
+                                                    <Button
                                                         type="button"
+                                                        variant="danger-ghost"
+                                                        icon="cleaning_services"
                                                         onClick={() => handleFlushRedis(db)}
                                                         title={t('database.flush_redis')}
                                                         aria-label={t('database.flush_redis')}
-                                                        className="flex-1 min-w-0 bg-white border border-rose-200 text-rose-600 hover:bg-rose-50 dark:bg-slate-950 dark:border-rose-900/50 dark:text-rose-400 dark:hover:bg-rose-950/30 text-sm font-medium py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs transition-colors"
+                                                        className="flex-1 min-w-0 border border-red-500/20 dark:border-red-500/30"
                                                     >
-                                                        <span className="material-symbols-outlined text-[18px] shrink-0">cleaning_services</span>
                                                         <span className="truncate">{t('database.flush_redis')}</span>
-                                                    </button>
+                                                    </Button>
                                                 )}
-                                                <button
+                                                <Button
                                                     type="button"
+                                                    variant="secondary"
+                                                    icon="tune"
                                                     onClick={() => openSettingsModal(db)}
                                                     title={t('database.config')}
                                                     aria-label={t('database.config')}
-                                                    className="flex-1 min-w-0 bg-white border border-slate-300 text-slate-700 hover:bg-slate-50 dark:bg-slate-950 dark:border-slate-700 dark:text-slate-300 dark:hover:bg-slate-900 text-sm font-medium py-2 px-3 rounded-lg flex items-center justify-center gap-1.5 shadow-xs"
+                                                    className="flex-1 min-w-0"
                                                 >
-                                                    <span className="material-symbols-outlined text-[18px] shrink-0">tune</span>
                                                     <span className="truncate">{t('database.config')}</span>
-                                                </button>
+                                                </Button>
                                             </>
                                         }
                                     >

@@ -158,8 +158,8 @@ const NewDbInstance = forwardRef<NewDbInstanceRef, Props>(({
         }
     }));
 
-    const baseInputClass = "w-full h-[42px] px-3 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 text-sm rounded-lg outline-none transition-colors border";
-    const normalInputClass = `${baseInputClass} border-slate-300 dark:border-slate-700 focus:border-primary focus:ring-1 focus:ring-primary`;
+    const baseInputClass = "w-full h-[42px] px-3 bg-white/70 dark:bg-white/[0.04] backdrop-blur-sm text-slate-900 dark:text-slate-100 text-sm rounded-md outline-none transition-colors border";
+    const normalInputClass = `${baseInputClass} border-slate-200/80 dark:border-white/[0.09] focus:border-primary focus:ring-1 focus:ring-primary`;
     const errorInputClass = `${baseInputClass} border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-500`;
     const warningInputClass = `${baseInputClass} border-amber-500/50 focus:ring-1 focus:ring-amber-500`;
     const needsPostgresPasswordWarning = engineFamily === 'postgres' && !rootPass;
@@ -205,7 +205,7 @@ const NewDbInstance = forwardRef<NewDbInstanceRef, Props>(({
                 />
             </div>
 
-            <hr className="border-slate-200 dark:border-slate-800" />
+            <hr className="border-slate-200/80 dark:border-white/[0.08]" />
 
             <div className="grid grid-cols-2 gap-4">
                 <Select
@@ -232,7 +232,7 @@ const NewDbInstance = forwardRef<NewDbInstanceRef, Props>(({
                         disabled={isInstalling}
                         value={port}
                         onChange={(e) => setPort(Number(e.target.value))}
-                        className={`${usedPorts.includes(port) ? errorInputClass : normalInputClass} ${isInstalling ? 'opacity-50 cursor-not-allowed bg-slate-50 dark:bg-slate-900/50' : ''}`}
+                        className={`${usedPorts.includes(port) ? errorInputClass : normalInputClass} ${isInstalling ? 'opacity-50 cursor-not-allowed' : ''}`}
                     />
                     {usedPorts.includes(port) && !isInstalling && (
                         <p className="text-xs text-red-500 font-medium animate-in fade-in">{t('database.port_in_use')}{port}{t('database.in_use')}</p>
@@ -241,7 +241,7 @@ const NewDbInstance = forwardRef<NewDbInstanceRef, Props>(({
             </div>
 
             {engineFamily !== 'redis' ? (
-                <div className="flex flex-col gap-4 p-4 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700/50">
+                <div className="flex flex-col gap-4 p-4 glass-card rounded-lg">
                     <h4 className="text-sm font-semibold text-slate-900 dark:text-white">{t('database.initial_setup')}</h4>
 
                     {engineFamily === 'postgres' && (
@@ -259,12 +259,12 @@ const NewDbInstance = forwardRef<NewDbInstanceRef, Props>(({
                             value={rootPass}
                             onChange={(e) => setRootPass(e.target.value)}
                             placeholder={engineFamily === 'postgres' ? t('database.required_password_placeholder') : t('database.empty_password_placeholder')}
-                            className={`${rootPassInputClass} ${isInstalling ? 'opacity-50 cursor-not-allowed bg-slate-50 dark:bg-slate-900/50' : ''}`}
+                            className={`${rootPassInputClass} ${isInstalling ? 'opacity-50 cursor-not-allowed' : ''}`}
                         />
                     </div>
                 </div>
             ) : (
-                <div className="p-4 bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-slate-200 dark:border-slate-700/50">
+                <div className="p-4 glass-card rounded-lg">
                     <InfoBox tone="info" icon="memory">
                         {t('database.redis_desc', 'In-memory data structure store, used as a database, cache, and message broker.')}
                     </InfoBox>
