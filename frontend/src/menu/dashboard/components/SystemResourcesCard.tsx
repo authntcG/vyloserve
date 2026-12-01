@@ -54,7 +54,7 @@ export default function SystemResourcesCard() {
     const { isGlobalLoading, status, cpuHistory, ramHistory } = useDashboard();
 
     return (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-sm flex flex-col gap-5 h-full shrink-0">
+        <div className="glass-panel rounded-lg p-6 flex flex-col gap-5 h-full shrink-0">
             <div className="flex flex-col gap-1">
                 <h3 className="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2">
                     <span className="material-symbols-outlined text-primary">memory</span>

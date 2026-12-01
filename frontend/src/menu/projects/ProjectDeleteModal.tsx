@@ -29,7 +29,7 @@ export default function ProjectDeleteModal() {
             <p className="text-slate-700 dark:text-slate-300 mb-2">
                 {t('apache.delete_project')} <strong className="text-slate-900 dark:text-white">{selectedProject?.domain}</strong>?
             </p>
-            <label htmlFor="delete-files-checkbox" className="flex items-start gap-2 cursor-pointer bg-red-50 dark:bg-red-900/10 p-3 rounded-lg border border-red-200 dark:border-red-800/30">
+            <label htmlFor="delete-files-checkbox" className="flex items-start gap-2 cursor-pointer bg-red-500/10 dark:bg-red-500/15 p-3 rounded-lg border border-red-500/20 dark:border-red-500/30">
                 <input
                     id="delete-files-checkbox"
                     type="checkbox"

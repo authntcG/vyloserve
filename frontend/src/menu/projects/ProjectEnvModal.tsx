@@ -120,18 +120,18 @@ function EnvDiffTabContent({ hasExample, missingKeys, onSyncMissingKeys }: EnvDi
         </Button>
       </div>
 
-      <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+      <div className="border border-slate-200/80 dark:border-white/[0.08] rounded-lg overflow-hidden">
         <table className="w-full text-left text-xs font-mono">
-          <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+          <thead className="bg-slate-100/80 dark:bg-white/[0.05] text-slate-600 dark:text-slate-400 border-b border-slate-200/70 dark:border-white/[0.07]">
             <tr>
               <th className="py-2.5 px-3 w-1/3">{t('projects.env_manager.col_missing_key', 'Missing Key')}</th>
               <th className="py-2.5 px-3">{t('projects.env_manager.col_example_value', 'Example Default Value')}</th>
               <th className="py-2.5 px-3 w-24 text-right">{t('projects.env_manager.actions', 'Actions')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
+          <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06] bg-white/60 dark:bg-white/[0.02]">
             {missingKeys.map((item) => (
-              <tr key={item.key} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+              <tr key={item.key} className="hover:bg-slate-50/70 dark:hover:bg-white/[0.04]">
                 <td className="py-2 px-3 font-semibold text-amber-600 dark:text-amber-400">
                   {item.key}
                 </td>
@@ -408,7 +408,7 @@ export default function ProjectEnvModal({ isOpen, onClose, project }: ProjectEnv
                       placeholder={t('projects.env_manager.search_keys', 'Search environment keys...')}
                       value={searchQuery}
                       onChange={(e) => setSearchQuery(e.target.value)}
-                      className="w-full text-xs px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100"
+                      className="w-full text-xs px-3 py-1.5 rounded-md border border-slate-200/80 dark:border-white/[0.09] bg-white/70 dark:bg-white/[0.04] text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                     />
                   </div>
 
@@ -424,20 +424,20 @@ export default function ProjectEnvModal({ isOpen, onClose, project }: ProjectEnv
                 </div>
 
                 {/* Key-Value Table */}
-                <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-x-auto max-h-[420px] overflow-y-auto">
+                <div className="border border-slate-200/80 dark:border-white/[0.08] rounded-lg overflow-x-auto max-h-[420px] overflow-y-auto">
                   <table className="w-full text-left text-xs font-mono">
-                    <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800 sticky top-0 z-10">
+                    <thead className="bg-slate-100/95 dark:bg-slate-900/95 text-slate-600 dark:text-slate-400 border-b border-slate-200/70 dark:border-white/[0.07] sticky top-0 z-10">
                       <tr>
                         <th className="py-2.5 px-3 w-1/3">{t('projects.env_manager.key_name', 'Key Name')}</th>
                         <th className="py-2.5 px-3">{t('projects.env_manager.key_value', 'Value')}</th>
                         <th className="py-2.5 px-3 w-16 text-right">{t('projects.env_manager.actions', 'Actions')}</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
+                    <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06] bg-white/60 dark:bg-white/[0.02]">
                       {filteredItems.map((item) => {
                         const isRevealed = revealedKeys.has(item.key) || !item.is_sensitive;
                         return (
-                          <tr key={item.key} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                          <tr key={item.key} className="hover:bg-slate-50/70 dark:hover:bg-white/[0.04]">
                             <td className="py-2 px-3 font-semibold text-slate-800 dark:text-slate-200">
                               <span className="flex items-center gap-1.5">
                                 {item.key}
@@ -458,38 +458,42 @@ export default function ProjectEnvModal({ isOpen, onClose, project }: ProjectEnv
                                   value={item.value}
                                   onChange={(e) => handleItemValueChange(item.key, e.target.value)}
                                   aria-label={t('projects.env_manager.value_for_key', 'Value for {{key}}', { key: item.key })}
-                                  className="w-full text-xs font-mono px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-950/60 text-slate-800 dark:text-slate-100"
+                                  className="w-full text-xs font-mono px-2 py-1 rounded-md border border-slate-200/80 dark:border-white/[0.09] bg-white/70 dark:bg-white/[0.04] text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                                 />
                                 {item.is_sensitive && (
-                                  <button
-                                    type="button"
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
                                     onClick={() => toggleRevealKey(item.key)}
-                                    className="p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer"
+                                    className="!p-1 cursor-pointer"
                                     title={isRevealed ? t('projects.env_manager.hide_sensitive', 'Hide sensitive value') : t('projects.env_manager.show_sensitive', 'Show sensitive value')}
+                                    aria-label={isRevealed ? t('projects.env_manager.hide_sensitive', 'Hide sensitive value') : t('projects.env_manager.show_sensitive', 'Show sensitive value')}
                                   >
                                     <span className="material-symbols-outlined text-[16px]">
                                       {isRevealed ? 'visibility_off' : 'visibility'}
                                     </span>
-                                  </button>
+                                  </Button>
                                 )}
                               </div>
                             </td>
                             <td className="py-2 px-3 text-right">
-                              <button
-                                type="button"
+                              <Button
+                                variant="danger-ghost"
+                                size="icon"
                                 onClick={() => handleDeleteVariable(item.key)}
-                                className="p-1 text-slate-400 hover:text-red-500 transition-colors cursor-pointer"
+                                className="!p-1 text-slate-400 hover:text-red-500 cursor-pointer ml-auto"
                                 title={t('projects.env_manager.delete_variable', 'Delete variable')}
+                                aria-label={t('projects.env_manager.delete_variable', 'Delete variable')}
                               >
                                 <span className="material-symbols-outlined text-[16px]">delete</span>
-                              </button>
+                              </Button>
                             </td>
                           </tr>
                         );
                       })}
 
                       {/* Add New Variable Row */}
-                      <tr className="bg-slate-50/70 dark:bg-slate-800/30">
+                      <tr className="bg-slate-50/60 dark:bg-white/[0.03]">
                         <td className="py-2 px-3">
                           <input
                             type="text"
@@ -497,7 +501,7 @@ export default function ProjectEnvModal({ isOpen, onClose, project }: ProjectEnv
                             value={newKeyName}
                             onChange={(e) => setNewKeyName(e.target.value.toUpperCase().replace(/\s+/g, '_'))}
                             aria-label={t('projects.env_manager.new_key_name', 'New Key Name')}
-                            className="w-full text-xs font-mono px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100"
+                            className="w-full text-xs font-mono px-2 py-1 rounded-md border border-slate-200/80 dark:border-white/[0.09] bg-white/70 dark:bg-white/[0.04] text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                           />
                         </td>
                         <td className="py-2 px-3">
@@ -507,7 +511,7 @@ export default function ProjectEnvModal({ isOpen, onClose, project }: ProjectEnv
                             value={newKeyValue}
                             onChange={(e) => setNewKeyValue(e.target.value)}
                             aria-label={t('projects.env_manager.new_key_value', 'New Key Value')}
-                            className="w-full text-xs font-mono px-2 py-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100"
+                            className="w-full text-xs font-mono px-2 py-1 rounded-md border border-slate-200/80 dark:border-white/[0.09] bg-white/70 dark:bg-white/[0.04] text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                           />
                         </td>
                         <td className="py-2 px-3 text-right">
@@ -552,7 +556,7 @@ export default function ProjectEnvModal({ isOpen, onClose, project }: ProjectEnv
                   rows={16}
                   value={rawContent}
                   onChange={(e) => setRawContent(e.target.value)}
-                  className="w-full font-mono text-xs p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-800 dark:text-slate-100 resize-y leading-5"
+                  className="w-full font-mono text-xs p-3.5 rounded-lg border border-slate-200/80 dark:border-white/[0.09] bg-white/70 dark:bg-white/[0.03] text-slate-800 dark:text-slate-100 resize-y leading-5 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                 />
               </div>
             )}
@@ -601,9 +605,9 @@ export default function ProjectEnvModal({ isOpen, onClose, project }: ProjectEnv
                     description={t('projects.env_manager.no_snapshots_desc', 'Snapshots will be automatically created whenever you save changes to your .env file.')}
                   />
                 ) : (
-                  <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+                  <div className="border border-slate-200/80 dark:border-white/[0.08] rounded-lg overflow-hidden">
                     <table className="w-full text-left text-xs font-mono">
-                      <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                      <thead className="bg-slate-100/80 dark:bg-white/[0.05] text-slate-600 dark:text-slate-400 border-b border-slate-200/70 dark:border-white/[0.07]">
                         <tr>
                           <th className="py-2.5 px-3">{t('projects.env_manager.col_snapshot_file', 'Snapshot File')}</th>
                           <th className="py-2.5 px-3">{t('projects.env_manager.col_created', 'Created At')}</th>
@@ -611,9 +615,9 @@ export default function ProjectEnvModal({ isOpen, onClose, project }: ProjectEnv
                           <th className="py-2.5 px-3 w-28 text-right">{t('projects.env_manager.actions', 'Actions')}</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
+                      <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06] bg-white/60 dark:bg-white/[0.02]">
                         {snapshots.map((snap) => (
-                          <tr key={snap.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                          <tr key={snap.id} className="hover:bg-slate-50/70 dark:hover:bg-white/[0.04]">
                             <td className="py-2 px-3 font-semibold text-slate-800 dark:text-slate-200">
                               {snap.id}
                             </td>

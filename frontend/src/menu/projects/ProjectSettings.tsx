@@ -5,6 +5,7 @@ import { useToast } from '../../context/ToastContext';
 import Select from '../../components/Select';
 import FieldLabel from '../../components/FieldLabel';
 import Skeleton from '../../components/skeleton/Skeleton';
+import { PROJECT_INPUT_CLASSES } from './newProjectConfig';
 
 interface Props {
     project: ProjectData;
@@ -100,22 +101,22 @@ const ProjectSettings = forwardRef<ProjectSettingsRef, Props>(({ project }, ref)
                     value={projectName}
                     onChange={(e) => setProjectName(e.target.value)}
                     placeholder={t('apache.placeholder_project_name')}
-                    className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg focus:ring-primary focus:border-primary block p-2.5 outline-none transition-colors"
+                    className={PROJECT_INPUT_CLASSES}
                 />
             </div>
 
             {/* Read-Only Domain Host */}
             <div className="flex flex-col gap-2">
                 <FieldLabel htmlFor="apache_local_domain">{t('apache.local_domain')}</FieldLabel>
-                <div className="flex shadow-sm rounded-lg opacity-80 cursor-not-allowed">
+                <div className="flex shadow-sm rounded-md opacity-80 cursor-not-allowed">
                     <input
                         id="apache_local_domain"
                         type="text"
                         value={project.domain.split('.')[0]}
-                        className="w-full bg-slate-100 dark:bg-slate-800/50 border border-slate-300 dark:border-slate-700 text-slate-500 dark:text-slate-400 text-sm rounded-l-lg block p-2.5 outline-none pointer-events-none"
+                        className="w-full bg-slate-100/70 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.09] text-slate-500 dark:text-slate-400 text-sm rounded-l-md block p-2.5 outline-none pointer-events-none"
                         readOnly
                     />
-                    <span className="inline-flex items-center px-3 font-medium text-sm text-slate-500 bg-slate-200 border border-l-0 border-slate-300 rounded-r-lg dark:bg-slate-700 dark:border-slate-700 dark:text-slate-400 pointer-events-none">
+                    <span className="inline-flex items-center px-3 font-medium text-sm text-slate-500 bg-slate-200/70 border border-l-0 border-slate-200/80 rounded-r-md dark:bg-white/[0.07] dark:border-white/[0.09] dark:text-slate-400 pointer-events-none">
                         .{project.domain.split('.').pop()}
                     </span>
                 </div>
@@ -134,7 +135,7 @@ const ProjectSettings = forwardRef<ProjectSettingsRef, Props>(({ project }, ref)
                             max={65535}
                             value={proxyPort}
                             onChange={(e) => setProxyPort(Number(e.target.value))}
-                            className="w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg focus:ring-primary focus:border-primary block p-2.5 outline-none transition-colors"
+                            className={PROJECT_INPUT_CLASSES}
                         />
                         <p className="text-xs text-slate-500">{t('apache.proxy_routing_desc')}</p>
                     </>

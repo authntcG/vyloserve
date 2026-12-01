@@ -445,7 +445,7 @@ const NewApacheProject = forwardRef<NewProjectRef, any>((props, ref) => {
 
             <div ref={bottomRef} className="pt-1">
                 {isCreating && (
-                    <div className="p-4 bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 rounded-lg flex flex-col gap-2 animate-in fade-in duration-300 shadow-sm">
+                    <div className="p-4 glass-card rounded-lg flex flex-col gap-2 animate-in fade-in duration-300 shadow-sm">
                         <div className="flex justify-between items-center">
                             <span className="text-xs font-medium text-slate-700 dark:text-slate-300">{progress.text || t('apache.processing')}</span>
                             <span className="text-xs font-bold text-primary">{progress.percent}%</span>

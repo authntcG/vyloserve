@@ -314,7 +314,7 @@ export default function ProjectAppLogsModal({ isOpen, onClose, project }: Projec
 
         {/* Filter and Search Bar */}
         {logFiles.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-3 p-2 rounded-lg bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800">
+          <div className="flex flex-wrap items-center justify-between gap-3 p-2 rounded-lg glass-card">
             {/* Severity Chips */}
             <div className="flex items-center gap-1.5">
               {(['ALL', 'ERROR', 'WARNING', 'INFO', 'DEBUG'] as SeverityFilter[]).map((sev) => {
@@ -324,10 +324,10 @@ export default function ProjectAppLogsModal({ isOpen, onClose, project }: Projec
                     key={sev}
                     type="button"
                     onClick={() => setSeverityFilter(sev)}
-                    className={`px-2.5 py-1 rounded text-xs font-semibold transition-colors cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-md text-xs font-semibold transition-colors cursor-pointer border ${
                       isActive
-                        ? 'bg-primary text-white shadow-xs'
-                        : 'bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-700'
+                        ? 'bg-primary text-white border-primary shadow-xs'
+                        : 'bg-white/70 dark:bg-white/[0.04] border-slate-200/80 dark:border-white/[0.08] text-slate-600 dark:text-slate-400 hover:bg-slate-100/80 dark:hover:bg-white/[0.08]'
                     }`}
                   >
                     {t(`projects.app_logs.filter_${sev.toLowerCase()}`, sev)}
@@ -348,7 +348,7 @@ export default function ProjectAppLogsModal({ isOpen, onClose, project }: Projec
                   placeholder={t('projects.app_logs.search_placeholder', 'Search log output...')}
                   value={searchFilter}
                   onChange={(e) => setSearchFilter(e.target.value)}
-                  className="w-full text-xs px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100"
+                  className="w-full text-xs px-2.5 py-1 rounded-md border border-slate-200/80 dark:border-white/[0.09] bg-white/70 dark:bg-white/[0.04] text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-1 focus:ring-primary focus:border-primary"
                 />
               </div>
 

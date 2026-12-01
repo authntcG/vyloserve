@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import Button from '../../components/Button';
 import Card from '../../components/Card';
 import InfoBox from '../../components/InfoBox';
 import NonPhpServerStatusBadge from './NonPhpServerStatusBadge';
@@ -96,17 +97,17 @@ function ProjectCardDropdown({ project, t, onOpenDocumentRoot, onOpenSettings, o
                 <button
                     type="button"
                     onClick={() => onSyncHost(project.id)}
-                    className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20 transition-colors"
+                    className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 dark:hover:bg-amber-500/20 transition-colors"
                 >
                     <span className="material-symbols-outlined text-[16px] text-amber-500 shrink-0">sync</span>
                     <span className="truncate">{t('apache.retry_host_sync')}</span>
                 </button>
             )}
-            <div className="border-t border-slate-200 dark:border-slate-700 my-1" />
+            <div className="border-t border-slate-200/70 dark:border-white/[0.07] my-1" />
             <button
                 type="button"
                 onClick={() => onDeleteClick(project.id)}
-                className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
+                className="w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-red-600 dark:text-red-400 hover:bg-red-500/10 dark:hover:bg-red-500/20 transition-colors"
             >
                 <span className="material-symbols-outlined text-[16px] text-red-500 shrink-0">delete</span>
                 <span className="truncate">{t('apache.delete_project')}</span>
@@ -119,7 +120,6 @@ interface ProjectCardFooterProps {
     readonly project: ProjectData;
     readonly serverInfo?: RunningServerInfo;
     readonly t: (key: string, args?: any) => string;
-    readonly secondaryBtnClass: string;
     readonly onStartServer?: (id: string) => void;
     readonly onStopServer?: (id: string) => void;
     readonly onOpenBrowser: (domain: string) => void;
@@ -146,9 +146,9 @@ function NonPhpServerToggleButton({
                 onClick={() => onStopServer?.(project.id)}
                 title={t('projects.stop_server')}
                 aria-label={t('projects.stop_server')}
-                className="flex-1 min-w-0 bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900/50 text-rose-700 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-sm font-medium py-2 px-3 rounded-lg transition-[transform,colors] active:scale-95 flex items-center justify-center gap-1.5 shadow-sm"
+                className="flex-1 min-w-0 bg-rose-500/10 dark:bg-rose-500/15 border border-rose-500/25 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 text-sm font-medium py-2 px-3 rounded-md transition-all active:scale-[0.98] flex items-center justify-center gap-1.5 shadow-sm"
             >
-                <span className="material-symbols-outlined text-[18px] text-rose-600 dark:text-rose-400 shrink-0">stop_circle</span>
+                <span className="material-symbols-outlined text-[18px] shrink-0">stop_circle</span>
                 <span className="truncate">{t('projects.stop_server')}</span>
             </button>
         );
@@ -160,9 +160,9 @@ function NonPhpServerToggleButton({
             onClick={() => onStartServer?.(project.id)}
             title={serverInfo?.starting ? t('projects.server_starting') : t('projects.start_server')}
             aria-label={serverInfo?.starting ? t('projects.server_starting') : t('projects.start_server')}
-            className="flex-1 min-w-0 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/50 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 disabled:opacity-60 text-sm font-medium py-2 px-3 rounded-lg transition-[transform,colors] active:scale-95 flex items-center justify-center gap-1.5 shadow-sm"
+            className="flex-1 min-w-0 bg-emerald-500/10 dark:bg-emerald-500/15 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 disabled:opacity-60 text-sm font-medium py-2 px-3 rounded-md transition-all active:scale-[0.98] flex items-center justify-center gap-1.5 shadow-sm"
         >
-            <span className={`material-symbols-outlined text-[18px] text-emerald-600 dark:text-emerald-400 shrink-0 ${serverInfo?.starting ? 'animate-spin' : ''}`}>
+            <span className={`material-symbols-outlined text-[18px] shrink-0 ${serverInfo?.starting ? 'animate-spin' : ''}`}>
                 {serverInfo?.starting ? 'progress_activity' : 'play_circle'}
             </span>
             <span className="truncate">{serverInfo?.starting ? t('projects.server_starting') : t('projects.start_server')}</span>
@@ -174,7 +174,6 @@ function ProjectCardFooter({
     project,
     serverInfo,
     t,
-    secondaryBtnClass,
     onStartServer,
     onStopServer,
     onOpenBrowser,
@@ -190,42 +189,42 @@ function ProjectCardFooter({
                     onStartServer={onStartServer}
                     onStopServer={onStopServer}
                 />
-                <button
-                    type="button"
+                <Button
+                    variant="secondary"
+                    icon="open_in_browser"
                     onClick={() => onOpenBrowser(project.domain)}
                     title={t('apache.open_in_browser')}
                     aria-label={t('apache.open_in_browser')}
-                    className={secondaryBtnClass}
+                    className="flex-1 min-w-0"
                 >
-                    <span className="material-symbols-outlined text-[18px] shrink-0">open_in_browser</span>
                     <span className="truncate">{t('apache.open_in_browser')}</span>
-                </button>
+                </Button>
             </>
         );
     }
 
     return (
         <>
-            <button
-                type="button"
+            <Button
+                variant="secondary"
+                icon="open_in_browser"
                 onClick={() => onOpenBrowser(project.domain)}
                 title={t('apache.open_in_browser')}
                 aria-label={t('apache.open_in_browser')}
-                className={secondaryBtnClass}
+                className="flex-1 min-w-0"
             >
-                <span className="material-symbols-outlined text-[18px] shrink-0">open_in_browser</span>
                 <span className="truncate">{t('apache.open_in_browser')}</span>
-            </button>
-            <button
-                type="button"
+            </Button>
+            <Button
+                variant="secondary"
+                icon="settings"
                 onClick={() => onOpenSettings(project.id)}
                 title={t('apache.setup')}
                 aria-label={t('apache.setup')}
-                className={secondaryBtnClass}
+                className="flex-1 min-w-0"
             >
-                <span className="material-symbols-outlined text-[18px] shrink-0">settings</span>
                 <span className="truncate">{t('apache.setup')}</span>
-            </button>
+            </Button>
         </>
     );
 }
@@ -245,9 +244,6 @@ export default function ProjectCard({
     onOpenBrowser,
 }: ProjectCardProps) {
     const { t } = useTranslation();
-
-    const secondaryBtnClass =
-        'flex-1 min-w-0 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900 text-sm font-medium py-2 px-3 rounded-lg transition-[transform,colors] active:scale-95 flex items-center justify-center gap-1.5 shadow-sm';
 
     const getRuntimeBadge = () => {
         if (project.project_type && project.project_type !== 'php') {
@@ -286,7 +282,6 @@ export default function ProjectCard({
                     project={project}
                     serverInfo={serverInfo}
                     t={t}
-                    secondaryBtnClass={secondaryBtnClass}
                     onStartServer={onStartServer}
                     onStopServer={onStopServer}
                     onOpenBrowser={onOpenBrowser}
@@ -327,16 +322,18 @@ export default function ProjectCard({
                 </div>
 
                 {project.host_synced === false && (
-                    <div className="flex flex-col gap-3 border-t border-slate-100 dark:border-slate-800/50 pt-3 mt-1">
+                    <div className="flex flex-col gap-3 border-t border-slate-200/70 dark:border-white/[0.07] pt-3 mt-1">
                         <InfoBox tone="danger" icon="admin_panel_settings" title={t('apache.domain_not_routed')} className="animate-in fade-in">
                             <span className="leading-relaxed">{t('apache.domain_not_routed_desc')}</span>
-                            <button
-                                type="button"
+                            <Button
+                                variant="danger"
+                                size="sm"
+                                icon="sync"
                                 onClick={() => onSyncHost(project.id)}
-                                className="mt-1 self-start text-xs font-medium text-red-800 dark:text-red-300 bg-red-200 dark:bg-red-800/50 hover:bg-red-300 dark:hover:bg-red-700/60 px-3 py-1.5 rounded-md flex items-center gap-1.5"
+                                className="mt-1 self-start"
                             >
-                                <span className="material-symbols-outlined text-[14px]">sync</span> {t('apache.retry_sync')}
-                            </button>
+                                {t('apache.retry_sync')}
+                            </Button>
                         </InfoBox>
                     </div>
                 )}

@@ -104,7 +104,7 @@ describe('ProjectSslHostsModal Component', () => {
     });
 
     // Verifies single close button in modal footer alongside refresh (not duplicate close)
-    const modalFooter = document.querySelector('.rounded-b-xl');
+    const modalFooter = document.querySelector('.rounded-b-lg');
     expect(modalFooter).not.toBeNull();
     const footerButtons = modalFooter?.querySelectorAll('button');
     expect(footerButtons?.length).toBe(2); // Refresh and Close

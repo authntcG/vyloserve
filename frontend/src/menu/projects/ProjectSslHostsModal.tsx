@@ -75,7 +75,7 @@ function SslHostsTableBody({
             <tr>
                 <td colSpan={4} className="py-10 px-4 text-center">
                     <div className="flex flex-col items-center justify-center max-w-sm mx-auto">
-                        <div className="w-12 h-12 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center mb-3">
+                        <div className="w-12 h-12 rounded-lg bg-slate-100/80 dark:bg-white/[0.06] text-slate-400 flex items-center justify-center mb-3">
                             <span className="material-symbols-outlined text-[26px]">dns</span>
                         </div>
                         <h4 className="text-sm font-semibold text-slate-900 dark:text-white mb-1">
@@ -171,24 +171,26 @@ function SslHostsTableBody({
                         </td>
                         <td className="py-2.5 px-3.5 text-right">
                             <div className="flex items-center justify-end gap-1">
-                                <button
-                                    type="button"
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
                                     onClick={() => onOpenBrowser(entry.domain)}
                                     title={t('projects.ssl_hosts.btn_open_browser', 'Test HTTPS in Browser')}
                                     aria-label={t('projects.ssl_hosts.btn_open_browser', 'Test HTTPS in Browser')}
-                                    className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-primary hover:text-primary/80 rounded-lg transition-colors cursor-pointer"
+                                    className="!p-1.5 text-primary hover:text-primary/80 cursor-pointer"
                                 >
                                     <span className="material-symbols-outlined text-[17px]">open_in_new</span>
-                                </button>
-                                <button
-                                    type="button"
+                                </Button>
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
                                     onClick={() => onCopyEntry(entry)}
                                     title={t('projects.ssl_hosts.copy_entry', 'Copy Hosts Entry')}
                                     aria-label={t('projects.ssl_hosts.copy_entry', 'Copy Hosts Entry')}
-                                    className="p-1.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded-lg transition-colors cursor-pointer"
+                                    className="!p-1.5 cursor-pointer"
                                 >
                                     <span className="material-symbols-outlined text-[17px]">content_copy</span>
-                                </button>
+                                </Button>
                             </div>
                         </td>
                     </tr>
@@ -344,7 +346,7 @@ export default function ProjectSslHostsModal({ isOpen, onClose }: ProjectSslHost
             title={t('projects.ssl_hosts.title', 'SSL Root CA & Hosts Inspector')}
             maxWidthClass="max-w-4xl"
             customFooter={
-                <div className="flex items-center justify-between w-full px-6 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 rounded-b-xl">
+                <div className="flex items-center justify-between w-full px-6 py-3.5 border-t border-slate-200/70 dark:border-white/[0.07] rounded-b-lg">
                     <Button
                         variant="ghost"
                         size="sm"
@@ -368,7 +370,7 @@ export default function ProjectSslHostsModal({ isOpen, onClose }: ProjectSslHost
                     {t('projects.ssl_hosts.desc', 'Inspect and manage your local SSL Root Certificate and Windows Hosts domain mappings for development.')}
                 </p>
                 {/* Root CA Section */}
-                <div className="bg-slate-50 dark:bg-slate-900/50 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5">
+                <div className="glass-card rounded-lg p-4 sm:p-5">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="flex items-start gap-3">
                             <div className="w-9 h-9 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0 mt-0.5">
@@ -411,22 +413,23 @@ export default function ProjectSslHostsModal({ isOpen, onClose }: ProjectSslHost
                     </div>
 
                     {overview?.ca?.cert_path && (
-                        <div className="mt-3.5 pt-3 border-t border-slate-200/60 dark:border-slate-800 text-[11px] flex items-center justify-between gap-2 text-slate-500 dark:text-slate-400">
+                        <div className="mt-3.5 pt-3 border-t border-slate-200/70 dark:border-white/[0.07] text-[11px] flex items-center justify-between gap-2 text-slate-500 dark:text-slate-400">
                             <div className="flex items-center gap-1.5 min-w-0">
                                 <span className="font-medium shrink-0">{t('projects.ssl_hosts.ca_cert_path', 'Certificate Path')}:</span>
                                 <span className="font-mono text-slate-700 dark:text-slate-300 truncate select-all" title={overview.ca.cert_path}>
                                     {overview.ca.cert_path}
                                 </span>
                             </div>
-                            <button
-                                type="button"
+                            <Button
+                                variant="ghost"
+                                size="icon"
                                 onClick={() => handleCopyPath(overview.ca!.cert_path)}
                                 title={t('projects.ssl_hosts.copy_path', 'Copy path')}
                                 aria-label={t('projects.ssl_hosts.copy_path', 'Copy path')}
-                                className="p-1 hover:bg-slate-200/60 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded transition-colors shrink-0 cursor-pointer"
+                                className="!p-1 shrink-0 cursor-pointer"
                             >
                                 <span className="material-symbols-outlined text-[15px]">content_copy</span>
-                            </button>
+                            </Button>
                         </div>
                     )}
                 </div>
@@ -472,7 +475,7 @@ export default function ProjectSslHostsModal({ isOpen, onClose }: ProjectSslHost
                     </div>
 
                     {overview?.hosts?.path && (
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-col sm:flex-row sm:items-center justify-between gap-2 bg-slate-50 dark:bg-slate-900/40 border border-slate-200/60 dark:border-slate-800 px-3 py-1.5 rounded-lg">
+                        <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-col sm:flex-row sm:items-center justify-between gap-2 glass-card px-3 py-1.5 rounded-lg">
                             <div className="flex items-center gap-1.5 min-w-0">
                                 <span className="font-medium shrink-0">{t('projects.ssl_hosts.hosts_path_label', 'Hosts File Path')}:</span>
                                 <span className="font-mono text-slate-700 dark:text-slate-300 select-all truncate" title={overview.hosts.path}>
@@ -499,30 +502,31 @@ export default function ProjectSslHostsModal({ isOpen, onClose }: ProjectSslHost
                                         {t('projects.ssl_hosts.hosts_missing', 'Missing')}
                                     </span>
                                 )}
-                                <button
-                                    type="button"
+                                <Button
+                                    variant="ghost"
+                                    size="icon"
                                     onClick={() => handleCopyPath(overview.hosts!.path)}
                                     title={t('projects.ssl_hosts.copy_path', 'Copy path')}
                                     aria-label={t('projects.ssl_hosts.copy_path', 'Copy path')}
-                                    className="p-1 hover:bg-slate-200/60 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded transition-colors shrink-0 cursor-pointer"
+                                    className="!p-1 shrink-0 cursor-pointer"
                                 >
                                     <span className="material-symbols-outlined text-[15px]">content_copy</span>
-                                </button>
+                                </Button>
                             </div>
                         </div>
                     )}
 
-                    <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-2xs max-h-[340px] overflow-y-auto custom-scrollbar">
+                    <div className="border border-slate-200/80 dark:border-white/[0.08] rounded-lg overflow-hidden shadow-2xs max-h-[340px] overflow-y-auto custom-scrollbar">
                         <table className="w-full text-left border-collapse text-xs">
                             <thead className="sticky top-0 z-10">
-                                <tr className="bg-slate-50 dark:bg-slate-900/95 border-b border-slate-200 dark:border-slate-800 text-slate-500 font-medium backdrop-blur-xs">
+                                <tr className="bg-slate-100/95 dark:bg-slate-900/95 border-b border-slate-200/70 dark:border-white/[0.07] text-slate-500 dark:text-slate-400 font-medium">
                                     <th className="py-2.5 px-3.5">{t('projects.ssl_hosts.col_domain', 'Domain & Project')}</th>
                                     <th className="py-2.5 px-3.5">{t('projects.ssl_hosts.col_hosts', 'Local DNS (Hosts)')}</th>
                                     <th className="py-2.5 px-3.5">{t('projects.ssl_hosts.col_ssl', 'SSL Certificate')}</th>
                                     <th className="py-2.5 px-3.5 text-right">{t('projects.ssl_hosts.col_actions', 'Actions')}</th>
                                 </tr>
                             </thead>
-                            <tbody className="divide-y divide-slate-100 dark:divide-slate-800/60 bg-white dark:bg-slate-950">
+                            <tbody className="divide-y divide-slate-100 dark:divide-white/[0.06] bg-white/60 dark:bg-white/[0.02]">
                                 <SslHostsTableBody
                                     isLoading={isLoading}
                                     entries={entries}

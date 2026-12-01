@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import Button from '../../components/Button';
 import DataTable, { type ColumnDef, type TableSearchConfig } from '../../components/DataTable';
 import TableActionMenu, {
     tableActionItemClass,
@@ -10,7 +11,7 @@ import NonPhpServerStatusBadge from './NonPhpServerStatusBadge';
 import type { ProjectData, RunningServerInfo } from '../../context/ProjectContext';
 
 const tableActionItemWarningClass =
-    'w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-900/20 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer';
+    'w-full text-left px-3.5 py-2 text-xs flex items-center gap-2.5 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 dark:hover:bg-amber-500/20 disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer';
 
 export interface ProjectTableProps {
     readonly projects: ProjectData[];
@@ -200,7 +201,7 @@ export default function ProjectTable({
                                 </span>
                             )}
                             {isNonPhp && (
-                                <span className="text-[10px] font-bold uppercase tracking-wider font-mono px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                                <span className="text-[10px] font-bold uppercase tracking-wider font-mono px-2 py-0.5 rounded-md bg-slate-100/80 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 border border-slate-200/70 dark:border-white/[0.08]">
                                     {project.project_type}
                                 </span>
                             )}
@@ -236,15 +237,16 @@ export default function ProjectTable({
                     <span className="font-mono text-xs text-slate-500 dark:text-slate-400 truncate" title={project.path}>
                         {project.path}
                     </span>
-                    <button
-                        type="button"
+                    <Button
+                        variant="ghost"
+                        size="icon"
                         onClick={() => onOpenDocumentRoot(project.path)}
                         title={t('apache.open_document_root')}
                         aria-label={t('apache.open_document_root')}
-                        className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-1 rounded transition-colors shrink-0"
+                        className="!p-1 shrink-0"
                     >
                         <span className="material-symbols-outlined text-[16px]">folder</span>
-                    </button>
+                    </Button>
                 </div>
             ),
         },
@@ -258,14 +260,15 @@ export default function ProjectTable({
                             <span className="px-2 py-0.5 text-[11px] font-medium rounded-full bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20">
                                 {t('apache.hosts_not_synced')}
                             </span>
-                            <button
-                                type="button"
+                            <Button
+                                variant="danger"
+                                size="sm"
+                                icon="sync"
                                 onClick={() => onSyncHost(project.id)}
-                                className="text-xs font-medium text-red-700 dark:text-red-300 bg-red-100 dark:bg-red-900/40 hover:bg-red-200 dark:hover:bg-red-800/50 px-2 py-0.5 rounded flex items-center gap-1 transition-colors"
+                                className="!py-0.5 !px-2"
                             >
-                                <span className="material-symbols-outlined text-[13px]">sync</span>
                                 <span>{t('apache.retry_sync')}</span>
-                            </button>
+                            </Button>
                         </div>
                         <span className="text-[11px] text-red-500 dark:text-red-400 leading-tight">
                             {t('apache.domain_not_routed')}
@@ -295,9 +298,9 @@ export default function ProjectTable({
                                     onClick={() => onStopServer?.(project.id)}
                                     title={t('projects.stop_server')}
                                     aria-label={t('projects.stop_server')}
-                                    className="p-2 bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 rounded-lg transition-colors flex items-center justify-center"
+                                    className="p-2 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/20 text-rose-600 dark:text-rose-400 rounded-md transition-colors flex items-center justify-center"
                                 >
-                                    <span className="material-symbols-outlined text-[18px] text-rose-600 dark:text-rose-400">stop_circle</span>
+                                    <span className="material-symbols-outlined text-[18px]">stop_circle</span>
                                 </button>
                             ) : (
                                 <button
@@ -306,34 +309,34 @@ export default function ProjectTable({
                                     onClick={() => onStartServer?.(project.id)}
                                     title={serverInfo?.starting ? t('projects.server_starting') : t('projects.start_server')}
                                     aria-label={serverInfo?.starting ? t('projects.server_starting') : t('projects.start_server')}
-                                    className="p-2 bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 rounded-lg transition-colors flex items-center justify-center disabled:opacity-60"
+                                    className="p-2 bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 rounded-md transition-colors flex items-center justify-center disabled:opacity-60"
                                 >
-                                    <span className={`material-symbols-outlined text-[18px] text-emerald-600 dark:text-emerald-400 ${serverInfo?.starting ? 'animate-spin' : ''}`}>
+                                    <span className={`material-symbols-outlined text-[18px] ${serverInfo?.starting ? 'animate-spin' : ''}`}>
                                         {serverInfo?.starting ? 'progress_activity' : 'play_circle'}
                                     </span>
                                 </button>
                             )
                         )}
 
-                        <button
-                            type="button"
+                        <Button
+                            variant="secondary"
+                            size="icon"
                             onClick={() => onOpenBrowser(project.domain)}
                             title={t('apache.open_in_browser')}
                             aria-label={t('apache.open_in_browser')}
-                            className="p-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg transition-colors flex items-center justify-center"
                         >
                             <span className="material-symbols-outlined text-[18px]">open_in_browser</span>
-                        </button>
+                        </Button>
 
-                        <button
-                            type="button"
+                        <Button
+                            variant="secondary"
+                            size="icon"
                             onClick={() => onOpenSettings(project.id)}
                             title={t('apache.setup')}
                             aria-label={t('apache.setup')}
-                            className="p-2 bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg transition-colors flex items-center justify-center"
                         >
                             <span className="material-symbols-outlined text-[18px]">settings</span>
-                        </button>
+                        </Button>
 
                         {/* Action Dropdown Menu */}
                         <ProjectTableActionMenu

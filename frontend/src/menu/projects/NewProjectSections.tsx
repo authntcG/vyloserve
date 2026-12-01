@@ -1,5 +1,6 @@
 import type React from 'react';
 import type { TFunction } from 'i18next';
+import Button from '../../components/Button';
 import Select from '../../components/Select';
 import FieldLabel from '../../components/FieldLabel';
 import {
@@ -19,15 +20,15 @@ export interface SetupModeSelectorProps {
 
 export function SetupModeSelector({ isExistingLocal, isCreating, onChange, t }: SetupModeSelectorProps) {
     return (
-        <div className="flex p-1 bg-slate-100 dark:bg-slate-800/80 rounded-lg">
+        <div className="flex p-1 bg-slate-100/80 dark:bg-white/[0.04] border border-slate-200/70 dark:border-white/[0.07] rounded-lg">
             <button
                 type="button"
                 disabled={isCreating}
                 onClick={() => onChange(false)}
                 className={`flex-1 py-2 text-sm font-semibold rounded-md transition-colors duration-200 outline-none disabled:cursor-not-allowed ${
                     !isExistingLocal
-                        ? 'bg-white dark:bg-slate-700 shadow-sm text-primary dark:text-white'
-                        : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+                        ? 'bg-white dark:bg-white/[0.1] shadow-sm text-primary dark:text-white'
+                        : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
                 }`}
             >
                 🚀 {t('apache.fresh_install')}
@@ -38,8 +39,8 @@ export function SetupModeSelector({ isExistingLocal, isCreating, onChange, t }: 
                 onClick={() => onChange(true)}
                 className={`flex-1 py-2 text-sm font-semibold rounded-md transition-colors duration-200 outline-none disabled:cursor-not-allowed ${
                     isExistingLocal
-                        ? 'bg-white dark:bg-slate-700 shadow-sm text-primary dark:text-white'
-                        : 'text-slate-500 hover:text-slate-700 dark:text-slate-400'
+                        ? 'bg-white dark:bg-white/[0.1] shadow-sm text-primary dark:text-white'
+                        : 'text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200'
                 }`}
             >
                 🔗 {t('apache.link_existing')}
@@ -172,7 +173,7 @@ export function AutoCreateDbSection({
     if (installedDbs.length === 0) return null;
 
     return (
-        <div className="flex flex-col gap-3 p-3.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40">
+        <div className="flex flex-col gap-3 p-3.5 rounded-lg glass-card">
             <div className="flex items-center gap-2">
                 <input
                     id="auto_create_db_checkbox"
@@ -255,7 +256,7 @@ export function AdvancedSettingsSection({
     t,
 }: AdvancedSettingsSectionProps) {
     return (
-        <div className="border-t border-slate-200 dark:border-slate-800/60 pt-2">
+        <div className="border-t border-slate-200/70 dark:border-white/[0.07] pt-2">
             <button type="button" onClick={onToggle} className="flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-primary transition-colors outline-none w-fit">
                 <span className={`material-symbols-outlined text-[18px] transition-transform duration-300 ${isOpen ? 'rotate-180' : ''}`}>expand_more</span>
                 {t('apache.advanced_settings')}
@@ -264,14 +265,14 @@ export function AdvancedSettingsSection({
             <div className={`flex flex-col gap-4 overflow-hidden transition-[max-height,opacity] duration-300 ${isOpen ? 'max-h-[600px] opacity-100 mt-4' : 'max-h-0 opacity-0'}`}>
                 <div className="flex flex-col gap-2">
                     <FieldLabel htmlFor="apache_custom_domain_name" size="xs" tone="muted">{t('apache.custom_local_domain')}</FieldLabel>
-                    <div className="flex shadow-sm rounded-lg">
+                    <div className="flex shadow-sm rounded-md">
                         <input id="apache_custom_domain_name" type="text" value={domainName} onChange={(e) => onDomainNameChange(e.target.value)} disabled={isCreating} className={`${inputClasses} rounded-r-none focus:ring-primary`} />
-                        <input id="apache_custom_domain_ext" aria-label={t('apache.custom_local_domain')} type="text" value={domainExtension} onChange={(e) => onDomainExtensionChange(e.target.value)} disabled={isCreating} className="w-24 bg-slate-50 dark:bg-slate-900 border border-l-0 border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-400 text-center font-medium text-sm rounded-r-lg outline-none disabled:opacity-50" />
+                        <input id="apache_custom_domain_ext" aria-label={t('apache.custom_local_domain')} type="text" value={domainExtension} onChange={(e) => onDomainExtensionChange(e.target.value)} disabled={isCreating} className="w-24 bg-slate-100/70 dark:bg-white/[0.06] border border-l-0 border-slate-200/80 dark:border-white/[0.09] text-slate-600 dark:text-slate-400 text-center font-medium text-sm rounded-r-md outline-none disabled:opacity-50" />
                     </div>
                 </div>
 
                 {!isExistingLocal && (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 border p-3 rounded-lg border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-3 rounded-lg glass-card">
                         <div className="flex flex-col gap-2 col-span-1 sm:col-span-2">
                             <FieldLabel htmlFor="apache_adv_workspace_loc" size="xs" tone="muted" className="flex justify-between">
                                 {t('apache.workspace_location')}
@@ -279,7 +280,7 @@ export function AdvancedSettingsSection({
                             </FieldLabel>
                             <div className="flex gap-2">
                                 <input id="apache_adv_workspace_loc" type="text" value={installLocation} onChange={(e) => onInstallLocationChange(e.target.value)} disabled={isCreating} placeholder={t('apache.placeholder_workspace_location')} className={inputClasses} />
-                                <button type="button" onClick={onBrowseFolder} disabled={isCreating} className="px-3 border rounded-lg bg-white hover:bg-slate-100 dark:bg-slate-800 border-slate-300 dark:border-slate-700 text-sm outline-none transition-colors">{t('apache.browse')}</button>
+                                <Button variant="secondary" onClick={onBrowseFolder} disabled={isCreating} className="shrink-0">{t('apache.browse')}</Button>
                             </div>
                             <span className="text-[11px] text-slate-500">{t('apache.project_extracted_to')}<strong>{installLocation ? `${installLocation}\\${domainName}`.replaceAll('\\', '/') : '...'}</strong></span>
                         </div>

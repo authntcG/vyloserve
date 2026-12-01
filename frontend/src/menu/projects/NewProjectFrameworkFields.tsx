@@ -120,12 +120,14 @@ export function FreshInstallFields({
             )}
 
             {installLocation ? (
-                <div className="text-xs text-slate-500 flex items-center justify-between bg-slate-50 dark:bg-slate-900/50 p-2.5 rounded-lg border border-slate-200 dark:border-slate-800">
+                <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center justify-between gap-2 glass-card p-2.5 rounded-lg">
                     <span className="truncate flex items-center gap-1.5">
                         <span className="material-symbols-outlined text-[16px]">folder_open</span>
                         {t('apache.workspace_label')}<strong className="text-slate-700 dark:text-slate-300">{installLocation}</strong>
                     </span>
-                    <button type="button" onClick={onOpenAdvanced} className="text-primary font-medium hover:underline shrink-0 outline-none">{t('apache.change')}</button>
+                    <Button variant="secondary" size="sm" onClick={onOpenAdvanced} className="shrink-0">
+                        {t('apache.change')}
+                    </Button>
                 </div>
             ) : (
                 <InfoBox tone="warning" icon="folder_special" title={t('apache.workspace_required')} className="animate-in fade-in zoom-in-95">
@@ -139,16 +141,16 @@ export function FreshInstallFields({
                             onChange={(e) => onInstallLocationChange(e.target.value)}
                             disabled={isCreating}
                             placeholder={t('apache.placeholder_workspace')}
-                            className="w-full bg-white dark:bg-slate-950 border border-amber-500/50 text-slate-900 dark:text-slate-100 text-sm rounded-lg focus:ring-amber-500 focus:border-amber-500 block p-2.5 outline-none transition-colors disabled:opacity-50"
+                            className="w-full bg-white/70 dark:bg-white/[0.04] border border-amber-500/50 text-slate-900 dark:text-slate-100 text-sm rounded-md focus:ring-1 focus:ring-amber-500 focus:border-amber-500 block p-2.5 outline-none transition-colors disabled:opacity-50"
                         />
-                        <button
-                            type="button"
+                        <Button
+                            variant="secondary"
                             onClick={onBrowseFolder}
                             disabled={isCreating}
-                            className="px-4 border rounded-lg bg-amber-500/10 hover:bg-amber-500/20 dark:bg-slate-800 dark:hover:bg-slate-700 border-amber-500/50 text-amber-600 dark:text-amber-500 text-sm font-medium outline-none transition-colors"
+                            className="shrink-0"
                         >
                             {t('apache.browse')}
-                        </button>
+                        </Button>
                     </div>
                 </InfoBox>
             )}
@@ -191,18 +193,14 @@ export function ExistingProjectFields({
                     placeholder={t('apache.placeholder_project_directory')}
                     className={inputClasses}
                 />
-                <button
-                    type="button"
+                <Button
+                    variant="secondary"
                     onClick={onBrowseExisting}
                     disabled={isCreating || isDetecting}
-                    className={`px-4 font-medium text-sm border rounded-lg transition-colors outline-none ${
-                        isCreating || isDetecting
-                            ? 'bg-slate-50 text-slate-400 dark:bg-slate-900 border-slate-200'
-                            : 'bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 border-slate-300 dark:border-slate-700'
-                    }`}
+                    className="shrink-0"
                 >
                     {t('apache.browse')}
-                </button>
+                </Button>
             </div>
 
             <div className="min-h-[28px]">

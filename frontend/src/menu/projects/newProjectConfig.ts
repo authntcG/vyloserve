@@ -30,7 +30,7 @@ export interface FrameworkDetectApi {
 }
 
 export const PROJECT_INPUT_CLASSES =
-    'w-full bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-900 dark:text-slate-100 text-sm rounded-lg focus:ring-primary focus:border-primary block p-2.5 outline-none transition-colors disabled:opacity-50 disabled:bg-slate-50 dark:disabled:bg-slate-900';
+    'w-full bg-white/70 dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.09] text-slate-900 dark:text-slate-100 text-sm rounded-md focus:ring-1 focus:ring-primary focus:border-primary block p-2.5 outline-none transition-colors disabled:opacity-50 disabled:bg-slate-100/60 dark:disabled:bg-white/[0.02]';
 
 export const DEFAULT_RUNTIMES_INFO: RuntimesInfoMap = {
     php: { installed: true, in_path: true, version: '' },

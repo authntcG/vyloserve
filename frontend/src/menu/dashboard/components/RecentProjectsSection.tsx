@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useDashboard, type ProjectData } from '../../../context/DashboardContext';
+import Button from '../../../components/Button';
 import SkeletonCard from '../../../components/skeleton/SkeletonCard';
 import EmptyState from '../../../components/EmptyState';
 
@@ -45,7 +46,7 @@ export default function RecentProjectsSection(props: RecentProjectsSectionProps)
             {projects.map(proj => (
                 <div
                     key={proj.id}
-                    className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 shadow-sm flex flex-col gap-4 hover:border-primary/50 transition-colors group"
+                    className="glass-panel rounded-lg p-4 flex flex-col gap-4 hover:!border-primary/50 transition-colors group"
                 >
                     <div className="flex items-start justify-between">
                         <div className="flex flex-col overflow-hidden">
@@ -59,27 +60,29 @@ export default function RecentProjectsSection(props: RecentProjectsSectionProps)
                         )}
                     </div>
 
-                    <div className="flex gap-2 mt-auto pt-2 border-t border-slate-100 dark:border-slate-800">
-                        <button
-                            type="button"
+                    <div className="flex gap-2 mt-auto pt-2 border-t border-slate-200/70 dark:border-white/[0.07]">
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            icon="public"
                             onClick={() => onOpenBrowser(proj.domain)}
                             title={t('dashboard.open')}
                             aria-label={t('dashboard.open')}
-                            className="flex-1 min-w-0 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900 text-xs font-medium py-1.5 px-3 rounded-lg transition-[transform,colors] active:scale-95 flex items-center justify-center gap-1.5 shadow-sm outline-none"
+                            className="flex-1 min-w-0"
                         >
-                            <span className="material-symbols-outlined text-[16px] shrink-0">public</span>
                             <span className="truncate">{t('dashboard.open')}</span>
-                        </button>
-                        <button
-                            type="button"
+                        </Button>
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            icon="folder"
                             onClick={() => onOpenDir(proj.path)}
                             title={t('dashboard.folder')}
                             aria-label={t('dashboard.folder')}
-                            className="flex-1 min-w-0 bg-white dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-900 text-xs font-medium py-1.5 px-3 rounded-lg transition-[transform,colors] active:scale-95 flex items-center justify-center gap-1.5 shadow-sm outline-none"
+                            className="flex-1 min-w-0"
                         >
-                            <span className="material-symbols-outlined text-[16px] shrink-0">folder</span>
                             <span className="truncate">{t('dashboard.folder')}</span>
-                        </button>
+                        </Button>
                     </div>
                 </div>
             ))}

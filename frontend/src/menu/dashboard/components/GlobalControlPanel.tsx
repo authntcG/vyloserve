@@ -17,10 +17,10 @@ export const PhpChips = ({ phpInstances, selectedPhp, togglePhpSelection, t }: a
                         type="button"
                         key={php.id}
                         onClick={() => togglePhpSelection(php.version)}
-                        className={`text-[11px] font-medium px-2 py-1 rounded transition-colors border ${
+                        className={`text-[11px] font-medium px-2 py-1 rounded-md transition-colors border ${
                             isSelected
                                 ? 'bg-primary/10 dark:bg-primary/20 border-primary/50 text-primary shadow-sm'
-                                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-500 hover:border-slate-400'
+                                : 'bg-white/60 dark:bg-white/[0.04] border-slate-200/80 dark:border-white/[0.08] text-slate-500 dark:text-slate-400 hover:border-slate-400 dark:hover:border-white/20'
                         }`}
                     >
                         {t('common.php_version', { version: php.version })}
@@ -47,10 +47,10 @@ export const DbChips = ({ dbInstances, selectedDb, toggleDbSelection, t }: any) 
                         key={db.id}
                         onClick={() => toggleDbSelection(db.id)}
                         title={dbName}
-                        className={`text-[11px] font-medium px-2 py-1 rounded transition-colors border ${
+                        className={`text-[11px] font-medium px-2 py-1 rounded-md transition-colors border ${
                             isSelected
                                 ? 'bg-primary/10 dark:bg-primary/20 border-primary/50 text-primary shadow-sm'
-                                : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-500 hover:border-slate-400'
+                                : 'bg-white/60 dark:bg-white/[0.04] border-slate-200/80 dark:border-white/[0.08] text-slate-500 dark:text-slate-400 hover:border-slate-400 dark:hover:border-white/20'
                         }`}
                     >
                         {shortName}
@@ -82,8 +82,8 @@ export function ApacheServiceCard({
 }: ApacheServiceCardProps) {
     return (
         <div
-            className={`flex flex-col gap-3 p-4 bg-slate-50 dark:bg-slate-950 border ${
-                included ? 'border-primary/30 shadow-sm' : 'border-slate-200 dark:border-slate-800/60 opacity-60'
+            className={`flex flex-col gap-3 p-4 glass-card ${
+                included ? '!border-primary/30 shadow-sm' : 'opacity-60'
             } rounded-lg transition-[border-color,box-shadow,opacity] vylo-fade-in`}
         >
             <div className="flex items-center justify-between gap-2">
@@ -145,8 +145,8 @@ export function PhpServiceCard({
 }: PhpServiceCardProps) {
     return (
         <div
-            className={`flex flex-col gap-3 p-4 bg-slate-50 dark:bg-slate-950 border ${
-                included ? 'border-primary/30 shadow-sm' : 'border-slate-200 dark:border-slate-800/60 opacity-60'
+            className={`flex flex-col gap-3 p-4 glass-card ${
+                included ? '!border-primary/30 shadow-sm' : 'opacity-60'
             } rounded-lg transition-[border-color,box-shadow,opacity] vylo-fade-in`}
         >
             <div className="flex items-center justify-between gap-2">
@@ -205,8 +205,8 @@ export function DatabaseServiceCard({
 }: DatabaseServiceCardProps) {
     return (
         <div
-            className={`flex flex-col gap-3 p-4 bg-slate-50 dark:bg-slate-950 border ${
-                included ? 'border-primary/30 shadow-sm' : 'border-slate-200 dark:border-slate-800/60 opacity-60'
+            className={`flex flex-col gap-3 p-4 glass-card ${
+                included ? '!border-primary/30 shadow-sm' : 'opacity-60'
             } rounded-lg transition-[border-color,box-shadow,opacity] vylo-fade-in`}
         >
             <div className="flex items-center justify-between gap-2">
@@ -271,7 +271,7 @@ export default function GlobalControlPanel() {
     } = useDashboard();
 
     return (
-        <div className="lg:col-span-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 shadow-sm flex flex-col gap-6 relative overflow-hidden h-full">
+        <div className="lg:col-span-2 glass-panel rounded-lg p-6 flex flex-col gap-6 relative overflow-hidden h-full">
             <div className="absolute -right-10 -top-10 w-40 h-40 bg-primary/5 rounded-full blur-3xl pointer-events-none"></div>
 
             <div className="flex flex-wrap justify-between items-start gap-4 z-10 shrink-0">
@@ -287,7 +287,7 @@ export default function GlobalControlPanel() {
                         type="button"
                         onClick={() => handleToggleAll('start')}
                         disabled={isGlobalLoading || isTogglingAll !== null || !canStart}
-                        className="bg-emerald-500 hover:bg-emerald-600 disabled:bg-slate-300 dark:disabled:bg-slate-800 disabled:text-slate-500 text-white text-sm font-medium py-2 px-4 rounded-lg transition-colors flex items-center justify-center gap-2 shadow-sm flex-1 sm:flex-none"
+                        className="bg-emerald-500 hover:bg-emerald-600 disabled:bg-slate-400/50 dark:disabled:bg-white/[0.06] disabled:text-slate-500 disabled:cursor-not-allowed text-white text-sm font-medium py-2 px-4 rounded-md transition-all active:scale-[0.98] flex items-center justify-center gap-2 shadow-sm flex-1 sm:flex-none"
                     >
                         {isTogglingAll === 'start' ? (
                             <>
@@ -304,7 +304,7 @@ export default function GlobalControlPanel() {
                         type="button"
                         onClick={() => handleToggleAll('stop')}
                         disabled={isGlobalLoading || isTogglingAll !== null || !canStop}
-                        className="bg-amber-500 hover:bg-amber-600 disabled:bg-slate-300 dark:disabled:bg-slate-800 disabled:text-slate-500 text-white text-sm font-medium py-2 px-4 rounded-lg transition-colors flex items-center justify-center gap-2 shadow-sm flex-1 sm:flex-none"
+                        className="bg-amber-500 hover:bg-amber-600 disabled:bg-slate-400/50 dark:disabled:bg-white/[0.06] disabled:text-slate-500 disabled:cursor-not-allowed text-white text-sm font-medium py-2 px-4 rounded-md transition-all active:scale-[0.98] flex items-center justify-center gap-2 shadow-sm flex-1 sm:flex-none"
                     >
                         {isTogglingAll === 'stop' ? (
                             <>
@@ -327,7 +327,7 @@ export default function GlobalControlPanel() {
                             role="status"
                             aria-busy="true"
                             aria-live="polite"
-                            className="flex flex-col gap-3 p-4 border border-slate-100 dark:border-slate-800/60 rounded-lg bg-slate-50 dark:bg-slate-950/50"
+                            className="flex flex-col gap-3 p-4 rounded-lg glass-card"
                         >
                             <span className="sr-only">{t('common.loading')}</span>
                             <div className="flex items-center justify-between gap-2">

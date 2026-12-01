@@ -44,7 +44,7 @@ export default function DashboardSuggestions() {
                 role="status"
                 aria-busy="true"
                 aria-live="polite"
-                className="h-[58px] p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-xs flex items-center gap-3"
+                className="h-[58px] p-4 rounded-lg glass-panel shadow-xs flex items-center gap-3"
             >
                 <span className="sr-only">{t('common.loading')}</span>
                 <Skeleton className="w-6 h-6 rounded-full shrink-0" />
@@ -58,7 +58,7 @@ export default function DashboardSuggestions() {
     return (
         <div className="flex flex-col gap-3 vylo-fade-in">
             {suggestions.map((sugg) => (
-                <div key={sugg.text} className={`flex items-center gap-3 p-4 rounded-xl border ${sugg.border} ${sugg.bg}`}>
+                <div key={sugg.text} className={`flex items-center gap-3 p-4 rounded-lg border ${sugg.border} ${sugg.bg}`}>
                     <span className={`material-symbols-outlined ${sugg.color} text-[24px]`}>{sugg.icon}</span>
                     <span className="text-sm font-medium text-slate-700 dark:text-slate-200">{sugg.text}</span>
                 </div>
