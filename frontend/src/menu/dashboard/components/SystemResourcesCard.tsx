@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import { useDashboard } from '../../../context/DashboardContext';
 import Skeleton from '../../../components/skeleton/Skeleton';
+import ProgressBar from '../../../components/ProgressBar';
 
 export function renderSparkline(data: number[], id: string) {
     const maxPoints = 20;
@@ -53,11 +54,15 @@ export default function SystemResourcesCard() {
     const { t } = useTranslation();
     const { isGlobalLoading, status, cpuHistory, ramHistory } = useDashboard();
 
+    const hasRamDetails = typeof status.ram_used_gb === 'number' && typeof status.ram_total_gb === 'number';
+    const diskPercent = Math.min(100, Math.max(0, status.disk_usage ?? 0));
+    const hasDiskDetails = typeof status.disk_free_gb === 'number' && typeof status.disk_total_gb === 'number';
+
     return (
         <div className="glass-panel rounded-lg p-6 flex flex-col gap-5 h-full shrink-0">
             <div className="flex flex-col gap-1">
                 <h3 className="text-lg font-semibold text-slate-900 dark:text-white flex items-center gap-2">
-                    <span className="material-symbols-outlined text-primary">memory</span>
+                    <span aria-hidden="true" className="material-symbols-outlined text-primary">memory</span>
                     {t('dashboard.system_resources')}
                 </h3>
                 <span className="text-xs text-slate-500">{t('dashboard.system_resources_desc')}</span>
@@ -75,13 +80,20 @@ export default function SystemResourcesCard() {
                             <Skeleton className="w-full h-12 rounded-lg mt-1" />
                         </div>
                     ))}
+                    <div className="flex flex-col gap-2">
+                        <div className="flex justify-between items-center">
+                            <Skeleton className="h-3 w-24 rounded" />
+                            <Skeleton className="h-3 w-20 rounded" />
+                        </div>
+                        <Skeleton className="w-full h-2 rounded-full" />
+                    </div>
                 </div>
             ) : (
                 <div className="flex flex-col gap-4 mt-2 vylo-fade-in">
                     <div className="flex flex-col gap-1">
                         <div className="flex justify-between items-center text-sm font-medium">
                             <span className="text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
-                                <span className="material-symbols-outlined text-[16px] text-slate-400">speed</span> {t('dashboard.cpu_load')}
+                                <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-slate-400">speed</span> {t('dashboard.cpu_load')}
                             </span>
                             <span className="text-slate-900 dark:text-white font-mono">{status.cpu_load}%</span>
                         </div>
@@ -91,11 +103,38 @@ export default function SystemResourcesCard() {
                     <div className="flex flex-col gap-1">
                         <div className="flex justify-between items-center text-sm font-medium">
                             <span className="text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
-                                <span className="material-symbols-outlined text-[16px] text-slate-400">memory_alt</span> {t('dashboard.memory_usage')}
+                                <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-slate-400">memory_alt</span> {t('dashboard.memory_usage')}
                             </span>
-                            <span className="text-slate-900 dark:text-white font-mono">{status.ram_usage}%</span>
+                            <div className="flex items-baseline gap-2 font-mono">
+                                {hasRamDetails && (
+                                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                                        {status.ram_used_gb!.toFixed(1)} / {status.ram_total_gb!.toFixed(1)} GB
+                                    </span>
+                                )}
+                                <span className="text-slate-900 dark:text-white">{status.ram_usage ?? 0}%</span>
+                            </div>
                         </div>
                         {renderSparkline(ramHistory, 'ram')}
+                    </div>
+
+                    <div className="flex flex-col gap-1.5">
+                        <div className="flex justify-between items-center text-sm font-medium">
+                            <span className="text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                                <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-slate-400">hard_drive</span> {t('dashboard.disk_usage')}
+                            </span>
+                            <div className="flex items-baseline gap-2 font-mono">
+                                {hasDiskDetails && (
+                                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                                        {t('dashboard.disk_free_detail', {
+                                            free: status.disk_free_gb!.toFixed(1),
+                                            total: status.disk_total_gb!.toFixed(1),
+                                        })}
+                                    </span>
+                                )}
+                                <span className="text-slate-900 dark:text-white">{diskPercent}%</span>
+                            </div>
+                        </div>
+                        <ProgressBar percent={diskPercent} />
                     </div>
                 </div>
             )}
