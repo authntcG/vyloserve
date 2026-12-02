@@ -54,7 +54,7 @@ function RealtimeLineChart({ series, maxValue = 100 }: RealtimeLineChartProps) {
         .filter((item): item is ChartSeries & { paths: NonNullable<ReturnType<typeof buildSmoothPaths>> } => item.paths !== null);
 
     return (
-        <div className="w-full h-7 relative rounded overflow-hidden text-slate-400 dark:text-slate-500">
+        <div className="w-full flex-1 min-h-[28px] relative rounded overflow-hidden text-slate-400 dark:text-slate-500">
             <svg viewBox={`0 -2 ${CHART_WIDTH} ${CHART_HEIGHT + 5}`} className="w-full h-full overflow-visible" preserveAspectRatio="none">
                 <defs>
                     {renderedSeries.map((item) => (
@@ -158,21 +158,21 @@ export default function SystemResourcesCard() {
             </div>
 
             {isGlobalLoading ? (
-                <div role="status" aria-busy="true" aria-live="polite" className="flex flex-col gap-2">
+                <div role="status" aria-busy="true" aria-live="polite" className="flex flex-col gap-2.5 flex-1">
                     <span className="sr-only">{t('common.loading')}</span>
                     {[1, 2, 3].map((item) => (
-                        <div key={item} className="glass-card rounded-lg p-2.5 flex flex-col gap-1.5">
+                        <div key={item} className="glass-card rounded-lg p-3 flex flex-col gap-1.5 flex-1 justify-between">
                             <div className="flex justify-between items-center">
                                 <Skeleton className="h-3 w-24 rounded" />
                                 <Skeleton className="h-3 w-12 rounded" />
                             </div>
-                            <Skeleton className="w-full h-7 rounded" />
+                            <Skeleton className="w-full flex-1 min-h-[28px] rounded" />
                         </div>
                     ))}
                 </div>
             ) : (
-                <div className="flex flex-col gap-2 vylo-fade-in">
-                    <div className="glass-card rounded-lg p-2.5 flex flex-col gap-1">
+                <div className="flex flex-col gap-2.5 flex-1 vylo-fade-in">
+                    <div className="glass-card rounded-lg p-3 flex flex-col gap-1.5 flex-1 justify-between">
                         <div className="flex flex-wrap justify-between items-center gap-x-2 gap-y-0.5 text-xs font-medium">
                             <span className="text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                                 <span aria-hidden="true" className="material-symbols-outlined text-[15px] text-primary">speed</span>
@@ -186,7 +186,7 @@ export default function SystemResourcesCard() {
                         />
                     </div>
 
-                    <div className="glass-card rounded-lg p-2.5 flex flex-col gap-1">
+                    <div className="glass-card rounded-lg p-3 flex flex-col gap-1.5 flex-1 justify-between">
                         <div className="flex flex-wrap justify-between items-center gap-x-2 gap-y-0.5 text-xs font-medium">
                             <span className="text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                                 <span aria-hidden="true" className="material-symbols-outlined text-[15px] text-amber-500">memory_alt</span>
@@ -207,7 +207,7 @@ export default function SystemResourcesCard() {
                         />
                     </div>
 
-                    <div className="glass-card rounded-lg p-2.5 flex flex-col gap-1">
+                    <div className="glass-card rounded-lg p-3 flex flex-col gap-1.5 flex-1 justify-between">
                         <div className="flex flex-wrap justify-between items-center gap-x-2 gap-y-1 text-xs font-medium">
                             <span className="text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                                 <span aria-hidden="true" className="material-symbols-outlined text-[15px] text-emerald-500">hard_drive</span>
