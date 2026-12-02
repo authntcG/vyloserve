@@ -150,14 +150,20 @@ describe('GlobalControlPanel', () => {
         setupDashboardMock();
     });
 
-    it('renders root card with id="global-control-panel", xl:col-span-2, h-full, and quick footer', () => {
-        const { container } = render(<GlobalControlPanel />);
+    it('renders root card with id="global-control-panel", xl:col-span-2, h-full, and batch target footer', () => {
+        const { container, rerender } = render(<GlobalControlPanel />);
         const panel = container.querySelector('#global-control-panel');
         expect(panel).not.toBeNull();
         expect(panel?.className).toContain('xl:col-span-2');
         expect(panel?.className).toContain('h-full');
-        expect(screen.getByText('dashboard.panel_engines_active')).toBeInTheDocument();
+        expect(screen.getByText('dashboard.panel_selected_targets')).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'dashboard.quick_ports' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'dashboard.quick_terminal' })).toBeInTheDocument();
+
+        setupDashboardMock({
+            includedServices: { apache: false, php: false, database: false },
+        });
+        rerender(<GlobalControlPanel />);
+        expect(screen.getByText('dashboard.panel_no_targets_selected')).toBeInTheDocument();
     });
 });

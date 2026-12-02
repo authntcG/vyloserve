@@ -247,6 +247,38 @@ export function DatabaseServiceCard({
     );
 }
 
+function resolveBatchTargets(
+    included: { apache: boolean; php: boolean; database: boolean },
+    selectedApache: string,
+    apacheVersions: string[],
+    selectedPhp: string[],
+    phpInstances: Array<{ version: string }>,
+    selectedDb: string[],
+    dbInstances: Array<{ id: string; name?: string; engine?: string }>
+): string[] {
+    const targets: string[] = [];
+    if (included.apache && selectedApache && apacheVersions.includes(selectedApache)) {
+        targets.push(`Apache ${selectedApache}`);
+    }
+    if (included.php) {
+        for (const version of selectedPhp) {
+            if (phpInstances.some((p) => p.version === version)) {
+                targets.push(`PHP ${version}`);
+            }
+        }
+    }
+    if (included.database) {
+        for (const id of selectedDb) {
+            const instance = dbInstances.find((d) => d.id === id);
+            if (instance) {
+                const rawName = String(instance.name || instance.engine || id);
+                targets.push(rawName.replaceAll('MariaDB', 'MDB').replaceAll('PostgreSQL', 'PG'));
+            }
+        }
+    }
+    return targets;
+}
+
 export default function GlobalControlPanel() {
     const { t } = useTranslation();
     const {
@@ -271,7 +303,16 @@ export default function GlobalControlPanel() {
         handleToggleAll
     } = useDashboard();
 
-    const activeEnginesCount = [status.apache, status.php, status.database].filter(Boolean).length;
+    const selectedTargets = resolveBatchTargets(
+        includedServices,
+        selectedApache,
+        apacheVersions,
+        selectedPhp,
+        phpInstances,
+        selectedDb,
+        dbInstances
+    );
+    const targetsSummary = selectedTargets.join(' · ');
 
     return (
         <div id="global-control-panel" className="xl:col-span-2 glass-panel rounded-lg p-5 flex flex-col gap-4 relative overflow-hidden h-full">
@@ -381,12 +422,16 @@ export default function GlobalControlPanel() {
             </div>
 
             <div className="z-10 mt-auto pt-3 border-t border-slate-200/70 dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400 shrink-0">
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 min-w-0 flex-1">
                     <span
                         aria-hidden="true"
-                        className={`w-2 h-2 rounded-full ${activeEnginesCount > 0 ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300 dark:bg-slate-600'}`}
+                        className={`w-1.5 h-1.5 rounded-full shrink-0 ${selectedTargets.length > 0 ? 'bg-primary' : 'bg-slate-300 dark:bg-slate-600'}`}
                     />
-                    <span>{t('dashboard.panel_engines_active', { active: activeEnginesCount, total: 3 })}</span>
+                    <span className="truncate" title={targetsSummary || undefined}>
+                        {selectedTargets.length > 0
+                            ? t('dashboard.panel_selected_targets', { targets: targetsSummary })
+                            : t('dashboard.panel_no_targets_selected')}
+                    </span>
                 </div>
                 <div className="flex items-center gap-3">
                     <button
