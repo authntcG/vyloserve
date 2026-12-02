@@ -1240,7 +1240,31 @@
             "accounts_count": "{{count}} Akun",
             "projects_count": "{{count}} Proyek",
             "filter_visibility_aria": "Filter repositori Git berdasarkan visibilitas",
-            "source_local": "Lokal"
+            "source_local": "Lokal",
+            "repo_identity": {
+                "title": "Identitas Git Repositori Lokal",
+                "description": "Atur override user.name dan user.email per repositori di dalam www/ tanpa mengubah identitas global Anda.",
+                "repos_count": "{{count}} Repositori",
+                "refresh": "Segarkan Repositori",
+                "empty_title": "Tidak ada repositori Git lokal",
+                "empty_desc": "Inisialisasi atau clone repositori Git di dalam direktori www/ untuk mengelola identitas commit-nya di sini.",
+                "badge_local": "Override Lokal",
+                "badge_global": "Fallback Global",
+                "effective_identity": "Identitas Aktif",
+                "not_configured": "Belum diatur",
+                "account_select_label": "Akun tersimpan untuk {{name}}",
+                "account_select_placeholder": "Pilih akun tersimpan...",
+                "apply_account": "Terapkan",
+                "edit_manual": "Ubah",
+                "reset_global": "Reset ke Global",
+                "modal_title": "Ubah Identitas Git Repositori",
+                "name_label": "Nama Pengguna Repositori",
+                "email_label": "Email Pengguna Repositori",
+                "name_placeholder": "contoh: Budi Santoso",
+                "email_placeholder": "contoh: budi@example.com",
+                "save_btn": "Simpan Identitas",
+                "no_saved_accounts": "Belum ada akun tersimpan"
+            }
         },
         "url": {
             "encode_url": "Encode URL",
@@ -2191,7 +2215,12 @@
             "account_not_found": "Akun Git tidak ditemukan.",
             "github_pat_required": "Autentikasi gagal untuk {{host}}. GitHub tidak lagi menerima password akun biasa—silakan masukkan Personal Access Token yang valid (ghp_... dengan scope 'repo') atau gunakan Login Browser GCM.",
             "gcm_auth_failed": "Autentikasi Git Credential Manager gagal atau dibatalkan untuk {{host}}.",
-            "cancelling": "Membatalkan instalasi Git..."
+            "cancelling": "Membatalkan instalasi Git...",
+            "invalid_repo_path": "Path repositori Git tidak valid atau tidak ditemukan.",
+            "missing_git_identity": "Harap isi minimal nama pengguna atau email.",
+            "repo_config_updated": "Identitas Git repositori berhasil diperbarui.",
+            "repo_config_reset": "Identitas Git repositori berhasil dikembalikan ke pengaturan global.",
+            "repo_config_error": "Gagal mengatur konfigurasi Git repositori: {{e}}"
         },
         "runtimes": {
             "scanning_external": "Memindai instalasi eksternal untuk engine '{{engine}}'...",

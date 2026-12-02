@@ -74,6 +74,19 @@ export interface GitProjectItem {
     source: 'remote' | 'local';
 }
 
+export interface LocalGitRepoItem {
+    name: string;
+    path: string;
+    remote_url: string;
+    local_name: string;
+    local_email: string;
+    global_name: string;
+    global_email: string;
+    effective_name: string;
+    effective_email: string;
+    source: 'local' | 'global';
+}
+
 export const INITIAL_GIT_DATA: GitData = {
     installed: false,
     version: '',
@@ -126,6 +139,11 @@ interface GitContextType {
     handleSaveAccount: (accountData: any) => Promise<boolean>;
     handleDeleteAccount: (accountId: string) => Promise<boolean>;
     handleSetDefaultAccount: (accountId: string) => Promise<boolean>;
+    localRepos: LocalGitRepoItem[];
+    isLoadingRepos: boolean;
+    refreshLocalRepos: () => Promise<void>;
+    setRepoGitConfig: (repoPath: string, name: string, email: string) => Promise<boolean>;
+    resetRepoGitConfig: (repoPath: string) => Promise<boolean>;
 }
 
 const GitContext = createContext<GitContextType | undefined>(undefined);
@@ -155,6 +173,8 @@ export function GitProvider({ children }: { readonly children: ReactNode }) {
     const [projectsVpnBlocked, setProjectsVpnBlocked] = useState<boolean>(false);
     const [projectsVpnHost, setProjectsVpnHost] = useState<string>('');
     const [selectedAccountId, setSelectedAccountId] = useState<string>('');
+    const [localRepos, setLocalRepos] = useState<LocalGitRepoItem[]>([]);
+    const [isLoadingRepos, setIsLoadingRepos] = useState<boolean>(false);
     const [progress, setProgress] = useState(0);
     const [progressText, setProgressText] = useState('');
     const [isMinimized, setIsMinimized] = useState(false);
@@ -252,13 +272,35 @@ export function GitProvider({ children }: { readonly children: ReactNode }) {
         }
     }, [showToast, t]);
 
+    const refreshLocalRepos = useCallback(async () => {
+        setIsLoadingRepos(true);
+        try {
+            const api = (window as any).pywebview?.api;
+            if (api?.list_local_git_repos) {
+                const res = await api.list_local_git_repos();
+                if (res?.status === 'success' && Array.isArray(res.repos)) {
+                    setLocalRepos(res.repos);
+                } else {
+                    setLocalRepos([]);
+                }
+            }
+        } catch (error) {
+            console.error('Failed to fetch local Git repositories', error);
+            setLocalRepos([]);
+        } finally {
+            setIsLoadingRepos(false);
+        }
+    }, []);
+
     const fetchStatus = async () => {
         setIsLoading(true);
         try {
             const api = window.pywebview?.api;
+            let isInstalled = false;
             if (api) {
                 const status = await api.get_git_status();
                 setGitData(status);
+                isInstalled = Boolean(status?.installed);
 
                 const conf = await api.get_git_config();
                 if (conf?.status === 'success') {
@@ -283,6 +325,11 @@ export function GitProvider({ children }: { readonly children: ReactNode }) {
             await fetchAccounts();
             await fetchSshKeys();
             await fetchProjects();
+            if (isInstalled) {
+                await refreshLocalRepos();
+            } else {
+                setLocalRepos([]);
+            }
         } catch (error) {
             console.error(t('tools.git.load_error'), error);
         } finally {
@@ -353,6 +400,7 @@ export function GitProvider({ children }: { readonly children: ReactNode }) {
             const res = await window.pywebview?.api?.set_git_config(configData.userName, configData.userEmail);
             if (res?.status === 'success') {
                 showToast(t('tools.git.config_saved'), 'success');
+                await refreshLocalRepos();
             } else {
                 showToast(res?.message || t('tools.git.config_error'), 'error');
             }
@@ -514,6 +562,52 @@ export function GitProvider({ children }: { readonly children: ReactNode }) {
         }
     };
 
+    const runRepoConfigAction = useCallback(async (
+        invoker: (api: Record<string, ((...args: string[]) => Promise<Record<string, unknown>>) | undefined> | undefined) => Promise<Record<string, unknown>> | undefined,
+        fallbackSuccessKey: string,
+    ): Promise<boolean> => {
+        setIsProcessing(true);
+        try {
+            const api = (window as unknown as { pywebview?: { api?: Record<string, ((...args: string[]) => Promise<Record<string, unknown>>) | undefined> } }).pywebview?.api;
+            const res = await invoker(api);
+            if (res?.status === 'success') {
+                const msgKey = typeof res.message === 'string' && res.message ? res.message : fallbackSuccessKey;
+                const args = (res.args && typeof res.args === 'object' ? res.args : {}) as Record<string, unknown>;
+                showToast(t(msgKey, args) as string, 'success');
+                await refreshLocalRepos();
+                return true;
+            }
+            const errKey = typeof res?.message === 'string' && res.message ? res.message : 'tools.git.sys_error';
+            const errArgs = (res?.args && typeof res.args === 'object' ? res.args : {}) as Record<string, unknown>;
+            showToast(t(errKey, errArgs) as string, 'error');
+            return false;
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : '';
+            showToast(message || t('tools.git.sys_error'), 'error');
+            return false;
+        } finally {
+            setIsProcessing(false);
+        }
+    }, [refreshLocalRepos, showToast, t]);
+
+    const setRepoGitConfig = useCallback(
+        (repoPath: string, name: string, email: string) =>
+            runRepoConfigAction(
+                (api) => api?.set_repo_git_config?.(repoPath, name, email),
+                'backend.git.repo_config_updated',
+            ),
+        [runRepoConfigAction],
+    );
+
+    const resetRepoGitConfig = useCallback(
+        (repoPath: string) =>
+            runRepoConfigAction(
+                (api) => api?.reset_repo_git_config?.(repoPath),
+                'backend.git.repo_config_reset',
+            ),
+        [runRepoConfigAction],
+    );
+
     const value = useMemo<GitContextType>(() => ({
         gitData,
         configData,
@@ -558,7 +652,12 @@ export function GitProvider({ children }: { readonly children: ReactNode }) {
         executeUninstall,
         handleSaveAccount,
         handleDeleteAccount,
-        handleSetDefaultAccount
+        handleSetDefaultAccount,
+        localRepos,
+        isLoadingRepos,
+        refreshLocalRepos,
+        setRepoGitConfig,
+        resetRepoGitConfig
     }), [
         gitData,
         configData,
@@ -583,7 +682,12 @@ export function GitProvider({ children }: { readonly children: ReactNode }) {
         handleOpenProjectInBrowser,
         progress,
         progressText,
-        isMinimized
+        isMinimized,
+        localRepos,
+        isLoadingRepos,
+        refreshLocalRepos,
+        setRepoGitConfig,
+        resetRepoGitConfig
     ]);
 
     return (

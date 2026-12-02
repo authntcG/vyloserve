@@ -21,6 +21,7 @@ import GitUninstallModal from './GitUninstallModal';
 import InstallGitLabModal from './InstallGitLabModal';
 import GitAccountModal from './GitAccountModal';
 import GitLabIntegrationTab from './GitLabIntegrationTab';
+import GitRepoIdentityCard from './GitRepoIdentityCard';
 
 export function GitMainView() {
     const { t } = useTranslation();
@@ -155,6 +156,9 @@ export function GitMainView() {
                             </div>
                             <div className="mt-6 w-full min-w-0">
                                 <GitAccountsCard />
+                            </div>
+                            <div className="mt-6 w-full min-w-0">
+                                <GitRepoIdentityCard />
                             </div>
                             <div className="mt-6 w-full min-w-0">
                                 <GitAssignedProjectsCard />

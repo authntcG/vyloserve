@@ -1240,7 +1240,31 @@
             "accounts_count": "{{count}} Accounts",
             "projects_count": "{{count}} Projects",
             "filter_visibility_aria": "Filter Git repositories by visibility",
-            "source_local": "Local"
+            "source_local": "Local",
+            "repo_identity": {
+                "title": "Local Repository Git Identities",
+                "description": "Configure per-repository user.name and user.email overrides inside www/ without altering your global identity.",
+                "repos_count": "{{count}} Repositories",
+                "refresh": "Refresh Repositories",
+                "empty_title": "No local Git repositories found",
+                "empty_desc": "Initialize or clone a Git repository inside the www/ directory to manage its commit identity here.",
+                "badge_local": "Local Override",
+                "badge_global": "Global Fallback",
+                "effective_identity": "Active Identity",
+                "not_configured": "Not configured",
+                "account_select_label": "Saved account for {{name}}",
+                "account_select_placeholder": "Select saved account...",
+                "apply_account": "Apply",
+                "edit_manual": "Edit",
+                "reset_global": "Reset to Global",
+                "modal_title": "Edit Repository Git Identity",
+                "name_label": "Repository User Name",
+                "email_label": "Repository User Email",
+                "name_placeholder": "e.g. Jane Doe",
+                "email_placeholder": "e.g. jane@example.com",
+                "save_btn": "Save Identity",
+                "no_saved_accounts": "No saved accounts"
+            }
         },
         "url": {
             "encode_url": "Encode URL",
@@ -2191,7 +2215,12 @@
             "account_not_found": "Git account not found.",
             "github_pat_required": "Authentication failed for {{host}}. GitHub no longer accepts plain account passwords—please enter a valid Personal Access Token (ghp_... with 'repo' scope) or use GCM Browser Login.",
             "gcm_auth_failed": "Git Credential Manager authentication failed or was cancelled for {{host}}.",
-            "cancelling": "Cancelling Git installation..."
+            "cancelling": "Cancelling Git installation...",
+            "invalid_repo_path": "Invalid or missing Git repository path.",
+            "missing_git_identity": "Please provide at least a user name or email.",
+            "repo_config_updated": "Repository Git identity updated successfully.",
+            "repo_config_reset": "Repository Git identity reset to global defaults.",
+            "repo_config_error": "Failed to update repository Git configuration: {{e}}"
         },
         "runtimes": {
             "scanning_external": "Scanning external installation for '{{engine}}' engine...",
