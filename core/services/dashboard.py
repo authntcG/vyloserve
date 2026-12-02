@@ -1,11 +1,13 @@
 import os
-from typing import Dict, Any
+import time
+from typing import Dict, Any, Optional
 
 # ---> IMPORT UTILITIES DARI TAHAP 1 <---
 from core.utils.system_utils import get_project_root
 from core.utils.file_utils import read_json, write_json
 
 VITAL_PORTS = frozenset({80, 443, 3306, 5432, 6379})
+SSL_CACHE_TTL_SECONDS = 60.0
 
 
 class DashboardManager:
@@ -20,6 +22,8 @@ class DashboardManager:
         self.root_dir = get_project_root()
         self.data_dir = os.path.join(self.root_dir, 'data')
         self.config_path = os.path.join(self.data_dir, 'dashboard.json')
+        self._ssl_cache_ts: float = 0.0
+        self._ssl_ca_installed: Optional[bool] = None
 
     def get_config(self) -> Dict[str, Any]:
         """
@@ -95,18 +99,37 @@ class DashboardManager:
             ports = res.get("data")
             if not isinstance(ports, list):
                 return fallback
-            conflicts = [
-                p for p in ports
-                if isinstance(p, dict) and p.get("port") in VITAL_PORTS and not p.get("is_vylo_managed")
-            ]
+            conflicts = []
+            seen = set()
+            for item in ports:
+                if not isinstance(item, dict):
+                    continue
+                port = item.get("port")
+                if not isinstance(port, int) or isinstance(port, bool) or port not in VITAL_PORTS:
+                    continue
+                if item.get("is_vylo_managed"):
+                    continue
+                raw_name = item.get("process_name")
+                process_name = str(raw_name) if raw_name is not None else ""
+                key = (port, process_name)
+                if key in seen:
+                    continue
+                seen.add(key)
+                conflicts.append({"port": port, "process_name": process_name})
             return {"total_listening": len(ports), "conflicts": conflicts}
         except Exception:
             return fallback
 
     def _collect_ssl_summary(self) -> Dict[str, bool]:
-        """Memeriksa status instalasi Root CA lokal dengan degradasi aman."""
+        """Memeriksa status instalasi Root CA lokal dengan cache TTL 60 detik."""
+        now = time.monotonic()
+        if self._ssl_ca_installed is not None and (now - self._ssl_cache_ts) < SSL_CACHE_TTL_SECONDS:
+            return {"ca_installed": self._ssl_ca_installed}
         try:
-            return {"ca_installed": bool(self.api.ssl.is_ca_installed())}
+            installed = bool(self.api.ssl.is_ca_installed())
+            self._ssl_ca_installed = installed
+            self._ssl_cache_ts = now
+            return {"ca_installed": installed}
         except Exception:
             return {"ca_installed": False}
 
@@ -121,9 +144,14 @@ class DashboardManager:
         return 0
 
     def _collect_tunnels_count(self) -> int:
-        """Menghitung total tunnel aktif dari zrok dan Cloudflare secara terisolasi."""
+        """Menghitung total tunnel aktif tanpa memicu subprocess bila helper tersedia."""
         try:
             tunnels = self.api.tunnels
+            getter = getattr(tunnels, "get_active_tunnel_count", None)
+            if callable(getter):
+                count = getter()
+                if isinstance(count, int) and not isinstance(count, bool) and count >= 0:
+                    return count
             return (
                 self._read_active_shares_count(tunnels.get_zrok_status)
                 + self._read_active_shares_count(tunnels.get_cloudflare_status)

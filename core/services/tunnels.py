@@ -142,6 +142,14 @@ class TunnelsManager(BaseService):
                 })
         return active
 
+    def get_active_tunnel_count(self) -> int:
+        """Mengembalikan jumlah tunnel aktif tanpa memicu subprocess CLI eksternal."""
+        zrok_shares = getattr(self, "active_shares", None)
+        cf_shares = getattr(self, "active_cloudflare_shares", None)
+        zrok_count = len(zrok_shares) if isinstance(zrok_shares, (dict, list, tuple, set)) else 0
+        cf_count = len(cf_shares) if isinstance(cf_shares, (dict, list, tuple, set)) else 0
+        return zrok_count + cf_count
+
     @staticmethod
     def _is_localhost_target(value: str) -> bool:
         """True jika `value` adalah target custom "localhost:port", bukan id project VyloServe."""

@@ -1,6 +1,7 @@
 import webview
 import sys
 import os
+import math
 import psutil
 import json
 import inspect
@@ -562,8 +563,14 @@ class Api:
         return res
     
     @staticmethod
+    def _clamp_percent(value: Any) -> float:
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
+            return max(0.0, min(100.0, float(value)))
+        return 0.0
+
+    @staticmethod
     def _bytes_to_gb(value: Any) -> float:
-        if isinstance(value, (int, float)) and not isinstance(value, bool):
+        if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(value):
             return round(value / BYTES_PER_GB, 1)
         return 0.0
 
@@ -571,8 +578,7 @@ class Api:
     def _collect_disk_metrics() -> tuple[float, float, float]:
         try:
             disk = psutil.disk_usage(get_project_root())
-            percent = getattr(disk, "percent", None)
-            disk_usage = float(percent) if isinstance(percent, (int, float)) and not isinstance(percent, bool) else 0.0
+            disk_usage = Api._clamp_percent(getattr(disk, "percent", None))
             return (
                 disk_usage,
                 Api._bytes_to_gb(getattr(disk, "free", None)),
@@ -583,8 +589,17 @@ class Api:
 
     def get_all_services_status(self) -> Dict[str, Any]:
         """ Mengambil metrik hardware dan status seluruh engine """
-        cpu_usage = psutil.cpu_percent(interval=None)
-        vm = psutil.virtual_memory()
+        try:
+            raw_cpu = psutil.cpu_percent(interval=None)
+        except Exception:
+            raw_cpu = 0.0
+        cpu_usage = self._clamp_percent(raw_cpu)
+
+        try:
+            vm = psutil.virtual_memory()
+        except Exception:
+            vm = None
+
         disk_usage, disk_free_gb, disk_total_gb = self._collect_disk_metrics()
 
         return {
@@ -592,7 +607,7 @@ class Api:
             "php": self.php.check_is_running(),
             "database": self.database.check_is_running(),
             "cpu_load": round(cpu_usage),
-            "ram_usage": vm.percent,
+            "ram_usage": self._clamp_percent(getattr(vm, "percent", None)),
             "ram_used_gb": self._bytes_to_gb(getattr(vm, "used", None)),
             "ram_total_gb": self._bytes_to_gb(getattr(vm, "total", None)),
             "disk_usage": disk_usage,

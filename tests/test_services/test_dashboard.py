@@ -103,8 +103,8 @@ def test_get_summary_happy_path(dashboard_manager, mock_api):
             "ports": {
                 "total_listening": 4,
                 "conflicts": [
-                    {"port": 80, "protocol": "TCP", "process_name": "nginx.exe", "is_vylo_managed": False},
-                    {"port": 3306, "protocol": "TCP", "process_name": "mysqld.exe", "is_vylo_managed": False},
+                    {"port": 80, "process_name": "nginx.exe"},
+                    {"port": 3306, "process_name": "mysqld.exe"},
                 ],
             },
             "ssl": {"ca_installed": False},
@@ -254,3 +254,91 @@ def test_api_get_all_services_status_disk_usage_failure_fallback(mock_psutil, mo
     assert res["disk_usage"] == 0.0
     assert res["disk_free_gb"] == 0.0
     assert res["disk_total_gb"] == 0.0
+
+
+def test_get_summary_deduplicates_and_normalizes_port_conflicts(dashboard_manager, mock_api):
+    """Test _collect_port_summary deduplicates conflicts by (port, process_name) and normalizes entries."""
+    mock_api.port_manager.get_listening_ports.return_value = {
+        "status": "success",
+        "data": [
+            {"port": 80, "protocol": "TCP", "pid": 100, "process_name": "nginx.exe", "is_vylo_managed": False},
+            {"port": 80, "protocol": "TCP6", "pid": 101, "process_name": "nginx.exe", "is_vylo_managed": False},
+            {"port": 80, "protocol": "TCP", "pid": 102, "process_name": "caddy.exe", "is_vylo_managed": False},
+            {"port": 443, "protocol": "TCP", "pid": 103, "is_vylo_managed": False},
+        ],
+    }
+
+    port_summary = dashboard_manager._collect_port_summary()
+
+    assert port_summary == {
+        "total_listening": 4,
+        "conflicts": [
+            {"port": 80, "process_name": "nginx.exe"},
+            {"port": 80, "process_name": "caddy.exe"},
+            {"port": 443, "process_name": ""},
+        ],
+    }
+
+
+def test_get_summary_prefers_get_active_tunnel_count(dashboard_manager, mock_api):
+    """Test _collect_tunnels_count uses get_active_tunnel_count without invoking CLI status subprocesses."""
+    mock_api.tunnels.get_active_tunnel_count.return_value = 3
+
+    count = dashboard_manager._collect_tunnels_count()
+
+    assert count == 3
+    mock_api.tunnels.get_active_tunnel_count.assert_called_once_with()
+    mock_api.tunnels.get_zrok_status.assert_not_called()
+    mock_api.tunnels.get_cloudflare_status.assert_not_called()
+
+
+def test_tunnels_manager_get_active_tunnel_count_and_missing_attrs():
+    """Test TunnelsManager.get_active_tunnel_count counts both maps and tolerates missing attributes."""
+    from core.services.tunnels import TunnelsManager
+
+    instance = TunnelsManager.__new__(TunnelsManager)
+    assert instance.get_active_tunnel_count() == 0
+
+    instance.active_shares = {"z1": {"url": "https://a"}, "z2": {"url": "https://b"}}
+    instance.active_cloudflare_shares = {"c1": {"url": "https://c"}}
+    assert instance.get_active_tunnel_count() == 3
+
+
+@patch('core.services.dashboard.time.monotonic')
+def test_collect_ssl_summary_uses_60s_ttl_cache(mock_monotonic, dashboard_manager, mock_api):
+    """Test _collect_ssl_summary caches CA status for 60 seconds and refreshes after expiry."""
+    mock_api.ssl.is_ca_installed.side_effect = [True, False]
+    mock_monotonic.side_effect = [100.0, 130.0, 160.0]
+
+    assert dashboard_manager._collect_ssl_summary() == {"ca_installed": True}
+    assert dashboard_manager._collect_ssl_summary() == {"ca_installed": True}
+    assert mock_api.ssl.is_ca_installed.call_count == 1
+
+    assert dashboard_manager._collect_ssl_summary() == {"ca_installed": False}
+    assert mock_api.ssl.is_ca_installed.call_count == 2
+
+
+@patch('core.api.get_project_root', return_value='/fake/root')
+@patch('core.api.psutil')
+def test_api_get_all_services_status_clamps_out_of_range_and_guards_errors(mock_psutil, mock_root, patched_api):
+    """Test Api.get_all_services_status clamps ram_usage/disk_usage/cpu_load and handles psutil failures."""
+    mock_psutil.cpu_percent.return_value = 142.0
+    mock_psutil.virtual_memory.return_value = MagicMock(percent=125.5, used=0, total=0)
+    mock_psutil.disk_usage.return_value = MagicMock(percent=-12.3, free=0, total=0)
+    patched_api.apache.check_is_running.return_value = False
+    patched_api.php.check_is_running.return_value = False
+    patched_api.database.check_is_running.return_value = False
+
+    res = patched_api.get_all_services_status()
+    assert res["cpu_load"] == 100
+    assert res["ram_usage"] == 100.0
+    assert res["disk_usage"] == 0.0
+
+    mock_psutil.cpu_percent.side_effect = RuntimeError("cpu fail")
+    mock_psutil.virtual_memory.side_effect = RuntimeError("vm fail")
+    mock_psutil.disk_usage.return_value = MagicMock(percent=float('nan'), free=0, total=0)
+
+    res_err = patched_api.get_all_services_status()
+    assert res_err["cpu_load"] == 0
+    assert res_err["ram_usage"] == 0.0
+    assert res_err["disk_usage"] == 0.0
