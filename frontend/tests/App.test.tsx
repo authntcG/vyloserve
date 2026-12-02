@@ -4,6 +4,7 @@ import App from '../src/App';
 
 vi.mock('../src/components/HeaderMobile', () => ({ default: ({ onMenuClick }: { onMenuClick: () => void }) => <button type="button" onClick={onMenuClick}>header-mobile</button> }));
 vi.mock('../src/components/Sidebar', () => ({
+    normalizeSidebarDensity: (v: unknown) => (v === 'compact' ? 'compact' : 'normal'),
     default: ({ onSelectMenu, isDesktopCollapsed, onToggleDesktop }: { onSelectMenu: (m: string) => void; isDesktopCollapsed: boolean; onToggleDesktop: () => void }) => (
         <div>
             sidebar (collapsed={String(isDesktopCollapsed)})
@@ -293,5 +294,56 @@ describe('App', () => {
         const rootShell = container.firstElementChild;
         expect(rootShell).toHaveClass('glass-canvas');
         expect(rootShell).toHaveClass('flex', 'flex-col', 'h-screen');
+    });
+
+    it('applies md:ml-[220px] on bootstrap when get_app_settings returns sidebar_density compact', async () => {
+        const getAppSettings = vi.fn().mockResolvedValue({
+            status: 'success',
+            data: { sidebar_density: 'compact' },
+        });
+        window.pywebview = { api: { test_connection: vi.fn(), get_app_settings: getAppSettings } };
+
+        render(<App />);
+
+        const mainWrapper = await waitFor(() => {
+            const el = screen.getByText('dashboard-main').closest('.transition-\\[margin\\]');
+            expect(el).toHaveClass('md:ml-[220px]');
+            return el;
+        });
+        expect(mainWrapper).not.toHaveClass('md:ml-sidebar-width');
+    });
+
+    it('updates main content margin in real-time on vylo_sidebar_density_changed and keeps md:ml-20 when collapsed', async () => {
+        window.pywebview = {
+            api: {
+                test_connection: vi.fn(),
+                get_app_settings: vi.fn().mockResolvedValue({ status: 'success', data: { sidebar_density: 'normal' } }),
+            },
+        };
+
+        render(<App />);
+        const mainWrapper = await waitFor(() => {
+            const el = screen.getByText('dashboard-main').closest('.transition-\\[margin\\]');
+            expect(el).toHaveClass('md:ml-sidebar-width');
+            return el!;
+        });
+
+        await act(async () => {
+            window.dispatchEvent(new CustomEvent('vylo_sidebar_density_changed', { detail: { density: 'compact' } }));
+        });
+        expect(mainWrapper).toHaveClass('md:ml-[220px]');
+        expect(mainWrapper).not.toHaveClass('md:ml-sidebar-width');
+
+        await act(async () => {
+            screen.getByText('toggle-desktop').click();
+        });
+        expect(mainWrapper).toHaveClass('md:ml-20');
+        expect(mainWrapper).not.toHaveClass('md:ml-[220px]');
+
+        await act(async () => {
+            screen.getByText('toggle-desktop').click();
+            window.dispatchEvent(new CustomEvent('vylo_sidebar_density_changed', { detail: { density: 'normal' } }));
+        });
+        expect(mainWrapper).toHaveClass('md:ml-sidebar-width');
     });
 });

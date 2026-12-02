@@ -10,6 +10,12 @@ import type { SettingsModalType } from '../menu/tools/settings/SettingsModals';
 import brandNavLight from '../assets/brand-nav.png';
 import brandNavDark from '../assets/brand-nav-dark.png';
 
+export type SidebarDensity = 'normal' | 'compact';
+
+export function normalizeSidebarDensity(value: unknown): SidebarDensity {
+    return value === 'compact' ? 'compact' : 'normal';
+}
+
 interface SidebarProps {
     readonly isMobileOpen: boolean;
     readonly isDesktopCollapsed: boolean;
@@ -18,6 +24,7 @@ interface SidebarProps {
     readonly activeMenu: string;
     readonly onSelectMenu: (id: string) => void;
     readonly enableAi?: boolean;
+    readonly sidebarDensity?: SidebarDensity;
 }
 
 interface NavItemConfig {
@@ -130,13 +137,22 @@ function CollapsedHoverPill({ info, t }: CollapsedHoverPillProps) {
 
 interface SidebarHeaderProps {
     readonly isDesktopCollapsed: boolean;
+    readonly isCompact: boolean;
     readonly onToggleDesktop: () => void;
     readonly onCloseMobile: () => void;
 }
 
-function SidebarHeader({ isDesktopCollapsed, onToggleDesktop, onCloseMobile }: SidebarHeaderProps) {
+function SidebarHeader({ isDesktopCollapsed, isCompact, onToggleDesktop, onCloseMobile }: SidebarHeaderProps) {
+    const heightClass = isCompact ? 'h-[60px]' : 'h-[72px]';
+    let paddingClass = 'justify-between px-4 py-4';
+    if (isDesktopCollapsed) {
+        paddingClass = 'justify-center px-1 py-2';
+    } else if (isCompact) {
+        paddingClass = 'justify-between px-3 py-2.5';
+    }
+
     return (
-        <div className={`flex items-center border-b border-slate-200 dark:border-slate-800 h-[72px] shrink-0 overflow-hidden ${isDesktopCollapsed ? 'justify-center px-1 py-2' : 'justify-between px-4 py-4'}`}>
+        <div className={`flex items-center border-b border-slate-200 dark:border-slate-800 ${heightClass} shrink-0 overflow-hidden ${paddingClass}`}>
             <div className={`transition-[max-width,opacity] duration-300 overflow-hidden flex items-center shrink-0 ${isDesktopCollapsed ? 'max-w-0 opacity-0 pointer-events-none select-none' : 'max-w-[150px] opacity-100 ml-1'}`}>
                 <img src={brandNavLight} alt="VyloServe" className="h-7 w-auto object-contain block dark:hidden" draggable="false" />
                 <img src={brandNavDark} alt="VyloServe" className="h-7 w-auto object-contain hidden dark:block" draggable="false" />
@@ -160,6 +176,7 @@ interface ServiceNavItemProps {
     readonly service: ServiceConfig;
     readonly isSelected: boolean;
     readonly isDesktopCollapsed: boolean;
+    readonly isCompact: boolean;
     readonly isChecked: boolean;
     readonly onSelect: () => void;
     readonly onToggleClick: (e: React.MouseEvent) => void;
@@ -168,7 +185,7 @@ interface ServiceNavItemProps {
     readonly t: any;
 }
 
-function ServiceNavItem({ service, isSelected, isDesktopCollapsed, isChecked, onSelect, onToggleClick, onHoverEnter, onHoverLeave, t }: ServiceNavItemProps) {
+function ServiceNavItem({ service, isSelected, isDesktopCollapsed, isCompact, isChecked, onSelect, onToggleClick, onHoverEnter, onHoverLeave, t }: ServiceNavItemProps) {
     const serviceLabel = t(`sidebar.menu_${service.id}`, service.name);
     const statusTooltip = `${serviceLabel} (${isChecked ? t('common.running', 'Running') : t('common.stopped', 'Stopped')})`;
 
@@ -212,10 +229,10 @@ function ServiceNavItem({ service, isSelected, isDesktopCollapsed, isChecked, on
     }
 
     return (
-        <div className={`flex items-center justify-between gap-3 rounded-lg px-3 py-2.5 shrink-0 overflow-hidden transition-colors ${isSelected ? 'bg-slate-100 dark:bg-slate-800 text-primary' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>
-            <button type="button" onClick={onSelect} className="flex items-center gap-3 min-w-0 flex-1 text-left cursor-pointer overflow-hidden">
-                <span className="material-symbols-outlined text-[24px] shrink-0" style={{ fontVariationSettings: isSelected ? "'FILL' 1" : "'FILL' 0" }}>{service.icon}</span>
-                <span className="font-medium text-sm truncate whitespace-nowrap">{serviceLabel}</span>
+        <div className={`flex items-center justify-between rounded-lg shrink-0 overflow-hidden transition-colors ${isCompact ? 'gap-2 px-2.5 py-1.5' : 'gap-3 px-3 py-2.5'} ${isSelected ? 'bg-slate-100 dark:bg-slate-800 text-primary' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'}`}>
+            <button type="button" onClick={onSelect} className={`flex items-center min-w-0 flex-1 text-left cursor-pointer overflow-hidden ${isCompact ? 'gap-2.5' : 'gap-3'}`}>
+                <span className={`material-symbols-outlined shrink-0 ${isCompact ? 'text-[18px]' : 'text-[24px]'}`} style={{ fontVariationSettings: isSelected ? "'FILL' 1" : "'FILL' 0" }}>{service.icon}</span>
+                <span className={`font-medium truncate whitespace-nowrap ${isCompact ? 'text-xs' : 'text-sm'}`}>{serviceLabel}</span>
             </button>
 
             {service.hasToggle && (
@@ -237,6 +254,7 @@ interface PlainNavItemProps {
     readonly item: NavItemConfig;
     readonly isSelected: boolean;
     readonly isDesktopCollapsed: boolean;
+    readonly isCompact: boolean;
     readonly onSelect: () => void;
     readonly onHoverEnter?: (e: HoverTriggerEvent, meta: CollapsedHoverPayload) => void;
     readonly onHoverLeave?: () => void;
@@ -244,7 +262,7 @@ interface PlainNavItemProps {
 }
 
 /** Tombol nav tanpa toggle switch -- dipakai bersama untuk grup Tools maupun Utilities. */
-function PlainNavItem({ item, isSelected, isDesktopCollapsed, onSelect, onHoverEnter, onHoverLeave, t }: PlainNavItemProps) {
+function PlainNavItem({ item, isSelected, isDesktopCollapsed, isCompact, onSelect, onHoverEnter, onHoverLeave, t }: PlainNavItemProps) {
     const itemLabel = t(`sidebar.menu_${item.id}`, item.name);
 
     if (isDesktopCollapsed) {
@@ -285,16 +303,16 @@ function PlainNavItem({ item, isSelected, isDesktopCollapsed, onSelect, onHoverE
         <button
             type="button"
             onClick={onSelect}
-            className={`w-full text-left flex items-center gap-3 rounded-lg px-3 py-2.5 shrink-0 cursor-pointer overflow-hidden transition-colors ${
+            className={`w-full text-left flex items-center rounded-lg shrink-0 cursor-pointer overflow-hidden transition-colors ${isCompact ? 'gap-2.5 px-2.5 py-1.5' : 'gap-3 px-3 py-2.5'} ${
                 isSelected
                     ? 'bg-slate-100 dark:bg-slate-800 text-primary'
                     : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'
             }`}
         >
-            <span className="material-symbols-outlined text-[24px] shrink-0" style={{ fontVariationSettings: isSelected ? "'FILL' 1" : "'FILL' 0" }}>
+            <span className={`material-symbols-outlined shrink-0 ${isCompact ? 'text-[18px]' : 'text-[24px]'}`} style={{ fontVariationSettings: isSelected ? "'FILL' 1" : "'FILL' 0" }}>
                 {item.icon}
             </span>
-            <span className="font-medium text-sm whitespace-nowrap overflow-hidden truncate">
+            <span className={`font-medium whitespace-nowrap overflow-hidden truncate ${isCompact ? 'text-xs' : 'text-sm'}`}>
                 {itemLabel}
             </span>
         </button>
@@ -389,6 +407,7 @@ export default function Sidebar({
     activeMenu,
     onSelectMenu,
     enableAi = true,
+    sidebarDensity = 'normal',
 }: SidebarProps) {
     const { t } = useTranslation();
     const [searchQuery, setSearchQuery] = useState('');
@@ -543,7 +562,13 @@ export default function Sidebar({
         setIsSettingsOpen(false);
     };
 
-    const sidebarWidthClass = isDesktopCollapsed ? 'w-20' : 'w-sidebar-width';
+    const isCompact = !isDesktopCollapsed && normalizeSidebarDensity(sidebarDensity) === 'compact';
+    let sidebarWidthClass = 'w-sidebar-width';
+    if (isDesktopCollapsed) {
+        sidebarWidthClass = 'w-20';
+    } else if (isCompact) {
+        sidebarWidthClass = 'w-[220px]';
+    }
     const mobileTranslateClass = isMobileOpen ? 'translate-x-0' : '-translate-x-full';
 
     const getSystemLoadColor = () => {
@@ -577,11 +602,11 @@ export default function Sidebar({
 
             <nav className={`glass-panel !border-y-0 !border-l-0 flex flex-col h-[calc(100vh-64px)] md:h-screen fixed left-0 top-[64px] md:top-0 z-50 transition-[width,transform] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] overflow-hidden md:translate-x-0 ${sidebarWidthClass} ${mobileTranslateClass}`}>
 
-                <SidebarHeader isDesktopCollapsed={isDesktopCollapsed} onToggleDesktop={onToggleDesktop} onCloseMobile={onCloseMobile} />
+                <SidebarHeader isDesktopCollapsed={isDesktopCollapsed} isCompact={isCompact} onToggleDesktop={onToggleDesktop} onCloseMobile={onCloseMobile} />
 
                 {/* Search Bar */}
                 <div className={`transition-[max-height,opacity] duration-300 overflow-hidden ${isDesktopCollapsed ? 'max-h-0 opacity-0 pointer-events-none' : 'max-h-[80px] opacity-100'}`}>
-                    <div className="px-4 py-4 w-[260px]">
+                    <div className={isCompact ? 'px-3 py-3 w-full' : 'px-4 py-4 w-full'}>
                         <div className="relative group">
                             <span className="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 group-focus-within:text-primary transition-colors text-[20px]">search</span>
                             <input
@@ -600,7 +625,7 @@ export default function Sidebar({
                     onScroll={() => {
                         if (hoveredCollapsedItem) setHoveredCollapsedItem(null);
                     }}
-                    className="flex flex-col gap-1 py-2 px-2 flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar"
+                    className={`flex flex-col ${isCompact ? 'gap-0.5 py-1.5' : 'gap-1 py-2'} px-2 flex-1 min-h-0 overflow-y-auto overflow-x-hidden custom-scrollbar`}
                 >
 
                     {/* Overview */}
@@ -648,10 +673,10 @@ export default function Sidebar({
                                 type="button"
                                 key={menu.id}
                                 onClick={() => onSelectMenu(menu.id)}
-                                className={`w-full text-left flex items-center gap-3 rounded-md px-3 py-2.5 shrink-0 cursor-pointer overflow-hidden transition-colors ${isSelected ? 'bg-slate-100 dark:bg-slate-800 text-primary' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
+                                className={`w-full text-left flex items-center rounded-md shrink-0 cursor-pointer overflow-hidden transition-colors ${isCompact ? 'gap-2.5 px-2.5 py-1.5' : 'gap-3 px-3 py-2.5'} ${isSelected ? 'bg-slate-100 dark:bg-slate-800 text-primary' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800'}`}
                             >
-                                <span className="material-symbols-outlined text-[24px] shrink-0" style={{ fontVariationSettings: isSelected ? "'FILL' 1" : "'FILL' 0" }}>{menu.icon}</span>
-                                <span className={`font-medium text-sm whitespace-nowrap overflow-hidden transition-[max-width,opacity] duration-300 ${isDesktopCollapsed ? 'max-w-0 opacity-0' : 'max-w-[150px] opacity-100'}`}>{menuLabel}</span>
+                                <span className={`material-symbols-outlined shrink-0 ${isCompact ? 'text-[18px]' : 'text-[24px]'}`} style={{ fontVariationSettings: isSelected ? "'FILL' 1" : "'FILL' 0" }}>{menu.icon}</span>
+                                <span className={`font-medium whitespace-nowrap overflow-hidden transition-[max-width,opacity] duration-300 ${isCompact ? 'text-xs' : 'text-sm'} ${isDesktopCollapsed ? 'max-w-0 opacity-0' : 'max-w-[150px] opacity-100'}`}>{menuLabel}</span>
                             </button>
                         );
                     })}
@@ -661,7 +686,7 @@ export default function Sidebar({
                         isDesktopCollapsed ? (
                             <hr className="w-8 border-0 h-px bg-slate-200 dark:bg-slate-800 mx-auto my-1.5 shrink-0" />
                         ) : (
-                            <div className="px-3 pb-1 text-xs font-semibold text-slate-400 uppercase tracking-wider transition-opacity pt-4 border-t border-slate-200 dark:border-slate-800 mt-2 shrink-0">
+                            <div className={`${isCompact ? 'px-2.5 pt-3 mt-1.5' : 'px-3 pt-4 mt-2'} pb-1 text-xs font-semibold text-slate-400 uppercase tracking-wider transition-opacity border-t border-slate-200 dark:border-slate-800 shrink-0`}>
                                 {t('sidebar.services')}
                             </div>
                         )
@@ -672,6 +697,7 @@ export default function Sidebar({
                             service={service}
                             isSelected={activeMenu === service.id}
                             isDesktopCollapsed={isDesktopCollapsed}
+                            isCompact={isCompact}
                             isChecked={serviceStatus[service.id] || false}
                             onSelect={() => handleSelectMenuAndDismissHover(service.id)}
                             onToggleClick={(e) => handleToggleClick(service.id, e)}
@@ -686,7 +712,7 @@ export default function Sidebar({
                         isDesktopCollapsed ? (
                             <hr className="w-8 border-0 h-px bg-slate-200 dark:bg-slate-800 mx-auto my-1.5 shrink-0" />
                         ) : (
-                            <div className="px-3 pb-1 text-xs font-semibold text-slate-400 uppercase tracking-wider transition-opacity pt-4 border-t border-slate-200 dark:border-slate-800 mt-2 shrink-0">
+                            <div className={`${isCompact ? 'px-2.5 pt-3 mt-1.5' : 'px-3 pt-4 mt-2'} pb-1 text-xs font-semibold text-slate-400 uppercase tracking-wider transition-opacity border-t border-slate-200 dark:border-slate-800 shrink-0`}>
                                 {t('sidebar.tools')}
                             </div>
                         )
@@ -697,6 +723,7 @@ export default function Sidebar({
                             item={tool}
                             isSelected={activeMenu === tool.id}
                             isDesktopCollapsed={isDesktopCollapsed}
+                            isCompact={isCompact}
                             onSelect={() => handleSelectMenuAndDismissHover(tool.id)}
                             onHoverEnter={handleItemHover}
                             onHoverLeave={handleItemLeave}
@@ -709,7 +736,7 @@ export default function Sidebar({
                         isDesktopCollapsed ? (
                             <hr className="w-8 border-0 h-px bg-slate-200 dark:bg-slate-800 mx-auto my-1.5 shrink-0" />
                         ) : (
-                            <div className="px-3 pb-1 text-xs font-semibold text-slate-400 uppercase tracking-wider transition-opacity pt-4 border-t border-slate-200 dark:border-slate-800 mt-2 shrink-0">
+                            <div className={`${isCompact ? 'px-2.5 pt-3 mt-1.5' : 'px-3 pt-4 mt-2'} pb-1 text-xs font-semibold text-slate-400 uppercase tracking-wider transition-opacity border-t border-slate-200 dark:border-slate-800 shrink-0`}>
                                 {t('sidebar.utilities')}
                             </div>
                         )
@@ -720,6 +747,7 @@ export default function Sidebar({
                             item={utility}
                             isSelected={activeMenu === utility.id}
                             isDesktopCollapsed={isDesktopCollapsed}
+                            isCompact={isCompact}
                             onSelect={() => handleSelectMenuAndDismissHover(utility.id)}
                             onHoverEnter={handleItemHover}
                             onHoverLeave={handleItemLeave}

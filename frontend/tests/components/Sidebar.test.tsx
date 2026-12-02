@@ -521,4 +521,39 @@ describe('Sidebar', () => {
         fireEvent.mouseEnter(dashboardBtn);
         expect(screen.queryByRole('tooltip')).toBeNull();
     });
+
+    it('applies compact width, text-xs labels, 18px icons, and w-full search wrapper when sidebarDensity is compact', () => {
+        mockPywebviewApi();
+        const { container } = renderSidebar({ sidebarDensity: 'compact', isDesktopCollapsed: false });
+
+        const nav = container.querySelector('nav');
+        expect(nav).toHaveClass('w-[220px]');
+        expect(nav).not.toHaveClass('w-sidebar-width');
+
+        const searchInput = screen.getByPlaceholderText('sidebar.search');
+        const searchWrapper = searchInput.closest('.w-full.px-3');
+        expect(searchWrapper).not.toBeNull();
+
+        const dashboardLabel = screen.getByText('Dashboard');
+        expect(dashboardLabel).toHaveClass('text-xs');
+        expect(dashboardLabel).not.toHaveClass('text-[13px]', 'text-[10px]');
+
+        const dashboardBtn = dashboardLabel.closest('button');
+        const dashboardIcon = dashboardBtn?.querySelector('.material-symbols-outlined');
+        expect(dashboardIcon).toHaveClass('text-[18px]');
+
+        const gitLabel = screen.getByText('Git');
+        expect(gitLabel).toHaveClass('text-xs');
+        const gitIcon = gitLabel.closest('button')?.querySelector('.material-symbols-outlined');
+        expect(gitIcon).toHaveClass('text-[18px]');
+    });
+
+    it('keeps w-20 when sidebarDensity is compact and isDesktopCollapsed is true', () => {
+        mockPywebviewApi();
+        const { container } = renderSidebar({ sidebarDensity: 'compact', isDesktopCollapsed: true });
+
+        const nav = container.querySelector('nav');
+        expect(nav).toHaveClass('w-20');
+        expect(nav).not.toHaveClass('w-[220px]');
+    });
 });

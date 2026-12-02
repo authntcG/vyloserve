@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import HeaderMobile from './components/HeaderMobile';
-import Sidebar from './components/Sidebar';
+import Sidebar, { normalizeSidebarDensity, type SidebarDensity } from './components/Sidebar';
 import ApacheMain from './menu/apache/Main';
 import PhpMain from './menu/php/Main';
 import LogsPanel from './components/LogsPanel';
@@ -71,6 +71,16 @@ function useAppSettingsBootstrap() {
   const [isSettingsLoaded, setIsSettingsLoaded] = useState(false);
   const [healthReport, setHealthReport] = useState<any>(null);
   const [pendingUpdate, setPendingUpdate] = useState<any>(null);
+  const [sidebarDensity, setSidebarDensity] = useState<SidebarDensity>('normal');
+
+  useEffect(() => {
+    const handleDensityChanged = (e: Event) => {
+      const customEvent = e as CustomEvent<{ density?: unknown }>;
+      setSidebarDensity(normalizeSidebarDensity(customEvent.detail?.density));
+    };
+    window.addEventListener('vylo_sidebar_density_changed', handleDensityChanged);
+    return () => window.removeEventListener('vylo_sidebar_density_changed', handleDensityChanged);
+  }, []);
 
   useEffect(() => {
     const applyAppSettings = async (res: any) => {
@@ -80,6 +90,7 @@ function useAppSettingsBootstrap() {
         }
         const theme = res.data?.theme || getCachedTheme();
         applyTheme(theme);
+        setSidebarDensity(normalizeSidebarDensity(res.data?.sidebar_density));
 
         window.dispatchEvent(new CustomEvent('vylo_desktop_notifications_changed', {
           detail: { enabled: res.data?.enable_desktop_notifications ?? true }
@@ -159,6 +170,7 @@ function useAppSettingsBootstrap() {
     isSettingsLoaded,
     healthReport,
     pendingUpdate,
+    sidebarDensity,
     setHealthReport,
     setPendingUpdate,
   };
@@ -299,6 +311,7 @@ function AppContent() {
     isSettingsLoaded,
     healthReport,
     pendingUpdate,
+    sidebarDensity,
     setHealthReport,
     setPendingUpdate,
   } = useAppSettingsBootstrap();
@@ -381,7 +394,12 @@ function AppContent() {
     return <AppSkeletonLayout />;
   }
 
-  const mainContentMargin = isDesktopCollapsed ? 'md:ml-20' : 'md:ml-sidebar-width';
+  let mainContentMargin = 'md:ml-sidebar-width';
+  if (isDesktopCollapsed) {
+    mainContentMargin = 'md:ml-20';
+  } else if (sidebarDensity === 'compact') {
+    mainContentMargin = 'md:ml-[220px]';
+  }
 
   return (
     <div className="flex flex-col h-screen relative overflow-hidden glass-canvas">
@@ -396,6 +414,7 @@ function AppContent() {
           activeMenu={activeMenu}
           onSelectMenu={setActiveMenu}
           enableAi={enableAi}
+          sidebarDensity={sidebarDensity}
         />
 
         <div className={`flex flex-col flex-1 min-w-0 h-full min-h-0 transition-[margin] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${mainContentMargin}`}>
