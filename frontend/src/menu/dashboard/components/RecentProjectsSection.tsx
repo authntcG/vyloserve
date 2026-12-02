@@ -3,21 +3,21 @@ import { useDashboard, type ProjectData } from '../../../context/DashboardContex
 import Button from '../../../components/Button';
 import SkeletonCard from '../../../components/skeleton/SkeletonCard';
 import EmptyState from '../../../components/EmptyState';
-import { navigateToMenu } from './EnvironmentSummaryStrip';
+import { navigateToMenu, type TranslateFn } from '../utils/summaryStrip';
 
 export interface RecentProjectsSectionProps {
     readonly isLoading?: boolean;
     readonly projects?: ProjectData[];
     readonly onOpenBrowser?: (domain: string) => void;
     readonly onOpenDir?: (path: string) => void;
-    readonly t?: any;
+    readonly t?: TranslateFn;
 }
 
 export default function RecentProjectsSection(props: RecentProjectsSectionProps) {
     const { t: hookT } = useTranslation();
     const dashboard = useDashboard();
 
-    const t = props.t || hookT;
+    const t = props.t || (hookT as TranslateFn);
     const isLoading = props.isLoading ?? dashboard.isLoadingProjects;
     const projects = props.projects ?? dashboard.projects;
     const onOpenBrowser = props.onOpenBrowser || dashboard.handleOpenBrowser;

@@ -600,4 +600,59 @@ describe('DashboardMain', () => {
             clearIntervalSpy.mockRestore();
         }
     });
+
+    it('refreshes dashboard summary on service_status_changed, project_list_updated, and visibilitychange', async () => {
+        const getSummary = vi.fn().mockResolvedValue({
+            status: 'success',
+            data: {
+                ports: { total_listening: 2, conflicts: [] },
+                ssl: { ca_installed: true },
+                projects_count: 1,
+                tunnels: { active_count: 0 },
+                mail: { unread_count: 0 },
+                webhooks: { event_count: 0 },
+            },
+        });
+        mockPywebviewApi(dashboardApi({ get_dashboard_summary: getSummary }));
+
+        const origVisibilityDescriptor = Object.getOwnPropertyDescriptor(document, 'visibilityState');
+        let visibilityState: DocumentVisibilityState = 'visible';
+        Object.defineProperty(document, 'visibilityState', {
+            configurable: true,
+            get: () => visibilityState,
+        });
+
+        try {
+            renderWithToast(<DashboardMain />);
+            await waitFor(() => expect(getSummary).toHaveBeenCalledTimes(1));
+
+            act(() => {
+                window.dispatchEvent(new Event('service_status_changed'));
+            });
+            await waitFor(() => expect(getSummary).toHaveBeenCalledTimes(2));
+
+            act(() => {
+                window.dispatchEvent(new Event('project_list_updated'));
+            });
+            await waitFor(() => expect(getSummary).toHaveBeenCalledTimes(3));
+
+            act(() => {
+                visibilityState = 'hidden';
+                document.dispatchEvent(new Event('visibilitychange'));
+            });
+            expect(getSummary).toHaveBeenCalledTimes(3);
+
+            act(() => {
+                visibilityState = 'visible';
+                document.dispatchEvent(new Event('visibilitychange'));
+            });
+            await waitFor(() => expect(getSummary).toHaveBeenCalledTimes(4));
+        } finally {
+            if (origVisibilityDescriptor) {
+                Object.defineProperty(document, 'visibilityState', origVisibilityDescriptor);
+            } else {
+                delete (document as unknown as { visibilityState?: DocumentVisibilityState }).visibilityState;
+            }
+        }
+    });
 });

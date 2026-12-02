@@ -114,7 +114,7 @@ describe('SystemResourcesCard', () => {
         expect(progressFill).toHaveStyle({ width: '72.5%' });
     });
 
-    it('gracefully falls back when optional RAM GB and Disk GB fields are missing', () => {
+    it('gracefully falls back when optional RAM GB and Disk GB fields are missing or non-finite', () => {
         setupDashboardMock({
             status: {
                 apache: false,
@@ -122,6 +122,10 @@ describe('SystemResourcesCard', () => {
                 database: false,
                 cpu_load: 12,
                 ram_usage: 34,
+                ram_used_gb: Number.NaN,
+                ram_total_gb: Number.POSITIVE_INFINITY,
+                disk_free_gb: Number.NaN,
+                disk_total_gb: 100,
             },
         });
 
@@ -130,6 +134,7 @@ describe('SystemResourcesCard', () => {
         expect(screen.getByText('12%')).toBeInTheDocument();
         expect(screen.getByText('34%')).toBeInTheDocument();
         expect(screen.queryByText(/\/.*GB$/)).not.toBeInTheDocument();
+        expect(screen.queryByText(/GB free/)).not.toBeInTheDocument();
         expect(screen.getByText('dashboard.disk_usage')).toBeInTheDocument();
         expect(screen.getByText('0%')).toBeInTheDocument();
 
@@ -165,10 +170,11 @@ describe('GlobalControlPanel', () => {
         setupDashboardMock();
     });
 
-    it('renders root card with id="global-control-panel" and h-full', () => {
+    it('renders root card with id="global-control-panel", xl:col-span-2, and h-full', () => {
         const { container } = render(<GlobalControlPanel />);
         const panel = container.querySelector('#global-control-panel');
         expect(panel).not.toBeNull();
+        expect(panel?.className).toContain('xl:col-span-2');
         expect(panel?.className).toContain('h-full');
     });
 });

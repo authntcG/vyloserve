@@ -3,7 +3,7 @@ import { useDashboard } from '../../../context/DashboardContext';
 import Skeleton from '../../../components/skeleton/Skeleton';
 import ProgressBar from '../../../components/ProgressBar';
 
-export function renderSparkline(data: number[], id: string) {
+function renderSparkline(data: number[], id: string) {
     const maxPoints = 20;
     const width = 100;
     const height = 35;
@@ -54,9 +54,23 @@ export default function SystemResourcesCard() {
     const { t } = useTranslation();
     const { isGlobalLoading, status, cpuHistory, ramHistory } = useDashboard();
 
-    const hasRamDetails = typeof status.ram_used_gb === 'number' && typeof status.ram_total_gb === 'number';
+    const ramUsedGb =
+        typeof status.ram_used_gb === 'number' && Number.isFinite(status.ram_used_gb)
+            ? status.ram_used_gb
+            : null;
+    const ramTotalGb =
+        typeof status.ram_total_gb === 'number' && Number.isFinite(status.ram_total_gb)
+            ? status.ram_total_gb
+            : null;
     const diskPercent = Math.min(100, Math.max(0, status.disk_usage ?? 0));
-    const hasDiskDetails = typeof status.disk_free_gb === 'number' && typeof status.disk_total_gb === 'number';
+    const diskFreeGb =
+        typeof status.disk_free_gb === 'number' && Number.isFinite(status.disk_free_gb)
+            ? status.disk_free_gb
+            : null;
+    const diskTotalGb =
+        typeof status.disk_total_gb === 'number' && Number.isFinite(status.disk_total_gb)
+            ? status.disk_total_gb
+            : null;
 
     return (
         <div className="glass-panel rounded-lg p-6 flex flex-col gap-5 h-full shrink-0">
@@ -101,14 +115,14 @@ export default function SystemResourcesCard() {
                     </div>
 
                     <div className="flex flex-col gap-1">
-                        <div className="flex justify-between items-center text-sm font-medium">
+                        <div className="flex flex-wrap justify-between items-center gap-x-2 gap-y-0.5 text-sm font-medium">
                             <span className="text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                                 <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-slate-400">memory_alt</span> {t('dashboard.memory_usage')}
                             </span>
                             <div className="flex items-baseline gap-2 font-mono">
-                                {hasRamDetails && (
+                                {ramUsedGb !== null && ramTotalGb !== null && (
                                     <span className="text-xs text-slate-500 dark:text-slate-400">
-                                        {status.ram_used_gb!.toFixed(1)} / {status.ram_total_gb!.toFixed(1)} GB
+                                        {ramUsedGb.toFixed(1)} / {ramTotalGb.toFixed(1)} GB
                                     </span>
                                 )}
                                 <span className="text-slate-900 dark:text-white">{status.ram_usage ?? 0}%</span>
@@ -118,16 +132,16 @@ export default function SystemResourcesCard() {
                     </div>
 
                     <div className="flex flex-col gap-1.5">
-                        <div className="flex justify-between items-center text-sm font-medium">
+                        <div className="flex flex-wrap justify-between items-center gap-x-2 gap-y-0.5 text-sm font-medium">
                             <span className="text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                                 <span aria-hidden="true" className="material-symbols-outlined text-[16px] text-slate-400">hard_drive</span> {t('dashboard.disk_usage')}
                             </span>
                             <div className="flex items-baseline gap-2 font-mono">
-                                {hasDiskDetails && (
+                                {diskFreeGb !== null && diskTotalGb !== null && (
                                     <span className="text-xs text-slate-500 dark:text-slate-400">
                                         {t('dashboard.disk_free_detail', {
-                                            free: status.disk_free_gb!.toFixed(1),
-                                            total: status.disk_total_gb!.toFixed(1),
+                                            free: diskFreeGb.toFixed(1),
+                                            total: diskTotalGb.toFixed(1),
                                         })}
                                     </span>
                                 )}

@@ -271,7 +271,7 @@ export default function GlobalControlPanel() {
     } = useDashboard();
 
     return (
-        <div id="global-control-panel" className="lg:col-span-2 glass-panel rounded-lg p-6 flex flex-col gap-6 relative overflow-hidden h-full">
+        <div id="global-control-panel" className="xl:col-span-2 glass-panel rounded-lg p-6 flex flex-col gap-6 relative overflow-hidden h-full">
             <div className="absolute -right-10 -top-10 w-40 h-40 bg-primary/5 rounded-full blur-3xl pointer-events-none"></div>
 
             <div className="flex flex-wrap justify-between items-start gap-4 z-10 shrink-0">

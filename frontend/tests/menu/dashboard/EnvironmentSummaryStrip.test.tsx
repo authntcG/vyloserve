@@ -1,9 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import userEvent from '@testing-library/user-event';
 import { render, screen } from '../../test-utils';
-import EnvironmentSummaryStrip, {
-    resolveCardConfigs,
-} from '../../../src/menu/dashboard/components/EnvironmentSummaryStrip';
+import EnvironmentSummaryStrip from '../../../src/menu/dashboard/components/EnvironmentSummaryStrip';
+import { resolveCardConfigs } from '../../../src/menu/dashboard/utils/summaryStrip';
 import {
     useDashboard,
     type DashboardSummary,

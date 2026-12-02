@@ -18,7 +18,7 @@ const STATUS_THEMES: Record<StatusBadgeVariant, { badge: string; dot: string }> 
     },
     // 2. Tema Peringatan/Konflik (Amber) -- theme-aware via opacity dari shade amber-500.
     warning: {
-        badge: 'bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400 border-amber-500/20 dark:border-amber-500/30',
+        badge: 'bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-500 border-amber-500/20 dark:border-amber-500/30',
         dot: 'bg-amber-500'
     },
     // 3. Tema Bahaya/Error (Merah) -- sengaja statis, red tidak punya --theme-red-*

@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useRef, useMemo, type ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useRef, useMemo, useCallback, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useToast } from './ToastContext';
 import { resolveApacheProtocol } from '../utils/protocol';
@@ -377,14 +377,14 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
         }
     };
 
-    const refreshSummary = async () => {
+    const refreshSummary = useCallback(async () => {
         const api = window.pywebview?.api;
         await refreshDashboardSummary(
             api,
             (next) => { if (isMountedRef.current) setSummary(next); },
             (loading) => { if (isMountedRef.current) setIsLoadingSummary(loading); }
         );
-    };
+    }, []);
 
     const fetchServicesStatusRef = useRef(fetchServicesStatus);
     fetchServicesStatusRef.current = fetchServicesStatus;
@@ -393,7 +393,10 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
     fetchRecentProjectsRef.current = fetchRecentProjects;
 
     const refreshSummaryRef = useRef(refreshSummary);
-    refreshSummaryRef.current = refreshSummary;
+
+    useEffect(() => {
+        refreshSummaryRef.current = refreshSummary;
+    }, [refreshSummary]);
 
     useEffect(() => {
         isMountedRef.current = true;
@@ -448,6 +451,7 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
         const handleVisibilityChange = () => {
             if (document.visibilityState === 'visible') {
                 fetchServicesStatusRef.current(true);
+                refreshSummaryRef.current();
                 startPolling();
             } else {
                 stopPolling();
@@ -458,9 +462,11 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
 
         const handleStatusSync = () => {
             fetchServicesStatusRef.current(true);
+            refreshSummaryRef.current();
         };
         const handleProjectSync = () => {
             fetchRecentProjectsRef.current(true);
+            refreshSummaryRef.current();
         };
 
         document.addEventListener('visibilitychange', handleVisibilityChange);
@@ -496,7 +502,6 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
             }
 
             fetchServicesStatus();
-            refreshSummary();
             window.dispatchEvent(new CustomEvent('service_status_changed', { detail: { service: 'all' } }));
         } catch (error) {
             console.error("Dashboard Toggle Error:", error);
@@ -622,7 +627,8 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
         isLoadingSummary,
         isTogglingAll,
         canStart,
-        canStop
+        canStop,
+        refreshSummary
     ]);
 
     return (
