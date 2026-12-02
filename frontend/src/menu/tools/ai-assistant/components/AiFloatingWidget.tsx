@@ -11,6 +11,18 @@ import Button from '../../../../components/Button';
 import InfoBox from '../../../../components/InfoBox';
 import Select from '../../../../components/Select';
 import SkeletonChatMessage from '../../../../components/skeleton/SkeletonChatMessage';
+import {
+    MARGIN,
+    FAB_SIZE,
+    MIN_VIEWPORT,
+    DEFAULT_VIEWPORT_WIDTH,
+    DEFAULT_VIEWPORT_HEIGHT,
+    clampFloatingPosition,
+    pixelsToRatio,
+    ratioToPixels,
+} from '../../../../utils/floatingPosition';
+
+export { clampFloatingPosition };
 
 interface AiFloatingWidgetProps {
     readonly activeScreen: string;
@@ -94,29 +106,6 @@ function calculatePopupGeometry(params: GeometryParams) {
     return { x, y, width, height: popupHeight };
 }
 
-/**
- * Batasi koordinat FAB agar selalu berada di dalam viewport yang aman dan dapat dijangkau
- * (tidak pernah terdorong ke luar layar atau terpotong overflow container).
- */
-export function clampFloatingPosition(
-    pos: { x: number; y: number },
-    vw: number = typeof window !== 'undefined' ? window.innerWidth : 1280,
-    vh: number = typeof window !== 'undefined' ? window.innerHeight : 800
-): { x: number; y: number } {
-    const margin = 16;
-    const fabSize = 48;
-    const safeVw = Math.max(300, vw);
-    const safeVh = Math.max(300, vh);
-
-    const rawX = Number.isFinite(pos?.x) ? pos.x : safeVw - fabSize - margin;
-    const rawY = Number.isFinite(pos?.y) ? pos.y : safeVh - fabSize - margin;
-
-    const x = Math.max(margin, Math.min(safeVw - fabSize - margin, rawX));
-    const y = Math.max(margin, Math.min(safeVh - fabSize - margin, rawY));
-
-    return { x, y };
-}
-
 export default function AiFloatingWidget({ activeScreen, onOpenFullPage }: AiFloatingWidgetProps) {
     const { enableAi, enableFloating } = useAiConfig();
 
@@ -132,7 +121,7 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
     const { isOnline } = useNetworkStatus();
     const {
         isFloatingOpen,
-        floatingPosition,
+        floatingRatio,
         activeProvider,
         activeModel,
         hasApiKey,
@@ -140,7 +129,7 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
         usageStats,
         toggleFloatingOpen,
         setFloatingOpen,
-        setFloatingPosition,
+        setFloatingRatio,
         setActiveModel,
         openAiSettings,
     } = useAiConfig();
@@ -156,7 +145,13 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
         setAttachedContext,
     } = useAiStream();
 
-    const [localPos, setLocalPos] = useState(() => clampFloatingPosition(floatingPosition));
+    const [viewportSize, setViewportSize] = useState<{ vw: number; vh: number }>(() => {
+        const hasWindow = typeof window !== 'undefined';
+        const vw = hasWindow && window.innerWidth >= MIN_VIEWPORT ? window.innerWidth : DEFAULT_VIEWPORT_WIDTH;
+        const vh = hasWindow && window.innerHeight >= MIN_VIEWPORT ? window.innerHeight : DEFAULT_VIEWPORT_HEIGHT;
+        return { vw, vh };
+    });
+    const [localPos, setLocalPos] = useState(() => ratioToPixels(floatingRatio, viewportSize.vw, viewportSize.vh));
     const [isDragging, setIsDragging] = useState(false);
     const dragStartRef = useRef<{ startX: number; startY: number; initialX: number; initialY: number; moved: boolean }>({
         startX: 0,
@@ -166,7 +161,7 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
         moved: false,
     });
     const rafIdRef = useRef<number | null>(null);
-    const latestPosRef = useRef(floatingPosition);
+    const latestPosRef = useRef(localPos);
     const [isMenuOpen, setIsMenuOpen] = useState(false);
     const menuRef = useRef<HTMLDivElement>(null);
 
@@ -243,30 +238,27 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
         }
     }, []);
 
-    // Sync external floatingPosition changes to local state with viewport boundary clamping
+    // Sync floatingRatio & viewportSize changes to local pixel position when not dragging
     useEffect(() => {
         if (!isDragging) {
-            const clamped = clampFloatingPosition(floatingPosition);
-            setLocalPos(clamped);
-            latestPosRef.current = clamped;
+            const nextPos = ratioToPixels(floatingRatio, viewportSize.vw, viewportSize.vh);
+            setLocalPos(nextPos);
+            latestPosRef.current = nextPos;
         }
-    }, [floatingPosition, isDragging]);
+    }, [floatingRatio, viewportSize, isDragging]);
 
-    // Re-clamp posisi saat window di-resize agar widget tidak pernah keluar dari batas layar
+    // Update viewportSize on resize, ignoring transient < 300px viewports (e.g. minimize to tray 0x0)
     useEffect(() => {
         const handleResize = () => {
-            if (!isDragging) {
-                setLocalPos((prev) => {
-                    const clamped = clampFloatingPosition(prev);
-                    latestPosRef.current = clamped;
-                    return clamped;
-                });
+            if (window.innerWidth < MIN_VIEWPORT || window.innerHeight < MIN_VIEWPORT) {
+                return;
             }
+            setViewportSize({ vw: window.innerWidth, vh: window.innerHeight });
         };
 
         window.addEventListener('resize', handleResize);
         return () => window.removeEventListener('resize', handleResize);
-    }, [isDragging]);
+    }, []);
 
     // Cleanup animation frame on unmount
     useEffect(() => {
@@ -325,9 +317,15 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
             dragStartRef.current.moved = true;
         }
 
-        const newX = Math.max(16, Math.min(window.innerWidth - 64, dragStartRef.current.initialX + dx));
-        const newY = Math.max(16, Math.min(window.innerHeight - 64, dragStartRef.current.initialY + dy));
-        latestPosRef.current = { x: newX, y: newY };
+        const clamped = clampFloatingPosition(
+            {
+                x: dragStartRef.current.initialX + dx,
+                y: dragStartRef.current.initialY + dy,
+            },
+            viewportSize.vw,
+            viewportSize.vh
+        );
+        latestPosRef.current = clamped;
 
         rafIdRef.current ??= requestAnimationFrame(() => {
             setLocalPos(latestPosRef.current);
@@ -344,8 +342,12 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
             rafIdRef.current = null;
         }
 
-        // Commit koordinat akhir ke AiContext dan localStorage
-        setFloatingPosition(latestPosRef.current);
+        // Commit rasio akhir ke AiContext dan localStorage hanya jika benar-benar terjadi drag
+        if (dragStartRef.current.moved) {
+            const activeVw = window.innerWidth >= MIN_VIEWPORT ? window.innerWidth : viewportSize.vw;
+            const activeVh = window.innerHeight >= MIN_VIEWPORT ? window.innerHeight : viewportSize.vh;
+            setFloatingRatio(pixelsToRatio(latestPosRef.current, activeVw, activeVh));
+        }
 
         try {
             if (e.currentTarget.hasPointerCapture(e.pointerId)) {
@@ -364,11 +366,11 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
 
     // Kalkulasi posisi jendela popup relatif terhadap FAB dengan 4-Direction Collision-Free Positioning
     const computePopupPosition = () => {
-        const margin = 16;
+        const margin = MARGIN;
         const gap = 12;
-        const fabSize = 48;
-        const viewportWidth = typeof window !== 'undefined' ? window.innerWidth : 1280;
-        const viewportHeight = typeof window !== 'undefined' ? window.innerHeight : 800;
+        const fabSize = FAB_SIZE;
+        const viewportWidth = viewportSize.vw;
+        const viewportHeight = viewportSize.vh;
 
         const baseWidth = 450;
         const baseHeight = 560;

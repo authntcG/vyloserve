@@ -372,4 +372,130 @@ describe('AiFloatingWidget', () => {
         expect(usageBadgePill).toHaveClass('bg-surface/90');
         expect(usageBadgePill).not.toHaveClass('bg-white/90');
     });
+
+    it('preserves bottom-right corner position proportionally across windowed -> maximize -> restore', () => {
+        window.innerWidth = 1000;
+        window.innerHeight = 700;
+        localStorage.setItem('vylo_ai_floating_pos', JSON.stringify({ rx: 1, ry: 1 }));
+
+        renderWidget({ activeScreen: 'dashboard' });
+
+        const fab = screen.getByRole('button', { name: /vyloserve copilot/i });
+        const fabWrapper = fab.closest('div[style*="position: fixed"]') as HTMLElement;
+        expect(fabWrapper.style.left).toBe('936px');
+        expect(fabWrapper.style.top).toBe('636px');
+
+        // Maximize to 1920x1080
+        act(() => {
+            window.innerWidth = 1920;
+            window.innerHeight = 1080;
+            window.dispatchEvent(new Event('resize'));
+        });
+        expect(fabWrapper.style.left).toBe('1856px');
+        expect(fabWrapper.style.top).toBe('1016px');
+
+        // Restore to 1000x700
+        act(() => {
+            window.innerWidth = 1000;
+            window.innerHeight = 700;
+            window.dispatchEvent(new Event('resize'));
+        });
+        expect(fabWrapper.style.left).toBe('936px');
+        expect(fabWrapper.style.top).toBe('636px');
+    });
+
+    it('preserves center proportional position when dragged in windowed mode and maximized', () => {
+        window.innerWidth = 1000;
+        window.innerHeight = 700;
+
+        renderWidget({ activeScreen: 'dashboard' });
+
+        const fab = screen.getByRole('button', { name: /vyloserve copilot/i });
+        const fabWrapper = fab.closest('div[style*="position: fixed"]') as HTMLElement;
+        // Initially at bottom-right (936, 636). Drag by (-460, -310) -> (476, 326), exact center (rx=0.5, ry=0.5)
+        fireEvent.pointerDown(fab, { clientX: 950, clientY: 650, pointerId: 1, button: 0 });
+        fireEvent.pointerMove(fab, { clientX: 490, clientY: 340, pointerId: 1 });
+        fireEvent.pointerUp(fab, { pointerId: 1 });
+
+        expect(fabWrapper.style.left).toBe('476px');
+        expect(fabWrapper.style.top).toBe('326px');
+
+        // Maximize to 1920x1080 -> usableW=1840, usableH=1000 -> x=16+920=936, y=16+500=516
+        act(() => {
+            window.innerWidth = 1920;
+            window.innerHeight = 1080;
+            window.dispatchEvent(new Event('resize'));
+        });
+        expect(fabWrapper.style.left).toBe('936px');
+        expect(fabWrapper.style.top).toBe('516px');
+    });
+
+    it('ignores transient 0x0 and <300px resize events on minimize without corrupting FAB position', () => {
+        window.innerWidth = 1000;
+        window.innerHeight = 700;
+        localStorage.setItem('vylo_ai_floating_pos', JSON.stringify({ rx: 1, ry: 1 }));
+
+        renderWidget({ activeScreen: 'dashboard' });
+
+        const fab = screen.getByRole('button', { name: /vyloserve copilot/i });
+        const fabWrapper = fab.closest('div[style*="position: fixed"]') as HTMLElement;
+        expect(fabWrapper.style.left).toBe('936px');
+        expect(fabWrapper.style.top).toBe('636px');
+
+        // Simulate minimize to tray (0x0)
+        act(() => {
+            window.innerWidth = 0;
+            window.innerHeight = 0;
+            window.dispatchEvent(new Event('resize'));
+        });
+        expect(fabWrapper.style.left).toBe('936px');
+        expect(fabWrapper.style.top).toBe('636px');
+
+        // Restore back to 1000x700
+        act(() => {
+            window.innerWidth = 1000;
+            window.innerHeight = 700;
+            window.dispatchEvent(new Event('resize'));
+        });
+        expect(fabWrapper.style.left).toBe('936px');
+        expect(fabWrapper.style.top).toBe('636px');
+    });
+
+    it('recalculates open popup dimensions when viewport shrinks', () => {
+        window.innerWidth = 1280;
+        window.innerHeight = 800;
+        localStorage.setItem('vylo_ai_floating_pos', JSON.stringify({ rx: 0, ry: 0 }));
+
+        renderWidget({ activeScreen: 'dashboard' });
+
+        const fab = screen.getByRole('button', { name: /vyloserve copilot/i });
+        fireEvent.click(fab);
+
+        const popup = screen.getByRole('textbox').closest('div[style*="position: fixed"]') as HTMLElement;
+        expect(parseInt(popup.style.width, 10)).toBe(450);
+
+        act(() => {
+            window.innerWidth = 360;
+            window.innerHeight = 500;
+            window.dispatchEvent(new Event('resize'));
+        });
+
+        expect(parseInt(popup.style.width, 10)).toBeLessThanOrEqual(328);
+    });
+
+    it('does not write to localStorage on FAB click without dragging', () => {
+        const setItemSpy = vi.spyOn(Storage.prototype, 'setItem');
+        try {
+            renderWidget({ activeScreen: 'dashboard' });
+            setItemSpy.mockClear();
+
+            const fab = screen.getByRole('button', { name: /vyloserve copilot/i });
+            fireEvent.pointerDown(fab, { clientX: 100, clientY: 100, pointerId: 1, button: 0 });
+            fireEvent.pointerUp(fab, { pointerId: 1 });
+
+            expect(setItemSpy).not.toHaveBeenCalledWith('vylo_ai_floating_pos', expect.anything());
+        } finally {
+            setItemSpy.mockRestore();
+        }
+    });
 });
