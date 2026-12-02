@@ -35,3 +35,8 @@ venv/
 .github/
 .superpowers/
 docs/superpowers/
+
+# Playwright E2E
+frontend/playwright-report/
+frontend/test-results/
+playwright/.cache/
