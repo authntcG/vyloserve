@@ -53,11 +53,21 @@ export function resolveInitialDbSelection(prev: string[], instances: any[]): str
     return running.length > 0 ? running : [instances[0].id];
 }
 
+export function appendHistoryPoint(prev: number[], value: number, maxPoints = 20): number[] {
+    const safeVal = typeof value === 'number' && Number.isFinite(value) ? value : 0;
+    if (prev.length === 0) {
+        return new Array(maxPoints).fill(safeVal);
+    }
+    return [...prev, safeVal].slice(-maxPoints);
+}
+
 export async function refreshOverallStatus(
     api: any,
     setStatus: (s: ServiceStatus) => void,
     appendCpuHistory: (v: number) => void,
-    appendRamHistory: (v: number) => void
+    appendRamHistory: (v: number) => void,
+    appendDiskReadHistory?: (v: number) => void,
+    appendDiskWriteHistory?: (v: number) => void
 ) {
     if (typeof api.get_all_services_status !== 'function') return;
     const resStatus = await api.get_all_services_status();
@@ -77,6 +87,8 @@ export async function refreshOverallStatus(
     });
     appendCpuHistory(resStatus.cpu_load || 0);
     appendRamHistory(resStatus.ram_usage || 0);
+    appendDiskReadHistory?.(resStatus.disk_read_mbps || 0);
+    appendDiskWriteHistory?.(resStatus.disk_write_mbps || 0);
 }
 
 export async function refreshDashboardSummary(
@@ -224,6 +236,8 @@ interface DashboardContextType {
     summary: DashboardSummary | null;
     cpuHistory: number[];
     ramHistory: number[];
+    diskReadHistory: number[];
+    diskWriteHistory: number[];
     apacheVersions: string[];
     selectedApache: string;
     phpInstances: any[];
@@ -261,8 +275,10 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
     const [status, setStatus] = useState<ServiceStatus>({ apache: false, php: false, database: false, cpu_load: 0, ram_usage: 0 });
     const [summary, setSummary] = useState<DashboardSummary | null>(null);
 
-    const [cpuHistory, setCpuHistory] = useState<number[]>(new Array(20).fill(0));
-    const [ramHistory, setRamHistory] = useState<number[]>(new Array(20).fill(0));
+    const [cpuHistory, setCpuHistory] = useState<number[]>([]);
+    const [ramHistory, setRamHistory] = useState<number[]>([]);
+    const [diskReadHistory, setDiskReadHistory] = useState<number[]>([]);
+    const [diskWriteHistory, setDiskWriteHistory] = useState<number[]>([]);
 
     const [apacheVersions, setApacheVersions] = useState<string[]>([]);
     const [selectedApache, setSelectedApache] = useState<string>('');
@@ -365,8 +381,10 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
             await refreshOverallStatus(
                 api,
                 (next) => { if (isMountedRef.current) setStatus(next); },
-                (v) => { if (isMountedRef.current) setCpuHistory(prev => [...prev, v].slice(-20)); },
-                (v) => { if (isMountedRef.current) setRamHistory(prev => [...prev, v].slice(-20)); }
+                (v) => { if (isMountedRef.current) setCpuHistory(prev => appendHistoryPoint(prev, v)); },
+                (v) => { if (isMountedRef.current) setRamHistory(prev => appendHistoryPoint(prev, v)); },
+                (v) => { if (isMountedRef.current) setDiskReadHistory(prev => appendHistoryPoint(prev, v)); },
+                (v) => { if (isMountedRef.current) setDiskWriteHistory(prev => appendHistoryPoint(prev, v)); }
             );
             if (!isMountedRef.current) return;
             await refreshApacheStatus(api, isApacheInitialized, (v) => { if (isMountedRef.current) setApacheVersions(v); }, (updater) => { if (isMountedRef.current) setSelectedApache(updater); });
@@ -588,6 +606,8 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
         summary,
         cpuHistory,
         ramHistory,
+        diskReadHistory,
+        diskWriteHistory,
         apacheVersions,
         selectedApache,
         phpInstances,
@@ -619,6 +639,8 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
         summary,
         cpuHistory,
         ramHistory,
+        diskReadHistory,
+        diskWriteHistory,
         apacheVersions,
         selectedApache,
         phpInstances,

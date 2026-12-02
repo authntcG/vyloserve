@@ -45,6 +45,8 @@ function setupDashboardMock(overrides: Record<string, unknown> = {}) {
         summary: safeSummary,
         cpuHistory: [],
         ramHistory: [],
+        diskReadHistory: [],
+        diskWriteHistory: [],
         apacheVersions: ['2.4.62'],
         selectedApache: '2.4.62',
         phpInstances: [{ id: 'php1', version: '8.3', status: 'stopped' }],

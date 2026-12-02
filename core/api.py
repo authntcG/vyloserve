@@ -619,6 +619,13 @@ class Api:
             return getattr(self, "_last_cpu_load", 0)
         try:
             raw_cpu = psutil.cpu_percent(interval=None)
+            if (
+                last_ts == 0.0
+                and isinstance(raw_cpu, (int, float))
+                and not isinstance(raw_cpu, bool)
+                and raw_cpu <= 0.0
+            ):
+                raw_cpu = psutil.cpu_percent(interval=0.05)
         except Exception:
             raw_cpu = 0.0
         cpu_load = round(self._clamp_percent(raw_cpu))

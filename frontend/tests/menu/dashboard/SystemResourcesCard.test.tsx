@@ -39,6 +39,8 @@ function setupDashboardMock(overrides: Record<string, unknown> = {}) {
         summary: null,
         cpuHistory: [10, 20, 25],
         ramHistory: [60, 62, 65],
+        diskReadHistory: [1.5, 4.2, 12.45],
+        diskWriteHistory: [0.5, 1.2, 3.5],
         apacheVersions: ['2.4.62'],
         selectedApache: '2.4.62',
         phpInstances: [],
@@ -87,7 +89,7 @@ describe('SystemResourcesCard', () => {
         expect(screen.queryByText('dashboard.cpu_load')).not.toBeInTheDocument();
     });
 
-    it('renders RAM GB capacity and Disk I/O Read/Write MB/s when metrics are available', () => {
+    it('renders RAM GB capacity and 3 realtime glassmorphism flat SVG line charts (CPU, RAM, Disk I/O)', () => {
         setupDashboardMock({
             status: {
                 ...baseStatus,
@@ -99,7 +101,7 @@ describe('SystemResourcesCard', () => {
             },
         });
 
-        render(<SystemResourcesCard />);
+        const { container } = render(<SystemResourcesCard />);
 
         expect(screen.getByText('25%')).toBeInTheDocument();
         expect(screen.getByText('65%')).toBeInTheDocument();
@@ -107,6 +109,14 @@ describe('SystemResourcesCard', () => {
         expect(screen.getByText('dashboard.disk_io')).toBeInTheDocument();
         expect(screen.getByText('12.45 MB/s')).toBeInTheDocument();
         expect(screen.getByText('3.50 MB/s')).toBeInTheDocument();
+
+        const svgs = container.querySelectorAll('svg');
+        expect(svgs).toHaveLength(3);
+        const gradients = container.querySelectorAll('linearGradient');
+        expect(gradients).toHaveLength(4);
+        gradients.forEach((grad) => {
+            expect(grad).toHaveAttribute('gradientUnits', 'userSpaceOnUse');
+        });
     });
 
     it('gracefully falls back when optional RAM GB and Disk I/O fields are missing or non-finite', () => {
