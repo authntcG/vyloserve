@@ -582,4 +582,13 @@ describe('Sidebar', () => {
         expect(nav).not.toHaveClass('w-[220px]');
         expect(screen.getByText('Dashboard')).toHaveClass('text-sm');
     });
+
+    it('vertically centers the service toggle wrapper with flex items-center', async () => {
+        mockPywebviewApi();
+        renderSidebar({ isDesktopCollapsed: false });
+
+        const apacheToggle = await screen.findByRole('checkbox', { name: 'Toggle Apache' });
+        const toggleWrapper = apacheToggle.closest('label')?.parentElement;
+        expect(toggleWrapper).toHaveClass('shrink-0', 'flex', 'items-center');
+    });
 });

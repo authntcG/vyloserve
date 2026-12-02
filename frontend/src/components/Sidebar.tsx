@@ -231,12 +231,13 @@ function ServiceNavItem({ service, isSelected, isDesktopCollapsed, isCompact, is
             </button>
 
             {service.hasToggle && (
-                <div className="shrink-0">
+                <div className="shrink-0 flex items-center">
                     <ToggleSwitch
                         checked={isChecked}
                         onChange={() => {}}
                         onClick={onToggleClick}
                         tone="status"
+                        size={isCompact ? 'sm' : 'md'}
                         label={t('sidebar.toggle_service', 'Toggle {{service}}', { service: serviceLabel })}
                     />
                 </div>
