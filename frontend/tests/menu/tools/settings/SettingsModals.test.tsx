@@ -582,4 +582,54 @@ describe('SettingsModals', () => {
         expect(tabSidebar).not.toHaveClass('bg-slate-50');
         expect(tabSidebar).not.toHaveClass('dark:bg-slate-950');
     });
+
+    it('displays selected sidebar_density from get_app_settings on General tab', async () => {
+        mockPywebviewApi({
+            get_app_settings: vi.fn().mockResolvedValue({
+                status: 'success',
+                data: { language: 'en', theme: 'vyloserve-dark', sidebar_density: 'compact' }
+            })
+        });
+
+        render(<SettingsModals activeModal="settings" onClose={vi.fn()} />);
+
+        await waitFor(() => {
+            const trigger = screen.getByLabelText(/sidebar menu size/i);
+            expect(trigger).toHaveTextContent(/compact/i);
+        });
+    });
+
+    it('saves sidebar_density and dispatches vylo_sidebar_density_changed when changed', async () => {
+        const user = userEvent.setup();
+        const saveSettings = vi.fn().mockResolvedValue({ status: 'success' });
+        mockPywebviewApi({
+            save_app_settings: saveSettings,
+            get_app_settings: vi.fn().mockResolvedValue({
+                status: 'success',
+                data: { language: 'en', theme: 'vyloserve-dark', sidebar_density: 'normal' }
+            })
+        });
+
+        const densityEvents: CustomEvent[] = [];
+        const listener = (e: Event) => densityEvents.push(e as CustomEvent);
+        window.addEventListener('vylo_sidebar_density_changed', listener);
+
+        try {
+            render(<SettingsModals activeModal="settings" onClose={vi.fn()} />);
+
+            const trigger = await screen.findByLabelText(/sidebar menu size/i);
+            await user.click(trigger);
+
+            const compactOption = await screen.findByRole('option', { name: /compact/i });
+            await user.click(compactOption);
+
+            await waitFor(() => {
+                expect(saveSettings).toHaveBeenCalledWith({ sidebar_density: 'compact' });
+            });
+            expect(densityEvents).toHaveLength(1);
+            expect(densityEvents[0].detail).toEqual({ density: 'compact' });
+        } finally {
+            window.removeEventListener('vylo_sidebar_density_changed', listener);
+        }
+    });
 });

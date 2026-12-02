@@ -370,6 +370,7 @@ export default function SettingsModals({ activeModal, defaultTab = 'general', on
     // General Settings
     const [selectedLang, setSelectedLang] = useState(i18n.language);
     const [selectedTheme, setSelectedTheme] = useState(() => getCachedTheme());
+    const [sidebarDensity, setSidebarDensity] = useState<'normal' | 'compact'>('normal');
     const [enableDesktopNotifications, setEnableDesktopNotifications] = useState(true);
     const [enableFloatingAi, setEnableFloatingAi] = useState(true);
     
@@ -393,6 +394,7 @@ export default function SettingsModals({ activeModal, defaultTab = 'general', on
         runGuardedCall<any>(api.get_app_settings, isCancelled, (res) => {
             if (res?.status === 'success') {
                 setSelectedTheme(res.data?.theme || getCachedTheme());
+                setSidebarDensity(res.data?.sidebar_density === 'compact' ? 'compact' : 'normal');
                 setEnableDesktopNotifications(res.data?.enable_desktop_notifications ?? true);
                 setEnableFloatingAi(res.data?.enable_floating_ai ?? true);
                 setLogLevels(res.data?.system_log_levels ?? ALL_LOG_LEVEL_KEYS);
@@ -424,6 +426,13 @@ export default function SettingsModals({ activeModal, defaultTab = 'general', on
         setSelectedTheme(theme);
         applyTheme(theme);
         saveSettingsInstantly({ theme });
+    };
+
+    const handleSidebarDensityChange = (density: string) => {
+        const next: 'normal' | 'compact' = density === 'compact' ? 'compact' : 'normal';
+        setSidebarDensity(next);
+        saveSettingsInstantly({ sidebar_density: next });
+        window.dispatchEvent(new CustomEvent('vylo_sidebar_density_changed', { detail: { density: next } }));
     };
 
     const handleToggleDesktopNotifications = () => {
@@ -574,6 +583,28 @@ export default function SettingsModals({ activeModal, defaultTab = 'general', on
                                         value={selectedTheme}
                                         onChange={handleThemeChange}
                                         placeholder={t('settings.theme')}
+                                    />
+                                </div>
+                                <hr className="border-slate-200 dark:border-slate-800" />
+                                <div className="flex flex-col gap-4">
+                                    <div>
+                                        <label htmlFor="sidebar-density-select" className="block text-lg font-semibold text-slate-900 dark:text-white mb-1">
+                                            {t('settings.sidebar_density', 'Sidebar Menu Size')}
+                                        </label>
+                                        <p className="text-sm text-slate-600 dark:text-slate-400">
+                                            {t('settings.sidebar_density_desc', 'Adjust the spacing and size of sidebar navigation items.')}
+                                        </p>
+                                    </div>
+                                    <Select
+                                        id="sidebar-density-select"
+                                        searchable={false}
+                                        options={[
+                                            { value: 'normal', label: t('settings.sidebar_density_normal', 'Normal (Default)') },
+                                            { value: 'compact', label: t('settings.sidebar_density_compact', 'Compact') },
+                                        ]}
+                                        value={sidebarDensity}
+                                        onChange={handleSidebarDensityChange}
+                                        placeholder={t('settings.sidebar_density', 'Sidebar Menu Size')}
                                     />
                                 </div>
                                 <hr className="border-slate-200 dark:border-slate-800" />
