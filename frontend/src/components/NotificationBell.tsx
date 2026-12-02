@@ -44,7 +44,7 @@ function NotificationEntryRow({ entry, t }: NotificationEntryRowProps) {
             </span>
             <div className="flex-1 min-w-0">
                 <p className="text-sm text-slate-700 dark:text-slate-300 break-words whitespace-pre-wrap">{entry.message}</p>
-                <p className="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">{formatRelativeTime(entry.timestamp, t)}</p>
+                <p className="text-xs text-slate-400 dark:text-slate-500 mt-0.5">{formatRelativeTime(entry.timestamp, t)}</p>
             </div>
         </li>
     );
@@ -143,7 +143,7 @@ export default function NotificationBell() {
                     {unreadCount > 0 ? 'notifications_active' : 'notifications'}
                 </span>
                 {unreadCount > 0 && (
-                    <span className="absolute -top-1 -right-1 min-w-[16px] h-[16px] px-[3px] rounded-full bg-red-500 text-white text-[9px] font-bold leading-none flex items-center justify-center">
+                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-red-500 text-white text-xs font-bold leading-none flex items-center justify-center">
                         {badgeLabel}
                     </span>
                 )}

@@ -57,7 +57,7 @@ export default function Card({
                                 <span className="mx-1.5 opacity-50 font-normal">|</span>
                             )}
                             {updateVersion && (
-                                <span className={`flex items-center gap-1 ${!status ? 'uppercase font-bold text-[10px]' : ''}`} title={t('ui.update.update_to_target', { version: updateVersion }) as string}>
+                                <span className={`flex items-center gap-1 ${!status ? 'uppercase font-bold text-xs' : ''}`} title={t('ui.update.update_to_target', { version: updateVersion }) as string}>
                                     <span className={`material-symbols-outlined ${status ? 'text-[14px]' : 'text-[12px]'}`}>upgrade</span>
                                     {t('ui.update.update_text', 'Update')}
                                 </span>

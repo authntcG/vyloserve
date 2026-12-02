@@ -246,7 +246,7 @@ function UpdatesTabContent() {
                     <span className="material-symbols-outlined text-[20px]">new_releases</span>
                     {t('ui.update.available', 'New Update Available!')} ({updateResult.version})
                 </div>
-                <div className="text-sm text-slate-700 dark:text-slate-300 max-h-48 overflow-y-auto whitespace-pre-wrap font-mono text-xs bg-white dark:bg-black/20 p-3 rounded border border-emerald-500/20 dark:border-emerald-500/30">
+                <div className="text-xs font-mono text-slate-700 dark:text-slate-300 max-h-48 overflow-y-auto whitespace-pre-wrap bg-white dark:bg-black/20 p-3 rounded border border-emerald-500/20 dark:border-emerald-500/30">
                     {updateResult.changelog || t('ui.update.no_changelog', 'No changelog provided.')}
                 </div>
 
@@ -653,7 +653,7 @@ export default function SettingsModals({ activeModal, defaultTab = 'general', on
                                     <div className="flex flex-col gap-0.5">
                                         <div className="flex items-center gap-2">
                                             <span className="material-symbols-outlined text-[18px] text-slate-400">tune</span>
-                                            <h4 className="font-medium text-slate-900 dark:text-slate-100">{t('settings.log_level')}</h4>
+                                            <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{t('settings.log_level')}</h4>
                                         </div>
                                         <p className="text-xs text-slate-500 dark:text-slate-400 pl-6">{t('settings.log_level_desc')}</p>
                                     </div>
@@ -677,7 +677,7 @@ export default function SettingsModals({ activeModal, defaultTab = 'general', on
                                         <div className="flex items-center justify-between">
                                             <div className="flex items-center gap-2">
                                                 <span className="material-symbols-outlined text-[18px] text-slate-400">category</span>
-                                                <h4 className="font-medium text-slate-900 dark:text-slate-100">{t('settings.log_source')}</h4>
+                                                <h4 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{t('settings.log_source')}</h4>
                                             </div>
                                             <button 
                                                 type="button" 
@@ -743,7 +743,7 @@ export default function SettingsModals({ activeModal, defaultTab = 'general', on
                                         <img src={appIcon} alt="VyloServe" className="w-full h-full object-contain relative z-10" />
                                     </div>
                                     <h2 className="text-2xl font-bold text-slate-900 dark:text-white mb-2">VyloServe</h2>
-                                    <p className="text-slate-600 dark:text-slate-400 mb-6 font-mono bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-lg">{t('settings.version_label', 'Version {{version}}', { version: appVersion })}</p>
+                                    <p className="text-sm text-slate-600 dark:text-slate-400 mb-6 font-mono bg-slate-100 dark:bg-slate-800 px-3 py-1 rounded-lg">{t('settings.version_label', 'Version {{version}}', { version: appVersion })}</p>
                                     
                                     <div className="space-y-4 text-sm text-slate-600 dark:text-slate-400 max-w-2xl leading-relaxed">
                                         <p>{t('settings.about_desc')}</p>
@@ -753,13 +753,13 @@ export default function SettingsModals({ activeModal, defaultTab = 'general', on
 
                                 <div className="mt-auto px-6 py-4 bg-slate-50 dark:bg-slate-950/60 border-t border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3 rounded-none sm:rounded-b-lg border-x-0 border-b-0 sm:border-x sm:border-b">
                                     <div className="flex items-center gap-2 w-full sm:w-auto">
-                                        <a href="https://github.com/authntcG/vyloserve/" target="_blank" rel="noopener noreferrer" className="flex-1 sm:flex-none inline-flex h-9 items-center justify-center gap-2 px-4 text-xs font-semibold rounded-lg bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 border border-transparent dark:border-slate-700 transition-colors shadow-sm">
+                                        <a href="https://github.com/authntcG/vyloserve/" target="_blank" rel="noopener noreferrer" className="flex-1 sm:flex-none inline-flex h-9 items-center justify-center gap-2 px-4 text-sm font-semibold whitespace-nowrap rounded-lg bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 border border-transparent dark:border-slate-700 transition-colors shadow-sm">
                                             <svg className="w-4 h-4 shrink-0 fill-current" viewBox="0 0 24 24">
                                                 <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0024 12c0-6.63-5.37-12-12-12z"></path>
                                             </svg>
                                             <span className="leading-none">{t('settings.view_on_github') || 'View on GitHub'}</span>
                                         </a>
-                                        <a href="https://github.com/authntcG/vyloserve/blob/main/docs/index.md" target="_blank" rel="noopener noreferrer" className="flex-1 sm:flex-none inline-flex h-9 items-center justify-center gap-2 px-4 text-xs font-semibold rounded-lg bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shadow-sm">
+                                        <a href="https://github.com/authntcG/vyloserve/blob/main/docs/index.md" target="_blank" rel="noopener noreferrer" className="flex-1 sm:flex-none inline-flex h-9 items-center justify-center gap-2 px-4 text-sm font-semibold whitespace-nowrap rounded-lg bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors shadow-sm">
                                             <span className="material-symbols-outlined text-[16px] leading-none">menu_book</span>
                                             <span className="leading-none">{t('settings.documentation') || 'Documentation'}</span>
                                         </a>
@@ -786,7 +786,7 @@ export default function SettingsModals({ activeModal, defaultTab = 'general', on
                 isDestructive={true}
             >
                 <div className="flex flex-col gap-2">
-                    <p className="text-slate-700 dark:text-slate-300">
+                    <p className="text-sm text-slate-700 dark:text-slate-300">
                         {t('settings.quit_desc')}
                     </p>
                     <p className="text-sm font-medium text-red-600 dark:text-red-400">

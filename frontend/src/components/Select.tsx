@@ -230,7 +230,7 @@ function SelectPanel<T extends string>({
                 )}
             </div>
             {isTruncated && truncatedText && (
-                <div className="px-3 py-1.5 text-[10px] font-medium text-center text-slate-400 border-t border-slate-200/70 dark:border-white/[0.07]">
+                <div className="px-3 py-1.5 text-xs font-medium text-center text-slate-400 border-t border-slate-200/70 dark:border-white/[0.07]">
                     {truncatedText}
                 </div>
             )}

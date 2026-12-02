@@ -52,7 +52,7 @@ async function handleUpdateAvailable(
   const wantsUpdate = await confirmFn({
     title: tFn('ui.update.alert_title', 'Update Available: {{version}}', { version: upd.version }),
     message: (
-      <div className="text-sm text-slate-700 dark:text-slate-300 max-h-64 overflow-y-auto whitespace-pre-wrap font-mono text-xs bg-white dark:bg-black/20 p-3 rounded border border-emerald-500/20 dark:border-emerald-500/30">
+      <div className="text-xs font-mono text-slate-700 dark:text-slate-300 max-h-64 overflow-y-auto whitespace-pre-wrap bg-white dark:bg-black/20 p-3 rounded border border-emerald-500/20 dark:border-emerald-500/30">
         {upd.changelog || tFn('ui.update.no_changelog', 'No changelog provided.')}
       </div>
     ),
@@ -350,7 +350,7 @@ function AppContent() {
                     <div key={`purged-${p.module || p.reason_key || idx}-${idx}`} className="flex flex-col gap-0.5">
                       <span>• {t(p.reason_key || '', p.args || {}) as string}</span>
                       {p.preserved_data_path && (
-                        <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400 pl-3">
+                        <span className="font-mono text-xs text-slate-600 dark:text-slate-400 pl-3">
                           {t('ui.bootstrap.alert_preserved_data', 'Database records were preserved at: {{path}}', { path: p.preserved_data_path }) as string}
                         </span>
                       )}

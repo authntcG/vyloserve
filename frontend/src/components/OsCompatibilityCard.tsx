@@ -26,7 +26,7 @@ export default function OsCompatibilityCard({ icon, detectedLabel, osName, arch,
                     </span>
                 </div>
             </div>
-            <span className="inline-flex items-center px-2 py-1 rounded text-[10px] font-bold tracking-wide uppercase bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400">
+            <span className="inline-flex items-center px-2 py-1 rounded text-xs font-bold tracking-wide uppercase whitespace-nowrap bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400">
                 {compatibleLabel}
             </span>
         </div>

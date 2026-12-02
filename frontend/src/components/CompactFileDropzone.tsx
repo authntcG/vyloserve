@@ -103,7 +103,7 @@ export default function CompactFileDropzone({
                             {currentFileName}
                         </span>
                         {currentFileSize ? (
-                            <span className="text-[10px] text-slate-400 font-mono">
+                            <span className="text-xs text-slate-400 font-mono">
                                 {formatFileSize(currentFileSize)} {currentFileType ? `• ${currentFileType}` : ''}
                             </span>
                         ) : null}

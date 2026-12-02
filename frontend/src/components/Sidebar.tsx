@@ -115,7 +115,7 @@ function CollapsedHoverPill({ info, t }: CollapsedHoverPillProps) {
             }`}>
                 <span className="text-xs font-semibold tracking-wide">{info.label}</span>
                 {info.hasStatus && (
-                    <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-[10px] font-medium leading-none ${
+                    <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md text-xs font-medium leading-none ${
                         info.isRunning
                             ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20'
                             : 'bg-slate-500/15 text-slate-500 dark:text-slate-400 border border-slate-500/20'
@@ -339,7 +339,7 @@ function SidebarFooter({ isDesktopCollapsed, isCompact, systemLoad, systemLoadCo
                     <NotificationBell />
                     <div className="flex flex-col items-center gap-0.5 text-slate-500 dark:text-slate-400">
                         <span className={`material-symbols-outlined text-[20px] ${systemLoadColorClass}`}>memory</span>
-                        <span className={`text-[10px] font-bold leading-none ${systemLoadColorClass}`}>{systemLoad}%</span>
+                        <span className={`text-xs font-bold leading-none ${systemLoadColorClass}`}>{systemLoad}%</span>
                     </div>
                 </div>
             ) : (

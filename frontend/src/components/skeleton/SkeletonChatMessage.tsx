@@ -17,7 +17,7 @@ export default function SkeletonChatMessage({ className = '' }: Readonly<Skeleto
             <div className="flex flex-col gap-2 p-4 rounded-2xl rounded-tl-sm bg-slate-100 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/60 w-full shadow-xs">
                 <div className="flex items-center gap-2 mb-1">
                     <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">Vylo Assistant</span>
-                    <span className="text-[11px] text-primary font-medium animate-pulse">{t('ai.thinking')}</span>
+                    <span className="text-xs text-primary font-medium animate-pulse">{t('ai.thinking')}</span>
                 </div>
                 <Skeleton className="h-3.5 w-full rounded" />
                 <Skeleton className="h-3.5 w-4/5 rounded" />

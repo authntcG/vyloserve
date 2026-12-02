@@ -42,7 +42,7 @@ const STORAGE_KEY = 'vyloserve_table_density';
 
 const DENSITY_CLASSES: Record<TableDensity, { header: string; cell: string }> = {
     compact: {
-        header: 'py-2 px-3 text-[11px]',
+        header: 'py-2 px-3 text-xs',
         cell: 'py-1.5 px-3 text-xs',
     },
     normal: {

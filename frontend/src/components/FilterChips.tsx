@@ -153,7 +153,7 @@ export default function FilterChips<T extends string = string>({
                             <span>{item.label}</span>
                             {typeof item.count === 'number' && (
                                 <span
-                                    className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono ${
+                                    className={`px-1.5 py-0.5 rounded-full text-xs leading-tight font-mono ${
                                         isSelected
                                             ? 'bg-white/20 text-white'
                                             : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400'
