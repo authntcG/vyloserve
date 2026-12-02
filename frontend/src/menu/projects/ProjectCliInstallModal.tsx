@@ -140,7 +140,7 @@ export default function ProjectCliInstallModal() {
                     <div className="flex flex-col gap-0.5">
                         <span>{t('apache.cli_auto_popup_hint')}</span>
                         {cliPromptText && (
-                            <span className="font-mono text-[11px] text-amber-800 dark:text-amber-200 font-semibold truncate max-w-[620px]">
+                            <span className="font-mono text-xs text-amber-800 dark:text-amber-200 font-semibold truncate max-w-[620px]">
                                 {cliPromptText}
                             </span>
                         )}

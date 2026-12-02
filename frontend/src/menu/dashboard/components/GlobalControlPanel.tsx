@@ -17,7 +17,7 @@ export const PhpChips = ({ phpInstances, selectedPhp, togglePhpSelection, t }: a
                         type="button"
                         key={php.id}
                         onClick={() => togglePhpSelection(php.version)}
-                        className={`text-[11px] font-medium px-2 py-1 rounded-md transition-colors border ${
+                        className={`text-xs leading-tight font-medium px-2 py-1 rounded-md transition-colors border ${
                             isSelected
                                 ? 'bg-primary/10 dark:bg-primary/20 border-primary/50 text-primary shadow-sm'
                                 : 'bg-white/60 dark:bg-white/[0.04] border-slate-200/80 dark:border-white/[0.08] text-slate-500 dark:text-slate-400 hover:border-slate-400 dark:hover:border-white/20'
@@ -47,7 +47,7 @@ export const DbChips = ({ dbInstances, selectedDb, toggleDbSelection, t }: any) 
                         key={db.id}
                         onClick={() => toggleDbSelection(db.id)}
                         title={dbName}
-                        className={`text-[11px] font-medium px-2 py-1 rounded-md transition-colors border ${
+                        className={`text-xs leading-tight font-medium px-2 py-1 rounded-md transition-colors border ${
                             isSelected
                                 ? 'bg-primary/10 dark:bg-primary/20 border-primary/50 text-primary shadow-sm'
                                 : 'bg-white/60 dark:bg-white/[0.04] border-slate-200/80 dark:border-white/[0.08] text-slate-500 dark:text-slate-400 hover:border-slate-400 dark:hover:border-white/20'
@@ -106,7 +106,7 @@ export function ApacheServiceCard({
 
             <div className={`flex flex-col gap-1 mt-1 transition-opacity ${included ? 'opacity-100' : 'opacity-50 pointer-events-none'}`}>
                 <div className="flex justify-between items-center">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
+                    <span className="text-xs uppercase font-bold text-slate-400 tracking-wider">
                         {t('dashboard.default_version')}
                     </span>
                     <span
@@ -169,7 +169,7 @@ export function PhpServiceCard({
 
             <div className={`flex flex-col gap-1 mt-1 transition-opacity ${included ? 'opacity-100' : 'opacity-50 pointer-events-none'}`}>
                 <div className="flex justify-between items-center">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
+                    <span className="text-xs uppercase font-bold text-slate-400 tracking-wider">
                         {t('dashboard.select_versions')}
                     </span>
                     <span
@@ -229,7 +229,7 @@ export function DatabaseServiceCard({
 
             <div className={`flex flex-col gap-1 mt-1 transition-opacity ${included ? 'opacity-100' : 'opacity-50 pointer-events-none'}`}>
                 <div className="flex justify-between items-center">
-                    <span className="text-[10px] uppercase font-bold text-slate-400 tracking-wider">
+                    <span className="text-xs uppercase font-bold text-slate-400 tracking-wider">
                         {t('dashboard.select_engines')}
                     </span>
                     <span

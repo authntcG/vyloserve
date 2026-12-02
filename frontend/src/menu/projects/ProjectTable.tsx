@@ -196,12 +196,12 @@ export default function ProjectTable({
                     <div className="flex flex-col gap-1">
                         <div className="flex items-center gap-1.5 flex-wrap">
                             {project.framework && (
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-primary bg-primary/10 dark:bg-primary/20 px-2 py-0.5 rounded w-fit">
+                                <span className="text-xs leading-tight whitespace-nowrap font-bold uppercase tracking-wider text-primary bg-primary/10 dark:bg-primary/20 px-2 py-0.5 rounded w-fit">
                                     {project.framework}
                                 </span>
                             )}
                             {isNonPhp && (
-                                <span className="text-[10px] font-bold uppercase tracking-wider font-mono px-2 py-0.5 rounded-md bg-slate-100/80 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 border border-slate-200/70 dark:border-white/[0.08]">
+                                <span className="text-xs leading-tight whitespace-nowrap font-bold uppercase tracking-wider font-mono px-2 py-0.5 rounded-md bg-slate-100/80 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 border border-slate-200/70 dark:border-white/[0.08]">
                                     {project.project_type}
                                 </span>
                             )}
@@ -209,13 +209,13 @@ export default function ProjectTable({
 
                         <span className="font-mono text-xs text-slate-600 dark:text-slate-300">
                             {isNonPhp ? (
-                                <span className="text-slate-500 text-[11px]">
+                                <span className="text-slate-500 text-xs">
                                     127.0.0.1:{project.proxy_port || 3000}
                                 </span>
                             ) : (
                                 <>
                                     <span>PHP {project.php_version || t('common.unknown')}</span>{' '}
-                                    <span className="text-slate-400 text-[11px]">(Port {project.php_port || t('common.not_available')})</span>
+                                    <span className="text-slate-400 text-xs">(Port {project.php_port || t('common.not_available')})</span>
                                 </>
                             )}
                         </span>
@@ -257,7 +257,7 @@ export default function ProjectTable({
                 project.host_synced === false ? (
                     <div className="flex flex-col gap-1.5">
                         <div className="flex items-center gap-2">
-                            <span className="px-2 py-0.5 text-[11px] font-medium rounded-full bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20">
+                            <span className="px-2 py-0.5 text-xs leading-tight whitespace-nowrap font-medium rounded-full bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20">
                                 {t('apache.hosts_not_synced')}
                             </span>
                             <Button
@@ -270,12 +270,12 @@ export default function ProjectTable({
                                 <span>{t('apache.retry_sync')}</span>
                             </Button>
                         </div>
-                        <span className="text-[11px] text-red-500 dark:text-red-400 leading-tight">
+                        <span className="text-xs text-red-500 dark:text-red-400 leading-tight">
                             {t('apache.domain_not_routed')}
                         </span>
                     </div>
                 ) : (
-                    <span className="px-2 py-0.5 text-[11px] font-medium rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                    <span className="px-2 py-0.5 text-xs leading-tight whitespace-nowrap font-medium rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                         {t('apache.hosts_synced')}
                     </span>
                 )

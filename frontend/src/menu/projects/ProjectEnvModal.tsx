@@ -102,7 +102,7 @@ function EnvDiffTabContent({ hasExample, missingKeys, onSyncMissingKeys }: EnvDi
           <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
             {t('projects.env_manager.missing_keys_title', 'Variables Missing from .env')}
           </span>
-          <p className="text-[11px] text-slate-500 mt-0.5">
+          <p className="text-xs text-slate-500 mt-0.5">
             {t(
               'projects.env_manager.missing_keys_desc',
               'The following keys exist in .env.example but are not declared in .env:'
@@ -580,7 +580,7 @@ export default function ProjectEnvModal({ isOpen, onClose, project }: ProjectEnv
                     <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                       {t('projects.env_manager.vault_title', 'Local .env Backup Snapshots')}
                     </span>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
+                    <p className="text-xs text-slate-500 mt-0.5">
                       {t(
                         'projects.env_manager.vault_desc',
                         'Automatic snapshots created before every save. Restore anytime.'

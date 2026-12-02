@@ -80,14 +80,14 @@ export default function DatabaseTable({
                             <span className="font-semibold text-slate-900 dark:text-white">
                                 {db.name}
                             </span>
-                            <span className="text-[10px] font-bold uppercase tracking-wider font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-white/[0.08]">
+                            <span className="text-xs leading-tight font-bold uppercase tracking-wider font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-white/[0.06] text-slate-700 dark:text-slate-300 border border-slate-200/80 dark:border-white/[0.08]">
                                 {db.engine}
                             </span>
                             {update && (
                                 <button
                                     type="button"
                                     onClick={() => onUpdateDatabase(db)}
-                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-500 border border-amber-500/20 hover:bg-amber-500/20 transition-colors"
+                                    className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs leading-tight font-bold uppercase tracking-wider bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-500 border border-amber-500/20 hover:bg-amber-500/20 transition-colors"
                                     title={t('ui.update.update_to_target', { version: update.version })}
                                 >
                                     <span className="material-symbols-outlined text-[12px]">upgrade</span>

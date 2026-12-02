@@ -78,7 +78,7 @@ export default function PhpSettings({ config, setConfig, extensions, setExtensio
                         />
                         {/* WARNING KONFLIK PORT */}
                         {isPortConflict && (
-                            <span className="text-[11px] text-red-500 font-medium flex items-center gap-1 animate-in fade-in">
+                            <span className="text-xs text-red-500 font-medium flex items-center gap-1 animate-in fade-in">
                                 <span className="material-symbols-outlined text-[12px]">error</span>
                                 {t('php.port_already_in_use')}
                             </span>

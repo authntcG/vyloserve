@@ -198,7 +198,7 @@ export default function DatabaseSchemaModal() {
                         >
                             <span>{t('database.auth_password_optional')}</span>
                         </Button>
-                        <span className="text-[11px] text-slate-400">
+                        <span className="text-xs text-slate-400">
                             {t('database.auth_password_hint')}
                         </span>
                     </div>
@@ -261,7 +261,7 @@ export default function DatabaseSchemaModal() {
                             {t('database.schemas_count', { count: userSchemas.length })}
                         </span>
                         {systemSchemas.length > 0 && (
-                            <span className="text-[11px] text-slate-400">
+                            <span className="text-xs text-slate-400">
                                 {systemSchemas.length} {t('database.system_db_badge', 'System')}
                             </span>
                         )}
@@ -282,7 +282,7 @@ export default function DatabaseSchemaModal() {
                                 <p className="text-xs font-medium text-slate-600 dark:text-slate-400">
                                     {t('database.no_user_schemas')}
                                 </p>
-                                <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                                <p className="text-xs text-slate-400 dark:text-slate-500">
                                     {t('database.no_user_schemas_desc')}
                                 </p>
                             </div>
@@ -318,7 +318,7 @@ export default function DatabaseSchemaModal() {
                                                     <span className="material-symbols-outlined text-[14px]">
                                                         download
                                                     </span>
-                                                    <span className="hidden sm:inline text-[11px]">
+                                                    <span className="hidden sm:inline text-xs">
                                                         {isRowLoading && actionLoading?.type === 'export'
                                                             ? t('database.exporting_sql')
                                                             : t('database.export_sql')}
@@ -335,7 +335,7 @@ export default function DatabaseSchemaModal() {
                                                     <span className="material-symbols-outlined text-[14px]">
                                                         upload
                                                     </span>
-                                                    <span className="hidden sm:inline text-[11px]">
+                                                    <span className="hidden sm:inline text-xs">
                                                         {isRowLoading && actionLoading?.type === 'import'
                                                             ? t('database.importing_sql')
                                                             : t('database.import_sql')}
@@ -372,7 +372,7 @@ export default function DatabaseSchemaModal() {
                                             <span className="text-xs font-medium text-slate-600 dark:text-slate-400 truncate">
                                                 {schema.name}
                                             </span>
-                                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-white/[0.08] text-slate-500 dark:text-slate-400 font-medium">
+                                            <span className="text-xs leading-tight px-1.5 py-0.5 rounded bg-slate-200/80 dark:bg-white/[0.08] text-slate-500 dark:text-slate-400 font-medium">
                                                 {t('database.system_db_badge')}
                                             </span>
                                         </div>

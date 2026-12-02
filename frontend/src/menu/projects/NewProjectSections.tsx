@@ -276,13 +276,13 @@ export function AdvancedSettingsSection({
                         <div className="flex flex-col gap-2 col-span-1 sm:col-span-2">
                             <FieldLabel htmlFor="apache_adv_workspace_loc" size="xs" tone="muted" className="flex justify-between">
                                 {t('apache.workspace_location')}
-                                {installLocation && <span className="text-[10px] text-emerald-600 dark:text-emerald-400">{t('apache.saved')}</span>}
+                                {installLocation && <span className="text-xs text-emerald-600 dark:text-emerald-400">{t('apache.saved')}</span>}
                             </FieldLabel>
                             <div className="flex gap-2">
                                 <input id="apache_adv_workspace_loc" type="text" value={installLocation} onChange={(e) => onInstallLocationChange(e.target.value)} disabled={isCreating} placeholder={t('apache.placeholder_workspace_location')} className={inputClasses} />
                                 <Button variant="secondary" onClick={onBrowseFolder} disabled={isCreating} className="shrink-0">{t('apache.browse')}</Button>
                             </div>
-                            <span className="text-[11px] text-slate-500">{t('apache.project_extracted_to')}<strong>{installLocation ? `${installLocation}\\${domainName}`.replaceAll('\\', '/') : '...'}</strong></span>
+                            <span className="text-xs text-slate-500">{t('apache.project_extracted_to')}<strong>{installLocation ? `${installLocation}\\${domainName}`.replaceAll('\\', '/') : '...'}</strong></span>
                         </div>
 
                         <div className="flex flex-col gap-2 col-span-1 sm:col-span-2">

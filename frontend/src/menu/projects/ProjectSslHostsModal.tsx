@@ -110,12 +110,12 @@ function SslHostsTableBody({
                                 </span>
                                 <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
                                     {entry.name && (
-                                        <span className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate max-w-[140px]" title={entry.name}>
+                                        <span className="text-xs text-slate-500 dark:text-slate-400 font-medium truncate max-w-[140px]" title={entry.name}>
                                             {entry.name}
                                         </span>
                                     )}
                                     {entry.project_type && (
-                                        <span className="px-1.5 py-0.2 rounded text-[10px] font-mono uppercase bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                                        <span className="px-1.5 py-0.2 rounded text-xs leading-tight font-mono uppercase bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
                                             {entry.project_type === 'php' && entry.php_version ? `PHP ${entry.php_version}` : entry.project_type}
                                             {entry.proxy_port ? ` :${entry.proxy_port}` : ''}
                                         </span>
@@ -129,7 +129,7 @@ function SslHostsTableBody({
                                     {entry.target_ip || '127.0.0.1'}
                                 </span>
                                 <span
-                                    className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-[10px] font-semibold w-fit border ${
+                                    className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-xs leading-tight whitespace-nowrap font-semibold w-fit border ${
                                         entry.is_mapped
                                             ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
                                             : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
@@ -158,13 +158,13 @@ function SslHostsTableBody({
                                         badgeLabel = t('projects.ssl_hosts.ssl_ca_untrusted', 'CA Untrusted');
                                     }
                                     return (
-                                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold w-fit border ${badgeClass}`}>
+                                        <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs leading-tight whitespace-nowrap font-semibold w-fit border ${badgeClass}`}>
                                             <span className="material-symbols-outlined text-[13px]">{badgeIcon}</span>
                                             {badgeLabel}
                                         </span>
                                     );
                                 })()}
-                                <span className="text-[10px] font-mono text-slate-400">
+                                <span className="text-xs font-mono text-slate-400">
                                     Port 443 (TLS)
                                 </span>
                             </div>
@@ -382,7 +382,7 @@ export default function ProjectSslHostsModal({ isOpen, onClose }: ProjectSslHost
                                         {overview?.ca?.name || t('projects.ssl_hosts.root_ca_title', 'VyloServe Local Root CA')}
                                     </h3>
                                     <span
-                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs leading-tight whitespace-nowrap font-semibold border ${
                                             isCaInstalled
                                                 ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
                                                 : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
@@ -413,7 +413,7 @@ export default function ProjectSslHostsModal({ isOpen, onClose }: ProjectSslHost
                     </div>
 
                     {overview?.ca?.cert_path && (
-                        <div className="mt-3.5 pt-3 border-t border-slate-200/70 dark:border-white/[0.07] text-[11px] flex items-center justify-between gap-2 text-slate-500 dark:text-slate-400">
+                        <div className="mt-3.5 pt-3 border-t border-slate-200/70 dark:border-white/[0.07] text-xs flex items-center justify-between gap-2 text-slate-500 dark:text-slate-400">
                             <div className="flex items-center gap-1.5 min-w-0">
                                 <span className="font-medium shrink-0">{t('projects.ssl_hosts.ca_cert_path', 'Certificate Path')}:</span>
                                 <span className="font-mono text-slate-700 dark:text-slate-300 truncate select-all" title={overview.ca.cert_path}>
@@ -445,7 +445,7 @@ export default function ProjectSslHostsModal({ isOpen, onClose }: ProjectSslHost
                                 </h3>
                                 {entries.length > 0 && (
                                     <span
-                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs leading-tight whitespace-nowrap font-semibold border ${
                                             allHostsMapped
                                                 ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
                                                 : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
@@ -475,7 +475,7 @@ export default function ProjectSslHostsModal({ isOpen, onClose }: ProjectSslHost
                     </div>
 
                     {overview?.hosts?.path && (
-                        <div className="text-[11px] text-slate-500 dark:text-slate-400 flex flex-col sm:flex-row sm:items-center justify-between gap-2 glass-card px-3 py-1.5 rounded-lg">
+                        <div className="text-xs text-slate-500 dark:text-slate-400 flex flex-col sm:flex-row sm:items-center justify-between gap-2 glass-card px-3 py-1.5 rounded-lg">
                             <div className="flex items-center gap-1.5 min-w-0">
                                 <span className="font-medium shrink-0">{t('projects.ssl_hosts.hosts_path_label', 'Hosts File Path')}:</span>
                                 <span className="font-mono text-slate-700 dark:text-slate-300 select-all truncate" title={overview.hosts.path}>
@@ -485,19 +485,19 @@ export default function ProjectSslHostsModal({ isOpen, onClose }: ProjectSslHost
                             <div className="flex items-center gap-2 shrink-0">
                                 {overview.hosts.exists ? (
                                     <>
-                                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                                        <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs leading-tight whitespace-nowrap font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                                             {t('projects.ssl_hosts.hosts_readable', 'Readable')}
                                         </span>
                                         {!overview.hosts.is_writable && (
-                                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs leading-tight whitespace-nowrap font-semibold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
                                                 <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
                                                 {t('projects.ssl_hosts.hosts_read_only', 'Read-only')}
                                             </span>
                                         )}
                                     </>
                                 ) : (
-                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs leading-tight whitespace-nowrap font-semibold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/20">
                                         <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
                                         {t('projects.ssl_hosts.hosts_missing', 'Missing')}
                                     </span>

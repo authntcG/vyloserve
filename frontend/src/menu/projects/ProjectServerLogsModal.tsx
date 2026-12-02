@@ -63,7 +63,7 @@ export default function ProjectServerLogsModal() {
                         {serverLogsProject?.project_type?.toUpperCase()} (127.0.0.1:{serverLogsProject?.proxy_port})
                     </span>
                     {isFetchingLogs && (
-                        <span className="inline-flex items-center gap-1.5 text-primary text-[11px]">
+                        <span className="inline-flex items-center gap-1.5 text-primary text-xs">
                             <span className="material-symbols-outlined text-[13px] animate-spin">progress_activity</span>
                             {t('common.loading', 'Loading...')}
                         </span>
@@ -72,7 +72,7 @@ export default function ProjectServerLogsModal() {
                 <pre
                     ref={logContainerRef}
                     aria-label={t('projects.server_logs_title')}
-                    className="w-full h-80 overflow-y-auto p-3.5 bg-slate-950 text-slate-200 font-mono text-[11px] leading-relaxed rounded-lg border border-slate-800 focus:outline-none focus:ring-1 focus:ring-primary select-text whitespace-pre-wrap break-all"
+                    className="w-full h-80 overflow-y-auto p-3.5 bg-slate-950 text-slate-200 font-mono text-xs leading-relaxed rounded-lg border border-slate-800 focus:outline-none focus:ring-1 focus:ring-primary select-text whitespace-pre-wrap break-all"
                 >
                     {serverLogsContent || (
                         <span className="text-slate-500 italic">

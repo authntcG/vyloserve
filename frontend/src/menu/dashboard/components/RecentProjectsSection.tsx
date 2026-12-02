@@ -54,7 +54,7 @@ export default function RecentProjectsSection(props: RecentProjectsSectionProps)
                             <span className="text-xs text-slate-500 dark:text-slate-400 font-mono truncate">{proj.domain}</span>
                         </div>
                         {proj.framework && (
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-primary bg-primary/10 dark:bg-primary/20 px-2 py-0.5 rounded ml-2 shrink-0">
+                            <span className="text-xs leading-tight font-bold uppercase tracking-wider text-primary bg-primary/10 dark:bg-primary/20 px-2 py-0.5 rounded ml-2 shrink-0">
                                 {proj.framework}
                             </span>
                         )}

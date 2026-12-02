@@ -84,7 +84,7 @@ function ApacheStatusSection({
                         </div>
                         <div className="flex flex-col gap-1 mt-3 w-full min-w-0">
                             <span className="text-xs font-medium text-slate-500 uppercase">{t('runtimes.system_path_binary')}</span>
-                            <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400 break-all glass-card p-2 rounded-md leading-relaxed">
+                            <span className="font-mono text-xs text-slate-600 dark:text-slate-400 break-all glass-card p-2 rounded-md leading-relaxed">
                                 {systemApache.path}
                             </span>
                         </div>
@@ -117,7 +117,7 @@ function ApacheStatusSection({
         return (
             <span className="flex items-center gap-1.5 shrink-0">
                 <span className="font-semibold text-slate-800 dark:text-slate-200">{port}</span>
-                <span className={`px-1.5 py-0.5 rounded-md border text-[10px] uppercase font-sans font-semibold tracking-wider ${badgeColor}`}>
+                <span className={`px-1.5 py-0.5 rounded-md border text-xs leading-tight whitespace-nowrap uppercase font-sans font-semibold tracking-wider ${badgeColor}`}>
                     {t(`apache.port_status_${status}`)}
                 </span>
             </span>

@@ -215,7 +215,7 @@ export default function NewPhpInstance({
                     />
 
                     {osInfo.name === 'Linux' && !isFetchingVersions && (
-                        <p className="text-[11px] text-slate-500 mt-1">
+                        <p className="text-xs text-slate-500 mt-1">
                             {t('php.linux_system_package')}
                         </p>
                     )}
@@ -230,7 +230,7 @@ export default function NewPhpInstance({
                                     <h4 className="text-xs font-semibold text-slate-900 dark:text-white">
                                         {t('php.linux_install_guide_title')}
                                     </h4>
-                                    <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                                    <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                                         {t('php.linux_install_guide_desc')}
                                     </p>
                                 </div>
@@ -251,7 +251,7 @@ export default function NewPhpInstance({
                                 </Button>
                             </div>
 
-                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pt-2 border-t border-slate-200/80 dark:border-white/[0.08] text-[11px] text-slate-500">
+                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pt-2 border-t border-slate-200/80 dark:border-white/[0.08] text-xs text-slate-500">
                                 <span>{t('php.run_in_terminal_hint')}</span>
                                 {onRefreshStatus && (
                                     <Button
@@ -280,7 +280,7 @@ export default function NewPhpInstance({
                     <span className="material-symbols-outlined text-[18px] text-emerald-500">settings_ethernet</span>
                     {t('php.fastcgi_configuration')}
                 </span>
-                <p className="text-[13px] text-slate-500 dark:text-slate-400 mb-2">
+                <p className="text-xs text-slate-500 dark:text-slate-400 mb-2">
                     {t('php.fastcgi_desc')}
                 </p>
 

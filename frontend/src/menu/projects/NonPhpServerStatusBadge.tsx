@@ -12,7 +12,7 @@ export interface NonPhpServerStatusBadgeProps {
 export default function NonPhpServerStatusBadge({ serverInfo, size = 'md' }: NonPhpServerStatusBadgeProps) {
     const { t } = useTranslation();
     const isCompact = size === 'sm';
-    const wrapperSizeClass = isCompact ? 'gap-1 text-[11px]' : 'gap-1.5 text-xs';
+    const wrapperSizeClass = `${isCompact ? 'gap-1' : 'gap-1.5'} text-xs leading-tight whitespace-nowrap`;
     const dotSizeClass = isCompact ? 'w-1.5 h-1.5' : 'w-2 h-2';
 
     if (serverInfo?.starting) {
@@ -29,7 +29,7 @@ export default function NonPhpServerStatusBadge({ serverInfo, size = 'md' }: Non
             <span className={`inline-flex items-center font-medium text-emerald-600 dark:text-emerald-400 ${wrapperSizeClass}`}>
                 <span className={`rounded-full bg-emerald-500 animate-pulse ${dotSizeClass}`} />
                 <span>{t('projects.server_running')}</span>
-                <span className={`text-slate-400 font-mono ${isCompact ? 'text-[10px]' : 'text-[11px]'}`}>
+                <span className="text-slate-400 font-mono text-xs leading-tight">
                     {isCompact ? `(${serverInfo.pid})` : `(PID: ${serverInfo.pid})`}
                 </span>
             </span>

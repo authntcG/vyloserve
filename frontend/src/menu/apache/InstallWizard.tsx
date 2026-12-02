@@ -166,12 +166,12 @@ export default function ApacheInstallWizard({
                     />
 
                     {osInfo.name === 'Windows' && !isFetchingVersions && (
-                        <p className="text-[11px] text-slate-500 mt-1">
+                        <p className="text-xs text-slate-500 mt-1">
                             {t('apache.binaries_provided_by')} <strong>ApacheLounge</strong>. {t('apache.requires_vcpp')}
                         </p>
                     )}
                     {osInfo.name !== 'Windows' && !isFetchingVersions && (
-                        <p className="text-[11px] text-slate-500 mt-1">
+                        <p className="text-xs text-slate-500 mt-1">
                             {t('apache.linux_system_package')}
                         </p>
                     )}
@@ -186,7 +186,7 @@ export default function ApacheInstallWizard({
                                     <h4 className="text-xs font-semibold text-slate-900 dark:text-white">
                                         {t('apache.linux_install_guide_title')}
                                     </h4>
-                                    <p className="text-[11px] text-slate-600 dark:text-slate-400 leading-relaxed">
+                                    <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
                                         {t('apache.linux_install_guide_desc')}
                                     </p>
                                 </div>
@@ -207,7 +207,7 @@ export default function ApacheInstallWizard({
                                 </Button>
                             </div>
 
-                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pt-2 border-t border-slate-200/80 dark:border-white/[0.08] text-[11px] text-slate-500">
+                            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pt-2 border-t border-slate-200/80 dark:border-white/[0.08] text-xs text-slate-500">
                                 <span>{t('apache.run_in_terminal_hint')}</span>
                                 {onRefreshStatus && (
                                     <Button

@@ -80,7 +80,7 @@ export default function PhpTable({
                             <button
                                 type="button"
                                 onClick={() => onUpdatePhp(php, updateVer.version, updateVer.filename)}
-                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-500 border border-amber-500/20 hover:bg-amber-500/20 transition-colors"
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs leading-tight font-bold uppercase tracking-wider bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-500 border border-amber-500/20 hover:bg-amber-500/20 transition-colors"
                                 title={t('php.update_to', { version: updateVer.version })}
                             >
                                 <span className="material-symbols-outlined text-[12px]">upgrade</span>
