@@ -3,6 +3,7 @@ import ToggleSwitch from '../../../components/ToggleSwitch';
 import Select from '../../../components/Select';
 import Skeleton from '../../../components/skeleton/Skeleton';
 import { useDashboard } from '../../../context/DashboardContext';
+import { navigateToMenu } from '../utils/summaryStrip';
 
 export const PhpChips = ({ phpInstances, selectedPhp, togglePhpSelection, t }: any) => {
     if (phpInstances.length === 0) {
@@ -82,7 +83,7 @@ export function ApacheServiceCard({
 }: ApacheServiceCardProps) {
     return (
         <div
-            className={`flex flex-col gap-3 p-4 glass-card ${
+            className={`flex flex-col justify-between gap-3 p-4 glass-card h-full ${
                 included ? '!border-primary/30 shadow-sm' : 'opacity-60'
             } rounded-lg transition-[border-color,box-shadow,opacity] vylo-fade-in`}
         >
@@ -145,7 +146,7 @@ export function PhpServiceCard({
 }: PhpServiceCardProps) {
     return (
         <div
-            className={`flex flex-col gap-3 p-4 glass-card ${
+            className={`flex flex-col justify-between gap-3 p-4 glass-card h-full ${
                 included ? '!border-primary/30 shadow-sm' : 'opacity-60'
             } rounded-lg transition-[border-color,box-shadow,opacity] vylo-fade-in`}
         >
@@ -205,7 +206,7 @@ export function DatabaseServiceCard({
 }: DatabaseServiceCardProps) {
     return (
         <div
-            className={`flex flex-col gap-3 p-4 glass-card ${
+            className={`flex flex-col justify-between gap-3 p-4 glass-card h-full ${
                 included ? '!border-primary/30 shadow-sm' : 'opacity-60'
             } rounded-lg transition-[border-color,box-shadow,opacity] vylo-fade-in`}
         >
@@ -270,8 +271,10 @@ export default function GlobalControlPanel() {
         handleToggleAll
     } = useDashboard();
 
+    const activeEnginesCount = [status.apache, status.php, status.database].filter(Boolean).length;
+
     return (
-        <div id="global-control-panel" className="xl:col-span-2 glass-panel rounded-lg p-6 flex flex-col gap-6 relative overflow-hidden h-full">
+        <div id="global-control-panel" className="xl:col-span-2 glass-panel rounded-lg p-6 flex flex-col gap-5 relative overflow-hidden h-full">
             <div className="absolute -right-10 -top-10 w-40 h-40 bg-primary/5 rounded-full blur-3xl pointer-events-none"></div>
 
             <div className="flex flex-wrap justify-between items-start gap-4 z-10 shrink-0">
@@ -319,7 +322,7 @@ export default function GlobalControlPanel() {
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4 z-10 flex-1 content-start">
+            <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4 z-10 flex-1 items-stretch">
                 {isGlobalLoading ? (
                     [1, 2, 3].map((item) => (
                         <div
@@ -375,6 +378,34 @@ export default function GlobalControlPanel() {
                         />
                     </>
                 )}
+            </div>
+
+            <div className="z-10 pt-3 border-t border-slate-200/70 dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400 shrink-0">
+                <div className="flex items-center gap-2">
+                    <span
+                        aria-hidden="true"
+                        className={`w-2 h-2 rounded-full ${activeEnginesCount > 0 ? 'bg-emerald-500 animate-pulse' : 'bg-slate-300 dark:bg-slate-600'}`}
+                    />
+                    <span>{t('dashboard.panel_engines_active', { active: activeEnginesCount, total: 3 })}</span>
+                </div>
+                <div className="flex items-center gap-3">
+                    <button
+                        type="button"
+                        onClick={() => navigateToMenu('port-manager')}
+                        className="inline-flex items-center gap-1 hover:text-primary transition-colors font-medium"
+                    >
+                        <span aria-hidden="true" className="material-symbols-outlined text-[15px]">lan</span>
+                        {t('dashboard.quick_ports')}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => navigateToMenu('terminal')}
+                        className="inline-flex items-center gap-1 hover:text-primary transition-colors font-medium"
+                    >
+                        <span aria-hidden="true" className="material-symbols-outlined text-[15px]">terminal</span>
+                        {t('dashboard.quick_terminal')}
+                    </button>
+                </div>
             </div>
         </div>
     );

@@ -334,6 +334,7 @@ def test_api_get_all_services_status_clamps_out_of_range_and_guards_errors(mock_
     assert res["ram_usage"] == 100.0
     assert res["disk_usage"] == 0.0
 
+    patched_api._last_cpu_ts = 0.0
     mock_psutil.cpu_percent.side_effect = RuntimeError("cpu fail")
     mock_psutil.virtual_memory.side_effect = RuntimeError("vm fail")
     mock_psutil.disk_usage.return_value = MagicMock(percent=float('nan'), free=0, total=0)

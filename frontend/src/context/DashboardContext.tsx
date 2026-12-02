@@ -22,6 +22,8 @@ export interface ServiceStatus {
     disk_usage?: number;
     disk_free_gb?: number;
     disk_total_gb?: number;
+    disk_read_mbps?: number;
+    disk_write_mbps?: number;
 }
 
 export interface DashboardSummary {
@@ -70,6 +72,8 @@ export async function refreshOverallStatus(
         disk_usage: resStatus.disk_usage,
         disk_free_gb: resStatus.disk_free_gb,
         disk_total_gb: resStatus.disk_total_gb,
+        disk_read_mbps: resStatus.disk_read_mbps,
+        disk_write_mbps: resStatus.disk_write_mbps,
     });
     appendCpuHistory(resStatus.cpu_load || 0);
     appendRamHistory(resStatus.ram_usage || 0);

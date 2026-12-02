@@ -2,6 +2,7 @@ import webview
 import sys
 import os
 import math
+import time
 import psutil
 import json
 import inspect
@@ -33,6 +34,9 @@ from core.utils.network_utils import check_internet_connection as _check_interne
 from core.utils.system_utils import get_project_root
 
 BYTES_PER_GB = 1024 ** 3
+BYTES_PER_MB = 1024 ** 2
+MIN_CPU_SAMPLE_WINDOW = 0.5
+MIN_DISK_IO_WINDOW = 0.25
 PROJECT_NOT_LOADED_MSG = "backend.error.project_module_not_loaded"
 UNEXPECTED_ERROR_MSG = "backend.error.unexpected"
 FILTER_ALL_FILES = 'All files (*.*)'
@@ -93,6 +97,27 @@ class Api:
         self._log_watcher_thread: Optional[threading.Thread] = None
         self._log_watcher_stop = threading.Event()
         self._is_shutting_down = False
+        self._last_cpu_ts: float = 0.0
+        self._last_cpu_load: int = 0
+        self._last_disk_io: Optional[tuple[float, int, int]] = None
+        self._last_disk_io_mbps: tuple[float, float] = (0.0, 0.0)
+        try:
+            psutil.cpu_percent(interval=None)
+        except Exception:
+            pass
+        try:
+            counters = psutil.disk_io_counters()
+            read_b = getattr(counters, "read_bytes", None)
+            write_b = getattr(counters, "write_bytes", None)
+            if (
+                isinstance(read_b, int)
+                and not isinstance(read_b, bool)
+                and isinstance(write_b, int)
+                and not isinstance(write_b, bool)
+            ):
+                self._last_disk_io = (time.monotonic(), read_b, write_b)
+        except Exception:
+            pass
 
     @property
     def settings_manager(self) -> SettingsManager:
@@ -587,13 +612,53 @@ class Api:
         except Exception:
             return 0.0, 0.0, 0.0
 
-    def get_all_services_status(self) -> Dict[str, Any]:
-        """ Mengambil metrik hardware dan status seluruh engine """
+    def _collect_cpu_load(self) -> int:
+        now = time.monotonic()
+        last_ts = getattr(self, "_last_cpu_ts", 0.0)
+        if last_ts > 0.0 and (now - last_ts) < MIN_CPU_SAMPLE_WINDOW:
+            return getattr(self, "_last_cpu_load", 0)
         try:
             raw_cpu = psutil.cpu_percent(interval=None)
         except Exception:
             raw_cpu = 0.0
-        cpu_usage = self._clamp_percent(raw_cpu)
+        cpu_load = round(self._clamp_percent(raw_cpu))
+        self._last_cpu_ts = now
+        self._last_cpu_load = cpu_load
+        return cpu_load
+
+    def _collect_disk_io_mbps(self) -> tuple[float, float]:
+        try:
+            counters = psutil.disk_io_counters()
+        except Exception:
+            return 0.0, 0.0
+        read_b = getattr(counters, "read_bytes", None)
+        write_b = getattr(counters, "write_bytes", None)
+        if (
+            not isinstance(read_b, int)
+            or isinstance(read_b, bool)
+            or not isinstance(write_b, int)
+            or isinstance(write_b, bool)
+        ):
+            return 0.0, 0.0
+        now = time.monotonic()
+        prev = getattr(self, "_last_disk_io", None)
+        if prev is None:
+            self._last_disk_io = (now, read_b, write_b)
+            self._last_disk_io_mbps = (0.0, 0.0)
+            return 0.0, 0.0
+        prev_ts, prev_read, prev_write = prev
+        elapsed = now - prev_ts
+        if elapsed < MIN_DISK_IO_WINDOW:
+            return getattr(self, "_last_disk_io_mbps", (0.0, 0.0))
+        read_mbps = round(max(0, read_b - prev_read) / elapsed / BYTES_PER_MB, 2)
+        write_mbps = round(max(0, write_b - prev_write) / elapsed / BYTES_PER_MB, 2)
+        self._last_disk_io = (now, read_b, write_b)
+        self._last_disk_io_mbps = (read_mbps, write_mbps)
+        return read_mbps, write_mbps
+
+    def get_all_services_status(self) -> Dict[str, Any]:
+        """ Mengambil metrik hardware dan status seluruh engine """
+        cpu_load = self._collect_cpu_load()
 
         try:
             vm = psutil.virtual_memory()
@@ -601,18 +666,21 @@ class Api:
             vm = None
 
         disk_usage, disk_free_gb, disk_total_gb = self._collect_disk_metrics()
+        disk_read_mbps, disk_write_mbps = self._collect_disk_io_mbps()
 
         return {
             "apache": self.apache.check_is_running(),
             "php": self.php.check_is_running(),
             "database": self.database.check_is_running(),
-            "cpu_load": round(cpu_usage),
+            "cpu_load": cpu_load,
             "ram_usage": self._clamp_percent(getattr(vm, "percent", None)),
             "ram_used_gb": self._bytes_to_gb(getattr(vm, "used", None)),
             "ram_total_gb": self._bytes_to_gb(getattr(vm, "total", None)),
             "disk_usage": disk_usage,
             "disk_free_gb": disk_free_gb,
             "disk_total_gb": disk_total_gb,
+            "disk_read_mbps": disk_read_mbps,
+            "disk_write_mbps": disk_write_mbps,
         }
 
     # ==========================================

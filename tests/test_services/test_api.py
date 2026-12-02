@@ -250,6 +250,40 @@ def test_get_all_services_status_uses_nonblocking_cpu_percent(mock_psutil, api_i
     assert res["cpu_load"] == 12
     assert res["ram_usage"] == 55.0
 
+@patch('core.api.time')
+@patch('core.api.psutil')
+def test_get_all_services_status_computes_disk_io_mbps_and_caches_rapid_cpu(mock_psutil, mock_time, api_instance):
+    api_instance._last_cpu_ts = 0.0
+    api_instance._last_cpu_load = 0
+    api_instance._last_disk_io = None
+    api_instance._last_disk_io_mbps = (0.0, 0.0)
+
+    mock_time.monotonic.side_effect = [100.0, 100.0, 102.0, 102.0, 102.1, 102.1]
+    mock_psutil.cpu_percent.side_effect = [22.0, 35.0]
+    mock_psutil.virtual_memory.return_value.percent = 50.0
+    mock_psutil.disk_io_counters.side_effect = [
+        MagicMock(read_bytes=10 * 1024 * 1024, write_bytes=4 * 1024 * 1024),
+        MagicMock(read_bytes=20 * 1024 * 1024, write_bytes=8 * 1024 * 1024),
+        MagicMock(read_bytes=21 * 1024 * 1024, write_bytes=9 * 1024 * 1024),
+    ]
+
+    first = api_instance.get_all_services_status()
+    assert first["cpu_load"] == 22
+    assert first["disk_read_mbps"] == 0.0
+    assert first["disk_write_mbps"] == 0.0
+
+    second = api_instance.get_all_services_status()
+    assert second["cpu_load"] == 35
+    assert second["disk_read_mbps"] == 5.0
+    assert second["disk_write_mbps"] == 2.0
+
+    # Rapid call (< 0.5s CPU window, < 0.25s Disk I/O window) reuses cached readings without resetting psutil
+    third = api_instance.get_all_services_status()
+    assert third["cpu_load"] == 35
+    assert third["disk_read_mbps"] == 5.0
+    assert third["disk_write_mbps"] == 2.0
+    assert mock_psutil.cpu_percent.call_count == 2
+
 def test_php_endpoints(api_instance):
     api_instance.get_php_versions()
     api_instance.php.get_versions.assert_called_once()
