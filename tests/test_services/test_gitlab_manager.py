@@ -546,7 +546,8 @@ def test_authenticate_ssh_mode_success(manager):
         f.write("bin")
 
     with patch.object(manager, "get_glab_bin", return_value=target), \
-         patch("core.services.gitlab_manager.subprocess.run") as mock_run:
+         patch("core.services.gitlab_manager.subprocess.run") as mock_run, \
+         patch("core.services.git_manager.GitManager.set_git_config") as mock_set_git:
         mock_run.return_value = MagicMock(
             returncode=0,
             stdout="Welcome to GitLab, @john_ssh!",
@@ -564,6 +565,7 @@ def test_authenticate_ssh_mode_success(manager):
         assert res["status"] == "success"
         assert res["args"]["user"] == "john_ssh"
         assert res["args"]["host"] == "gitlab.company.com"
+        mock_set_git.assert_called_once_with("John SSH", "john@company.com")
 
 
 def test_authenticate_ssh_mode_missing_key(manager):

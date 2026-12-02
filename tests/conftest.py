@@ -305,6 +305,138 @@ def guard_root_and_elevated_commands(monkeypatch):
     except Exception:
         pass
 
+
+_GIT_TOP_FLAGS_WITH_ARG = {
+    "-C", "-c", "--git-dir", "--work-tree", "--namespace",
+    "--super-prefix", "--config-env", "--exec-path",
+}
+_GIT_CONFIG_WRITE_FLAGS = {
+    "--unset", "--unset-all", "--add", "--replace-all",
+    "--remove-section", "--rename-section", "--edit", "-e",
+}
+_GIT_CONFIG_READ_FLAGS = {
+    "--list", "-l", "--get", "--get-all", "--get-regexp",
+    "--get-urlmatch", "--get-color", "--get-colorbool",
+}
+_GIT_CONFIG_FLAGS_WITH_ARG = {
+    "-f", "--file", "--blob", "-t", "--type", "--default",
+}
+
+
+def _normalize_cmd_tokens(cmd) -> list:
+    if not cmd:
+        return []
+    if isinstance(cmd, (list, tuple)):
+        return [str(part) for part in cmd if part is not None]
+    if isinstance(cmd, str):
+        import shlex
+        try:
+            return shlex.split(cmd, posix=(sys.platform != "win32"))
+        except ValueError:
+            return cmd.split()
+    return []
+
+
+def _find_git_subcommand(args: list) -> tuple:
+    i = 0
+    while i < len(args):
+        tok = args[i]
+        if tok in _GIT_TOP_FLAGS_WITH_ARG:
+            i += 2
+            continue
+        if tok.startswith("-"):
+            i += 1
+            continue
+        return tok.lower(), args[i + 1:]
+    return "", []
+
+
+def _is_global_git_config_mutation(args: list) -> bool:
+    if "--" in args:
+        idx = args.index("--")
+        flags_part = args[:idx]
+        after_dash = args[idx + 1:]
+    else:
+        flags_part = args
+        after_dash = []
+
+    if "--global" not in flags_part:
+        return False
+
+    positional = list(after_dash)
+    i = 0
+    while i < len(flags_part):
+        tok = flags_part[i]
+        if tok in _GIT_CONFIG_WRITE_FLAGS:
+            return True
+        if tok in _GIT_CONFIG_READ_FLAGS:
+            return False
+        if tok in _GIT_CONFIG_FLAGS_WITH_ARG:
+            i += 2
+            continue
+        if tok.startswith("-"):
+            i += 1
+            continue
+        positional.append(tok)
+        i += 1
+
+    return len(positional) >= 2
+
+
+def _is_git_os_mutation(cmd) -> bool:
+    tokens = _normalize_cmd_tokens(cmd)
+    if not tokens:
+        return False
+
+    exe_name = os.path.splitext(os.path.basename(tokens[0]))[0].lower()
+    rest = tokens[1:]
+
+    if "git-credential-manager" in exe_name:
+        return any(tok.lower() in ("store", "erase") for tok in rest)
+
+    if exe_name == "git":
+        subcmd, subargs = _find_git_subcommand(rest)
+        if subcmd == "config":
+            return _is_global_git_config_mutation(subargs)
+        if subcmd == "credential":
+            return any(tok.lower() in ("approve", "reject") for tok in subargs)
+
+    return False
+
+
+@pytest.fixture(autouse=True)
+def guard_git_os_mutations(monkeypatch):
+    """
+    Mencegah unit test memutasi konfigurasi Git global OS (~/.gitconfig)
+    atau credential store nyata (git-credential-manager / git credential)
+    ketika subprocess tidak di-mock. Menggunakan pytest.fail() (BaseException)
+    agar blok except Exception: di service tidak menelan pelanggaran isolasi.
+    """
+    import subprocess
+    orig_subprocess_run = subprocess.run
+    orig_subprocess_popen = subprocess.Popen
+
+    def guarded_subprocess_run(*args, **kwargs):
+        cmd = args[0] if args else kwargs.get("args", [])
+        if _is_git_os_mutation(cmd):
+            pytest.fail(
+                f"CRITICAL TEST ISOLATION ERROR: Unit test attempted unmocked OS Git mutation: {cmd}. "
+                "All tests mutating global git config or credentials must mock subprocess or GitManager!"
+            )
+        return orig_subprocess_run(*args, **kwargs)
+
+    def guarded_subprocess_popen(*args, **kwargs):
+        cmd = args[0] if args else kwargs.get("args", [])
+        if _is_git_os_mutation(cmd):
+            pytest.fail(
+                f"CRITICAL TEST ISOLATION ERROR: Unit test attempted unmocked OS Git mutation: {cmd}. "
+                "All tests mutating global git config or credentials must mock subprocess or GitManager!"
+            )
+        return orig_subprocess_popen(*args, **kwargs)
+
+    monkeypatch.setattr(subprocess, "run", guarded_subprocess_run)
+    monkeypatch.setattr(subprocess, "Popen", guarded_subprocess_popen)
+
 @pytest.fixture
 def mock_api():
     """

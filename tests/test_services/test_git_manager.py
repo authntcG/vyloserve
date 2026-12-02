@@ -554,7 +554,8 @@ def test_save_git_account_update_existing(git_manager):
         ]
     }
     with patch.object(git_manager, "_read_accounts_file", return_value=mock_data), \
-         patch.object(git_manager, "_write_accounts_file") as mock_write:
+         patch.object(git_manager, "_write_accounts_file") as mock_write, \
+         patch.object(git_manager, "set_git_config") as mock_set_cfg:
         
         # Updating without passing token should retain existing token
         update_input = {
@@ -575,6 +576,12 @@ def test_save_git_account_update_existing(git_manager):
         assert saved["username"] == "newuser"
         assert saved["token"] == "old_token_12345678"
         assert saved["ssh_key_path"] == "~/.ssh/id_ed25519"
+        mock_set_cfg.assert_called_once_with("newuser", "new@example.com")
+
+
+def test_guard_blocks_unmocked_global_git_config_mutation(git_manager):
+    with pytest.raises(pytest.fail.Exception, match="CRITICAL TEST ISOLATION ERROR"):
+        git_manager.set_git_config("eviluser", "evil@example.com")
 
 
 def test_delete_git_account(git_manager):
