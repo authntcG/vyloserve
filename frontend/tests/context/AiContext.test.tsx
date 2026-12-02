@@ -534,4 +534,65 @@ describe('AiContext', () => {
         );
         expect(screen.getByText('Apache Guide')).toBeInTheDocument();
     });
+
+    describe('floatingRatio persistence and legacy migration', () => {
+        const originalInnerWidth = window.innerWidth;
+        const originalInnerHeight = window.innerHeight;
+
+        beforeEach(() => {
+            localStorage.removeItem('vylo_ai_floating_pos');
+        });
+
+        afterEach(() => {
+            localStorage.removeItem('vylo_ai_floating_pos');
+            Object.defineProperty(window, 'innerWidth', { value: originalInnerWidth, configurable: true, writable: true });
+            Object.defineProperty(window, 'innerHeight', { value: originalInnerHeight, configurable: true, writable: true });
+        });
+
+        function RatioConsumer() {
+            const { floatingRatio, setFloatingRatio } = useAiConfig();
+            return (
+                <div>
+                    <span data-testid="floating-ratio">{JSON.stringify(floatingRatio)}</span>
+                    <button type="button" onClick={() => setFloatingRatio({ rx: 0.25, ry: 0.5 })}>
+                        set-ratio-valid
+                    </button>
+                    <button type="button" onClick={() => setFloatingRatio({ rx: 1.5, ry: -0.2 })}>
+                        set-ratio-clamped
+                    </button>
+                </div>
+            );
+        }
+
+        it('defaults floatingRatio to { rx: 1, ry: 1 } when localStorage is empty or corrupt', () => {
+            const { unmount } = renderWithProviders(<RatioConsumer />);
+            expect(JSON.parse(screen.getByTestId('floating-ratio').textContent || '{}')).toEqual({ rx: 1, ry: 1 });
+            unmount();
+
+            localStorage.setItem('vylo_ai_floating_pos', '{bad-json');
+            renderWithProviders(<RatioConsumer />);
+            expect(JSON.parse(screen.getByTestId('floating-ratio').textContent || '{}')).toEqual({ rx: 1, ry: 1 });
+        });
+
+        it('migrates legacy { x, y } pixel format in localStorage to normalized floatingRatio', () => {
+            Object.defineProperty(window, 'innerWidth', { value: 1000, configurable: true, writable: true });
+            Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true, writable: true });
+            localStorage.setItem('vylo_ai_floating_pos', JSON.stringify({ x: 936, y: 636 }));
+
+            renderWithProviders(<RatioConsumer />);
+            expect(JSON.parse(screen.getByTestId('floating-ratio').textContent || '{}')).toEqual({ rx: 1, ry: 1 });
+        });
+
+        it('clamps and persists floatingRatio via setFloatingRatio', () => {
+            renderWithProviders(<RatioConsumer />);
+
+            fireEvent.click(screen.getByText('set-ratio-valid'));
+            expect(JSON.parse(screen.getByTestId('floating-ratio').textContent || '{}')).toEqual({ rx: 0.25, ry: 0.5 });
+            expect(JSON.parse(localStorage.getItem('vylo_ai_floating_pos') || '{}')).toEqual({ rx: 0.25, ry: 0.5 });
+
+            fireEvent.click(screen.getByText('set-ratio-clamped'));
+            expect(JSON.parse(screen.getByTestId('floating-ratio').textContent || '{}')).toEqual({ rx: 1, ry: 0 });
+            expect(JSON.parse(localStorage.getItem('vylo_ai_floating_pos') || '{}')).toEqual({ rx: 1, ry: 0 });
+        });
+    });
 });

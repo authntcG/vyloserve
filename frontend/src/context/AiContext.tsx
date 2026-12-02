@@ -12,6 +12,10 @@ import {
     type ActionExecutionState,
     type AiStreamContextValue,
 } from './AiStreamContext';
+import {
+    type FloatingRatio,
+    parseStoredFloatingRatio,
+} from '../utils/floatingPosition';
 
 export type {
     AiSource,
@@ -73,7 +77,7 @@ export const PROVIDER_MODELS: Record<string, ModelOption[]> = {
 
 export interface AiConfigContextValue {
     isFloatingOpen: boolean;
-    floatingPosition: { x: number; y: number };
+    floatingRatio: FloatingRatio;
     isAiSettingsOpen: boolean;
     openAiSettings: () => void;
     closeAiSettings: () => void;
@@ -92,7 +96,7 @@ export interface AiConfigContextValue {
     fetchAvailableModels: (prov?: string, key?: string, url?: string, silent?: boolean, tier?: string) => Promise<ModelOption[]>;
     toggleFloatingOpen: () => void;
     setFloatingOpen: (open: boolean) => void;
-    setFloatingPosition: (pos: { x: number; y: number }) => void;
+    setFloatingRatio: (ratio: FloatingRatio) => void;
     setActiveModel: (model: string) => Promise<void>;
     setDocModel: (model: string) => Promise<void>;
     usageStats: AiUsageStats | null;
@@ -104,29 +108,15 @@ export type AiContextValue = AiConfigContextValue & AiStreamContextValue;
 
 const AiConfigContext = createContext<AiConfigContextValue | undefined>(undefined);
 
-function getInitialFloatingPosition(): { x: number; y: number } {
+function getInitialFloatingRatio(): FloatingRatio {
     const hasWindow = typeof window !== 'undefined';
-    const vw = hasWindow && window.innerWidth > 0 ? window.innerWidth : 1280;
-    const vh = hasWindow && window.innerHeight > 0 ? window.innerHeight : 800;
-    const defaultPos = {
-        x: Math.max(16, vw - 80),
-        y: Math.max(16, vh - 100),
-    };
+    const vw = hasWindow && window.innerWidth > 0 ? window.innerWidth : undefined;
+    const vh = hasWindow && window.innerHeight > 0 ? window.innerHeight : undefined;
     try {
-        const saved = localStorage.getItem('vylo_ai_floating_pos');
-        if (saved) {
-            const parsed = JSON.parse(saved);
-            if (typeof parsed === 'object' && parsed !== null && Number.isFinite(parsed.x) && Number.isFinite(parsed.y)) {
-                return {
-                    x: Math.max(16, Math.min(vw - 64, parsed.x)),
-                    y: Math.max(16, Math.min(vh - 64, parsed.y)),
-                };
-            }
-        }
+        return parseStoredFloatingRatio(localStorage.getItem('vylo_ai_floating_pos'), vw, vh);
     } catch {
-        // Ignore corrupted localStorage data and fallback to default position
+        return { rx: 1, ry: 1 };
     }
-    return defaultPos;
 }
 
 export function AiProvider({ children }: { readonly children: React.ReactNode }) {
@@ -138,7 +128,7 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
     const [isAiSettingsOpen, setIsAiSettingsOpen] = useState(false);
     const openAiSettings = useCallback(() => setIsAiSettingsOpen(true), []);
     const closeAiSettings = useCallback(() => setIsAiSettingsOpen(false), []);
-    const [floatingPosition, setFloatingPosition] = useState<{ x: number; y: number }>(getInitialFloatingPosition);
+    const [floatingRatio, setFloatingRatio] = useState<FloatingRatio>(getInitialFloatingRatio);
 
     const [enableAi, setEnableAi] = useState(true);
     const [enableFloating, setEnableFloating] = useState(true);
@@ -367,11 +357,15 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
         };
     }, [applySettingsData, refreshUsageStats]);
 
-    const updateFloatingPosition = useCallback((pos: { x: number; y: number }) => {
-        if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.y)) return;
-        setFloatingPosition(pos);
+    const updateFloatingRatio = useCallback((ratio: FloatingRatio) => {
+        if (!ratio || !Number.isFinite(ratio.rx) || !Number.isFinite(ratio.ry)) return;
+        const clamped: FloatingRatio = {
+            rx: Math.max(0, Math.min(1, ratio.rx)),
+            ry: Math.max(0, Math.min(1, ratio.ry)),
+        };
+        setFloatingRatio(clamped);
         try {
-            localStorage.setItem('vylo_ai_floating_pos', JSON.stringify(pos));
+            localStorage.setItem('vylo_ai_floating_pos', JSON.stringify(clamped));
         } catch {
             // Ignore localStorage errors
         }
@@ -403,7 +397,7 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
 
     const configValue: AiConfigContextValue = useMemo(() => ({
         isFloatingOpen,
-        floatingPosition,
+        floatingRatio,
         isAiSettingsOpen,
         openAiSettings,
         closeAiSettings,
@@ -422,7 +416,7 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
         fetchAvailableModels,
         toggleFloatingOpen,
         setFloatingOpen: setIsFloatingOpen,
-        setFloatingPosition: updateFloatingPosition,
+        setFloatingRatio: updateFloatingRatio,
         setActiveModel,
         setDocModel,
         usageStats,
@@ -430,7 +424,7 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
         resetUsageStats,
     }), [
         isFloatingOpen,
-        floatingPosition,
+        floatingRatio,
         isAiSettingsOpen,
         openAiSettings,
         closeAiSettings,
@@ -448,7 +442,7 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
         detectAccountTier,
         fetchAvailableModels,
         toggleFloatingOpen,
-        updateFloatingPosition,
+        updateFloatingRatio,
         setActiveModel,
         setDocModel,
         usageStats,
