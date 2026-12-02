@@ -568,6 +568,18 @@ def test_git_endpoints(api_instance):
     api_instance.set_git_config("name", "email")
     api_instance.git_manager.set_git_config.assert_called_once_with("name", "email")
 
+    api_instance.list_local_git_repos()
+    api_instance.git_manager.list_local_git_repos.assert_called_once()
+
+    api_instance.get_repo_git_config("D:/www/app")
+    api_instance.git_manager.get_repo_git_config.assert_called_once_with("D:/www/app")
+
+    api_instance.set_repo_git_config("D:/www/app", "Alice", "alice@example.com")
+    api_instance.git_manager.set_repo_git_config.assert_called_once_with("D:/www/app", "Alice", "alice@example.com")
+
+    api_instance.reset_repo_git_config("D:/www/app")
+    api_instance.git_manager.reset_repo_git_config.assert_called_once_with("D:/www/app")
+
 
 # ==========================================
 # emit_window_state / show_native_notification -- fitur histori toast + notifikasi native Windows

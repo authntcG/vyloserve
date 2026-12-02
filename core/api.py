@@ -1246,6 +1246,18 @@ class Api:
     def set_git_config(self, name, email):
         return self.git_manager.set_git_config(name, email)
 
+    def list_local_git_repos(self):
+        return self.git_manager.list_local_git_repos()
+
+    def get_repo_git_config(self, repo_path: str):
+        return self.git_manager.get_repo_git_config(repo_path)
+
+    def set_repo_git_config(self, repo_path: str, name: str, email: str):
+        return self.git_manager.set_repo_git_config(repo_path, name, email)
+
+    def reset_repo_git_config(self, repo_path: str):
+        return self.git_manager.reset_repo_git_config(repo_path)
+
     def get_git_accounts(self):
         return self.git_manager.get_git_accounts()
 

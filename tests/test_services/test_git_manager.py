@@ -1099,6 +1099,186 @@ def test_set_git_config_uses_flag_terminator(git_manager):
     assert "--" in email_cmd and email_cmd.index("--") < email_cmd.index("user.email")
 
 
+# ==========================================
+# Per-Repo Git Config & Repo Scanner
+# ==========================================
+
+def test_get_repo_git_config_local_override_and_global_fallback(git_manager, tmp_path):
+    repo_dir = tmp_path / "www" / "my-repo"
+    (repo_dir / ".git").mkdir(parents=True)
+    expected_path = os.path.realpath(str(repo_dir))
+
+    # Case 1: Local override exists
+    with patch("core.services.git_manager.subprocess.run") as mock_run:
+        mock_run.side_effect = [
+            MagicMock(returncode=0, stdout="Local Author\n"),
+            MagicMock(returncode=0, stdout="local@example.com\n"),
+            MagicMock(returncode=0, stdout="Global Author\n"),
+            MagicMock(returncode=0, stdout="global@example.com\n"),
+        ]
+        res = git_manager.get_repo_git_config(str(repo_dir))
+
+    assert res["status"] == "success"
+    assert res["data"] == {
+        "local_name": "Local Author",
+        "local_email": "local@example.com",
+        "global_name": "Global Author",
+        "global_email": "global@example.com",
+        "effective_name": "Local Author",
+        "effective_email": "local@example.com",
+        "source": "local",
+    }
+    first_cmd = mock_run.call_args_list[0].args[0]
+    assert first_cmd[:5] == [git_manager._get_git_exe(), "-C", expected_path, "config", "--local"]
+
+    # Case 2: Local is empty -> falls back to global
+    with patch("core.services.git_manager.subprocess.run") as mock_run:
+        mock_run.side_effect = [
+            MagicMock(returncode=1, stdout=""),
+            MagicMock(returncode=1, stdout=""),
+            MagicMock(returncode=0, stdout="Global Author\n"),
+            MagicMock(returncode=0, stdout="global@example.com\n"),
+        ]
+        res_fallback = git_manager.get_repo_git_config(str(repo_dir))
+
+    assert res_fallback["status"] == "success"
+    assert res_fallback["data"] == {
+        "local_name": "",
+        "local_email": "",
+        "global_name": "Global Author",
+        "global_email": "global@example.com",
+        "effective_name": "Global Author",
+        "effective_email": "global@example.com",
+        "source": "global",
+    }
+
+
+def test_set_repo_git_config_success_and_flag_terminator(git_manager, tmp_path):
+    repo_dir = tmp_path / "www" / "app-one"
+    (repo_dir / ".git").mkdir(parents=True)
+    expected_path = os.path.realpath(str(repo_dir))
+
+    with patch("core.services.git_manager.subprocess.run", return_value=MagicMock(returncode=0)) as mock_run:
+        res = git_manager.set_repo_git_config(str(repo_dir), "--bad-name", "--bad@email.com")
+
+    assert res["status"] == "success"
+    assert res["message"] == "backend.git.repo_config_updated"
+    assert mock_run.call_count == 2
+
+    name_cmd = mock_run.call_args_list[0].args[0]
+    email_cmd = mock_run.call_args_list[1].args[0]
+    assert name_cmd == [git_manager._get_git_exe(), "-C", expected_path, "config", "--local", "--", "user.name", "--bad-name"]
+    assert email_cmd == [git_manager._get_git_exe(), "-C", expected_path, "config", "--local", "--", "user.email", "--bad@email.com"]
+
+
+def test_set_repo_git_config_rejects_invalid_repo_path_and_empty_identity(git_manager, tmp_path):
+    non_git_dir = tmp_path / "www" / "plain-folder"
+    non_git_dir.mkdir(parents=True)
+
+    valid_repo = tmp_path / "www" / "valid-repo"
+    (valid_repo / ".git").mkdir(parents=True)
+
+    with patch("core.services.git_manager.subprocess.run") as mock_run:
+        res_empty_path = git_manager.set_repo_git_config("", "Alice", "alice@example.com")
+        res_missing_path = git_manager.set_repo_git_config(str(tmp_path / "does-not-exist"), "Alice", "alice@example.com")
+        res_no_git = git_manager.set_repo_git_config(str(non_git_dir), "Alice", "alice@example.com")
+        res_empty_id = git_manager.set_repo_git_config(str(valid_repo), "   ", "")
+
+    assert res_empty_path == {"status": "error", "message": "backend.git.invalid_repo_path"}
+    assert res_missing_path == {"status": "error", "message": "backend.git.invalid_repo_path"}
+    assert res_no_git == {"status": "error", "message": "backend.git.invalid_repo_path"}
+    assert res_empty_id == {"status": "error", "message": "backend.git.missing_git_identity"}
+    mock_run.assert_not_called()
+
+
+def test_reset_repo_git_config_handles_unset_and_exit_code_5(git_manager, tmp_path):
+    repo_dir = tmp_path / "www" / "reset-repo"
+    (repo_dir / ".git").mkdir(parents=True)
+    expected_path = os.path.realpath(str(repo_dir))
+
+    with patch("core.services.git_manager.subprocess.run") as mock_run:
+        mock_run.side_effect = [
+            MagicMock(returncode=0, stdout="", stderr=""),
+            MagicMock(returncode=5, stdout="", stderr=""),
+        ]
+        res = git_manager.reset_repo_git_config(str(repo_dir))
+
+    assert res["status"] == "success"
+    assert res["message"] == "backend.git.repo_config_reset"
+    assert mock_run.call_count == 2
+    cmd_name = mock_run.call_args_list[0].args[0]
+    cmd_email = mock_run.call_args_list[1].args[0]
+    assert "-C" in cmd_name and expected_path in cmd_name
+    assert "--local" in cmd_name and "--unset" in cmd_name and "user.name" in cmd_name
+    assert "--local" in cmd_email and "--unset" in cmd_email and "user.email" in cmd_email
+
+    with patch("core.services.git_manager.subprocess.run", return_value=MagicMock(returncode=2, stdout="", stderr="lock error")):
+        res_err = git_manager.reset_repo_git_config(str(repo_dir))
+    assert res_err == {"status": "error", "message": "backend.git.repo_config_error", "args": {"e": "lock error"}}
+
+    assert git_manager.reset_repo_git_config(str(tmp_path / "missing")) == {
+        "status": "error",
+        "message": "backend.git.invalid_repo_path",
+    }
+    assert git_manager.get_repo_git_config(str(tmp_path / "missing")) == {
+        "status": "error",
+        "message": "backend.git.invalid_repo_path",
+    }
+
+
+def test_list_local_git_repos_scans_www_dir(git_manager, tmp_path):
+    www_dir = tmp_path / "www"
+    repo_a = www_dir / "alpha-app"
+    (repo_a / ".git").mkdir(parents=True)
+    (repo_a / ".git" / "config").write_text(
+        '[remote "origin"]\n\turl = https://github.com/org/alpha-app.git\n',
+        encoding="utf-8",
+    )
+    repo_b = www_dir / "beta-app"
+    (repo_b / ".git").mkdir(parents=True)
+    non_repo = www_dir / "not-a-repo"
+    non_repo.mkdir(parents=True)
+
+    with patch("core.services.git_manager.subprocess.run") as mock_run:
+        # Global read once, then alpha-app local, then beta-app local
+        mock_run.side_effect = [
+            MagicMock(returncode=0, stdout="Global User\n"),
+            MagicMock(returncode=0, stdout="global@example.com\n"),
+            MagicMock(returncode=0, stdout="Alpha Dev\n"),
+            MagicMock(returncode=0, stdout="alpha@example.com\n"),
+            MagicMock(returncode=1, stdout=""),
+            MagicMock(returncode=1, stdout=""),
+        ]
+        res = git_manager.list_local_git_repos()
+
+    assert res["status"] == "success"
+    assert len(res["repos"]) == 2
+
+    by_name = {r["name"]: r for r in res["repos"]}
+    assert set(by_name.keys()) == {"alpha-app", "beta-app"}
+
+    alpha = by_name["alpha-app"]
+    assert alpha["path"] == os.path.realpath(str(repo_a))
+    assert alpha["remote_url"] == "https://github.com/org/alpha-app.git"
+    assert alpha["local_name"] == "Alpha Dev"
+    assert alpha["local_email"] == "alpha@example.com"
+    assert alpha["global_name"] == "Global User"
+    assert alpha["global_email"] == "global@example.com"
+    assert alpha["effective_name"] == "Alpha Dev"
+    assert alpha["effective_email"] == "alpha@example.com"
+    assert alpha["source"] == "local"
+
+    beta = by_name["beta-app"]
+    assert beta["path"] == os.path.realpath(str(repo_b))
+    assert beta["remote_url"] == ""
+    assert beta["local_name"] == ""
+    assert beta["local_email"] == ""
+    assert beta["effective_name"] == "Global User"
+    assert beta["effective_email"] == "global@example.com"
+    assert beta["source"] == "global"
+
+
+
 
 
 

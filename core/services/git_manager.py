@@ -36,6 +36,11 @@ GIT_EXE = "git.exe" if sys.platform == "win32" else "git"
 MSG_INSTALL_CANCELLED = "backend.git.install_cancelled"
 MSG_EXTRACTING_BINARY = "backend.git.extracting_binary"
 MSG_INSTALL_ERROR = "backend.git.install_error"
+MSG_INVALID_REPO_PATH = "backend.git.invalid_repo_path"
+MSG_MISSING_GIT_IDENTITY = "backend.git.missing_git_identity"
+MSG_REPO_CONFIG_UPDATED = "backend.git.repo_config_updated"
+MSG_REPO_CONFIG_RESET = "backend.git.repo_config_reset"
+MSG_REPO_CONFIG_ERROR = "backend.git.repo_config_error"
 DEFAULT_GIT_HOST = "github.com"
 DEFAULT_GITHUB_HOST = "api.github.com"
 GITHUB_API_ACCEPT_HEADER = "application/vnd.github.v3+json"
@@ -569,19 +574,91 @@ class GitManager(BaseService):
     # ==========================================
     # MANAJEMEN KONFIGURASI GIT (user.name / user.email)
     # ==========================================
+    @staticmethod
+    def _validate_git_repo_path(repo_path: str) -> tuple[bool, str, str]:
+        """ Memvalidasi dan menormalisasi path repository Git secara fail-closed """
+        if not isinstance(repo_path, str) or not repo_path.strip():
+            return False, "", MSG_INVALID_REPO_PATH
+        try:
+            norm = os.path.realpath(os.path.abspath(repo_path.strip()))
+        except (OSError, ValueError, TypeError):
+            return False, "", MSG_INVALID_REPO_PATH
+        if not os.path.isdir(norm) or not os.path.exists(os.path.join(norm, ".git")):
+            return False, "", MSG_INVALID_REPO_PATH
+        return True, norm, ""
+
+    @staticmethod
+    def _extract_git_output(proc) -> str:
+        if isinstance(proc.returncode, int) and proc.returncode != 0:
+            return ""
+        return (proc.stdout or "").strip()
+
+    def _read_git_config_scope(self, git_exe: str, scope_args: list[str]) -> tuple[str, str]:
+        """ Membaca user.name dan user.email untuk scope config tertentu (--global atau -C <repo> --local) """
+        cflags = get_silent_flags()
+        if len(scope_args) >= 2 and scope_args[0] == "-C":
+            base_cmd = [git_exe, scope_args[0], scope_args[1], "config", *scope_args[2:], "--"]
+        else:
+            base_cmd = [git_exe, "config", *scope_args, "--"]
+
+        name_res = subprocess.run(
+            [*base_cmd, "user.name"],
+            capture_output=True, text=True, creationflags=cflags, timeout=5
+        )
+        email_res = subprocess.run(
+            [*base_cmd, "user.email"],
+            capture_output=True, text=True, creationflags=cflags, timeout=5
+        )
+        return self._extract_git_output(name_res), self._extract_git_output(email_res)
+
+    @staticmethod
+    def _build_repo_identity_payload(
+        local_name: str,
+        local_email: str,
+        global_name: str,
+        global_email: str,
+    ) -> dict:
+        has_local = bool(local_name or local_email)
+        return {
+            "local_name": local_name,
+            "local_email": local_email,
+            "global_name": global_name,
+            "global_email": global_email,
+            "effective_name": local_name or global_name,
+            "effective_email": local_email or global_email,
+            "source": "local" if has_local else "global",
+        }
+
+    @staticmethod
+    def _extract_repo_remote_url(repo_path: str) -> str:
+        cfg_file = os.path.join(repo_path, ".git", "config")
+        if not os.path.isfile(cfg_file):
+            return ""
+        try:
+            with open(cfg_file, "r", encoding="utf-8", errors="ignore") as f:
+                content = f.read()
+            origin_match = re.search(
+                r'\[remote\s+"origin"\][^\[]*?url\s*=\s*([^\r\n]+)',
+                content,
+                re.IGNORECASE | re.DOTALL,
+            )
+            if origin_match:
+                return origin_match.group(1).strip()
+            any_match = re.search(r"url\s*=\s*([^\r\n]+)", content)
+            return any_match.group(1).strip() if any_match else ""
+        except Exception:
+            return ""
+
     def get_git_config(self):
         """ Membaca konfigurasi global Git dari OS """
         git_exe = self._get_git_exe()
         try:
-            cflags = get_silent_flags()
-            name_res = subprocess.run([git_exe, 'config', '--global', 'user.name'], capture_output=True, text=True, creationflags=cflags, timeout=5)
-            email_res = subprocess.run([git_exe, 'config', '--global', 'user.email'], capture_output=True, text=True, creationflags=cflags, timeout=5)
-            
+            name, email = self._read_git_config_scope(git_exe, ["--global"])
             return {
-                "status": "success", 
+                "status": "success",
                 "data": {
-                    "name": name_res.stdout.strip(), 
-                    "email": email_res.stdout.strip()
+                    "name": name,
+                    "email": email,
                 }
             }
         except Exception as e:
@@ -600,6 +677,115 @@ class GitManager(BaseService):
         except Exception as e:
             self._log("backend.git.config_error", "error", {"e": str(e)})
             return {"status": "error", "message": "backend.git.config_error", "args": {"e": str(e)}}
+
+    def get_repo_git_config(self, repo_path: str) -> dict:
+        """ Membaca konfigurasi Git lokal repository dengan fallback ke global """
+        valid, norm_path, err_key = self._validate_git_repo_path(repo_path)
+        if not valid:
+            return {"status": "error", "message": err_key}
+
+        git_exe = self._get_git_exe()
+        try:
+            local_name, local_email = self._read_git_config_scope(git_exe, ["-C", norm_path, "--local"])
+            global_name, global_email = self._read_git_config_scope(git_exe, ["--global"])
+            return {
+                "status": "success",
+                "data": self._build_repo_identity_payload(
+                    local_name, local_email, global_name, global_email
+                ),
+            }
+        except Exception as e:
+            return {"status": "error", "message": MSG_REPO_CONFIG_ERROR, "args": {"e": str(e)}}
+
+    def _repo_config_error(self, detail: str) -> dict:
+        self._log(MSG_REPO_CONFIG_ERROR, "error", {"e": detail})
+        return {"status": "error", "message": MSG_REPO_CONFIG_ERROR, "args": {"e": detail}}
+
+    def set_repo_git_config(self, repo_path: str, name: str, email: str) -> dict:
+        """ Menyimpan konfigurasi user.name dan user.email secara lokal pada repository """
+        valid, norm_path, err_key = self._validate_git_repo_path(repo_path)
+        if not valid:
+            return {"status": "error", "message": err_key}
+
+        clean_name = name.strip() if isinstance(name, str) else ""
+        clean_email = email.strip() if isinstance(email, str) else ""
+        if not clean_name and not clean_email:
+            return {"status": "error", "message": MSG_MISSING_GIT_IDENTITY}
+
+        git_exe = self._get_git_exe()
+        try:
+            cflags = get_silent_flags()
+            for key, value in (("user.name", clean_name), ("user.email", clean_email)):
+                if not value:
+                    continue
+                res = subprocess.run(
+                    [git_exe, "-C", norm_path, "config", "--local", "--", key, value],
+                    capture_output=True, text=True, creationflags=cflags, timeout=5
+                )
+                if isinstance(res.returncode, int) and res.returncode != 0:
+                    err_detail = (res.stderr or res.stdout or f"exit code {res.returncode}").strip()
+                    return self._repo_config_error(err_detail)
+            self._log(MSG_REPO_CONFIG_UPDATED, "success")
+            return {"status": "success", "message": MSG_REPO_CONFIG_UPDATED}
+        except Exception as e:
+            return self._repo_config_error(str(e))
+
+    def reset_repo_git_config(self, repo_path: str) -> dict:
+        """ Menghapus override user.name dan user.email lokal agar kembali mengikuti global """
+        valid, norm_path, err_key = self._validate_git_repo_path(repo_path)
+        if not valid:
+            return {"status": "error", "message": err_key}
+
+        git_exe = self._get_git_exe()
+        try:
+            cflags = get_silent_flags()
+            for key in ("user.name", "user.email"):
+                res = subprocess.run(
+                    [git_exe, "-C", norm_path, "config", "--local", "--unset", "--", key],
+                    capture_output=True, text=True, creationflags=cflags, timeout=5
+                )
+                if isinstance(res.returncode, int) and res.returncode not in (0, 5):
+                    err_detail = (res.stderr or res.stdout or f"exit code {res.returncode}").strip()
+                    return self._repo_config_error(err_detail)
+            self._log(MSG_REPO_CONFIG_RESET, "success")
+            return {"status": "success", "message": MSG_REPO_CONFIG_RESET}
+        except Exception as e:
+            return self._repo_config_error(str(e))
+
+    def list_local_git_repos(self) -> dict:
+        """ Memindai folder www/ untuk menemukan repository Git dan konfigurasi identitasnya """
+        www_dir = os.path.join(self.root_dir, "www")
+        if not os.path.isdir(www_dir):
+            return {"status": "success", "repos": []}
+
+        git_exe = self._get_git_exe()
+        try:
+            entries = sorted(os.listdir(www_dir))
+            repo_entries = []
+            for entry in entries:
+                entry_path = os.path.join(www_dir, entry)
+                valid, norm_path, _ = self._validate_git_repo_path(entry_path)
+                if valid:
+                    repo_entries.append((entry, norm_path))
+
+            if not repo_entries:
+                return {"status": "success", "repos": []}
+
+            global_name, global_email = self._read_git_config_scope(git_exe, ["--global"])
+            repos = []
+            for entry, norm_path in repo_entries:
+                local_name, local_email = self._read_git_config_scope(git_exe, ["-C", norm_path, "--local"])
+                repos.append({
+                    "name": entry,
+                    "path": norm_path,
+                    "remote_url": self._extract_repo_remote_url(norm_path),
+                    **self._build_repo_identity_payload(
+                        local_name, local_email, global_name, global_email
+                    ),
+                })
+            return {"status": "success", "repos": repos}
+        except Exception as e:
+            return {"status": "error", "message": MSG_REPO_CONFIG_ERROR, "args": {"e": str(e)}}
 
     # ==========================================
     # MANAJEMEN AKUN & PROFIL GIT
