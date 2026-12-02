@@ -118,3 +118,28 @@ def test_save_settings_persists_ai_doc_model_and_resets_on_provider_change(mock_
     written_changed = mock_write_json.call_args[0][1]
     assert written_changed['ai_provider'] == 'gemini'
     assert written_changed['ai_doc_model'] == ''
+
+
+@patch('core.services.settings.read_json')
+def test_get_settings_includes_default_sidebar_density(mock_read_json, settings_manager):
+    mock_read_json.return_value = {}
+    res_default = settings_manager.get_settings()
+    assert res_default['status'] == 'success'
+    assert res_default['data']['sidebar_density'] == 'normal'
+
+    mock_read_json.return_value = {"sidebar_density": "invalid"}
+    res_invalid = settings_manager.get_settings()
+    assert res_invalid['status'] == 'success'
+    assert res_invalid['data']['sidebar_density'] == 'normal'
+
+
+@patch('core.services.settings.write_json', return_value=True)
+@patch('core.services.settings.read_json', return_value={})
+def test_save_settings_normalizes_sidebar_density(mock_read_json, mock_write_json, settings_manager):
+    res_compact = settings_manager.save_settings({"sidebar_density": "compact"})
+    assert res_compact['status'] == 'success'
+    assert mock_write_json.call_args[0][1]['sidebar_density'] == 'compact'
+
+    res_invalid = settings_manager.save_settings({"sidebar_density": "invalid"})
+    assert res_invalid['status'] == 'success'
+    assert mock_write_json.call_args[0][1]['sidebar_density'] == 'normal'

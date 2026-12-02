@@ -18,6 +18,10 @@ class SettingsManager:
         self.data_dir = os.path.join(self.root_dir, 'data')
         self.config_path = os.path.join(self.data_dir, 'settings.json')
 
+    @staticmethod
+    def _normalize_sidebar_density(value: Any) -> str:
+        return "compact" if value == "compact" else "normal"
+
     def get_settings(self) -> Dict[str, Any]:
         """
         Membaca pengaturan global aplikasi dari JSON.
@@ -48,7 +52,8 @@ class SettingsManager:
                 "ai_api_key": "",
                 "ai_base_url": "http://localhost:11434/v1",
                 "ai_auto_context": True,
-                "ai_temperature": 0.5
+                "ai_temperature": 0.5,
+                "sidebar_density": "normal"
             }
             
             data = read_json(self.config_path, default_type=dict)
@@ -57,6 +62,7 @@ class SettingsManager:
                 return {"status": "success", "data": default_config}
                 
             merged_data = {**default_config, **data}
+            merged_data["sidebar_density"] = self._normalize_sidebar_density(merged_data.get("sidebar_density"))
             # Auto-migrate model Gemini yang sudah didegradasi/404 oleh Google
             deprecated_gemini = ("gemini-2.0-flash", "gemini-1.5-flash", "gemini-1.5-pro", "gemini-2.5-flash")
             if merged_data.get("ai_provider") == "gemini":
@@ -80,6 +86,7 @@ class SettingsManager:
             # Ambil data lama agar tidak menimpa setting yang tidak diupdate
             current_settings = self.get_settings().get("data", {})
             merged_settings = {**current_settings, **data}
+            merged_settings["sidebar_density"] = self._normalize_sidebar_density(merged_settings.get("sidebar_density"))
 
             # Reset override model MD Viewer jika provider global berganti agar tidak kirim model ID lintas-provider
             prev_provider = str(current_settings.get("ai_provider", "gemini")).lower()
