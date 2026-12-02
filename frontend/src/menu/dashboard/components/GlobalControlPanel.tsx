@@ -363,7 +363,7 @@ export default function GlobalControlPanel() {
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4 z-10 content-start">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5 z-10 content-start">
                 {isGlobalLoading ? (
                     [1, 2, 3].map((item) => (
                         <div
