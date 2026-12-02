@@ -215,7 +215,7 @@ export default function TerminalTabBar({
                     }}
                     className="w-48 glass-overlay rounded-lg shadow-2xl py-1 select-none animate-in fade-in zoom-in-95"
                 >
-                    <div className="px-3 py-1.5 text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                    <div className="px-3 py-1.5 text-xs font-semibold text-slate-400 uppercase tracking-wider">
                         {t('tools.terminal.shell_selector')}
                     </div>
                     {availableShells.map((shell) => (
@@ -238,7 +238,7 @@ export default function TerminalTabBar({
                             </span>
                             <span className="flex-1 font-medium">{shell.name}</span>
                             {shell.is_default && (
-                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-mono">
+                                <span className="text-xs leading-tight whitespace-nowrap px-1.5 py-0.5 rounded bg-primary/10 text-primary font-mono">
                                     default
                                 </span>
                             )}

@@ -100,7 +100,7 @@ function CodeBlock({ inline, className, children, ...props }: CodeBlockProps) {
     if (!inline && (match || codeContent.includes('\n'))) {
         return (
             <div className="my-2.5 rounded-lg overflow-hidden border border-slate-700/60 bg-slate-900 shadow-sm text-xs">
-                <div className="flex items-center justify-between px-3 py-1.5 bg-slate-800/80 border-b border-slate-700/60 text-slate-400 text-[11px] font-mono">
+                <div className="flex items-center justify-between px-3 py-1.5 bg-slate-800/80 border-b border-slate-700/60 text-slate-400 text-xs font-mono">
                     <span>{lang || 'code'}</span>
                     <button
                         type="button"
@@ -198,7 +198,7 @@ function UserChatMessage({ content, context, variant }: UserChatMessageProps) {
                     <button
                         type="button"
                         onClick={() => setShowContext(!showContext)}
-                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700/80 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer text-[11px] font-medium border border-slate-200/80 dark:border-slate-700/60"
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700/80 text-slate-600 dark:text-slate-300 transition-colors cursor-pointer text-xs font-medium border border-slate-200/80 dark:border-slate-700/60"
                     >
                         <span className="material-symbols-outlined text-[14px] text-primary">info</span>
                         <span>{showContext ? t('ai.context_hide', 'Hide Context') : t('ai.context_attached', 'Context Attached')}</span>
@@ -209,7 +209,7 @@ function UserChatMessage({ content, context, variant }: UserChatMessageProps) {
 
                     {showContext && (
                         <div className="mt-2 w-full max-w-full rounded-lg glass-card overflow-hidden shadow-xs text-left animate-in fade-in duration-150 box-border">
-                            <div className="px-3 py-1.5 bg-slate-100/90 dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700/60 flex items-center justify-between text-[11px]">
+                            <div className="px-3 py-1.5 bg-slate-100/90 dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700/60 flex items-center justify-between text-xs">
                                 <div className="flex items-center gap-1.5 font-medium text-slate-700 dark:text-slate-200">
                                     <span className="material-symbols-outlined text-[14px] text-primary">terminal</span>
                                     <span>{t('ai.context_title', 'Attached Server Context')}</span>
@@ -217,7 +217,7 @@ function UserChatMessage({ content, context, variant }: UserChatMessageProps) {
                                 <button
                                     type="button"
                                     onClick={() => handleCopyContext(context)}
-                                    className="flex items-center gap-1 text-[10px] text-slate-500 hover:text-primary transition-colors cursor-pointer"
+                                    className="flex items-center gap-1 text-xs text-slate-500 hover:text-primary transition-colors cursor-pointer"
                                     title={t('ai.copy_context', 'Copy Context')}
                                 >
                                     <span className="material-symbols-outlined text-[13px]">
@@ -226,7 +226,7 @@ function UserChatMessage({ content, context, variant }: UserChatMessageProps) {
                                     <span>{isContextCopied ? t('ai.copied', 'Copied!') : t('ai.copy', 'Copy')}</span>
                                 </button>
                             </div>
-                            <pre className="p-3 text-[10px] font-mono text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-all leading-relaxed max-h-44 overflow-y-auto overflow-x-auto select-text m-0 box-border">
+                            <pre className="p-3 text-xs font-mono text-slate-700 dark:text-slate-300 whitespace-pre-wrap break-all leading-relaxed max-h-44 overflow-y-auto overflow-x-auto select-text m-0 box-border">
                                 <code>{context}</code>
                             </pre>
                         </div>
@@ -282,7 +282,7 @@ function AssistantChatMessage({ message, isStreaming, variant }: AssistantChatMe
                         <button
                             type="button"
                             onClick={() => handleCopyMessage(cleanContent)}
-                            className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded hover:bg-slate-100 dark:hover:bg-slate-700/60 flex items-center gap-1 cursor-pointer text-[11px]"
+                            className="absolute top-2 right-2 opacity-0 group-hover:opacity-100 transition-opacity p-1 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 rounded hover:bg-slate-100 dark:hover:bg-slate-700/60 flex items-center gap-1 cursor-pointer text-xs"
                             title={isMessageCopied ? t('ai.copied', 'Copied!') : t('ai.copy', 'Copy')}
                             aria-label={isMessageCopied ? t('ai.copied', 'Copied!') : t('ai.copy', 'Copy')}
                         >
@@ -290,7 +290,7 @@ function AssistantChatMessage({ message, isStreaming, variant }: AssistantChatMe
                                 {isMessageCopied ? 'check' : 'content_copy'}
                             </span>
                             {isMessageCopied && (
-                                <span className="text-[10px] text-emerald-500 font-medium">
+                                <span className="text-xs text-emerald-500 font-medium">
                                     {t('ai.copied', 'Copied!')}
                                 </span>
                             )}
@@ -320,7 +320,7 @@ function AssistantChatMessage({ message, isStreaming, variant }: AssistantChatMe
                     {!message.error && actions.length > 0 && (
                         <div className="mt-2.5 flex flex-col gap-2">
                             {actions.length > 1 && (
-                                <div className="flex items-center gap-1.5 px-1 text-slate-500 dark:text-slate-400 text-[11px] font-medium">
+                                <div className="flex items-center gap-1.5 px-1 text-slate-500 dark:text-slate-400 text-xs font-medium">
                                     <span className="material-symbols-outlined text-[14px] text-primary">playlist_play</span>
                                     <span>{t('ai.action_multiple_title', 'Proposed System Actions ({{count}})', { count: actions.length })}</span>
                                 </div>
@@ -349,8 +349,8 @@ function AssistantChatMessage({ message, isStreaming, variant }: AssistantChatMe
 
                     {/* Data Source Citations */}
                     {!message.error && message.sources && message.sources.length > 0 && (
-                        <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-700/60 flex flex-wrap items-center gap-1.5 text-[11px]">
-                            <span className="text-slate-400 dark:text-slate-500 font-medium text-[10px] uppercase tracking-wider flex items-center gap-1 mr-0.5">
+                        <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-700/60 flex flex-wrap items-center gap-1.5 text-xs">
+                            <span className="text-slate-400 dark:text-slate-500 font-medium text-xs uppercase tracking-wider flex items-center gap-1 mr-0.5">
                                 <span className="material-symbols-outlined text-[12px] text-primary">menu_book</span>
                                 {t('ai.sources_label', 'Sources')}:
                             </span>
@@ -359,7 +359,7 @@ function AssistantChatMessage({ message, isStreaming, variant }: AssistantChatMe
                                 return (
                                     <span
                                         key={`${src.type}_${idx}`}
-                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700/60 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-600/60 text-[10.5px] font-medium shadow-2xs hover:border-primary/50 transition-colors"
+                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-700/60 text-slate-700 dark:text-slate-200 border border-slate-200/80 dark:border-slate-600/60 text-xs leading-tight font-medium shadow-2xs hover:border-primary/50 transition-colors"
                                         title={src.label}
                                     >
                                         <span className="material-symbols-outlined text-[11px] text-primary shrink-0">{iconName}</span>
@@ -373,7 +373,7 @@ function AssistantChatMessage({ message, isStreaming, variant }: AssistantChatMe
 
                 {/* Subtitle / Model Label if present */}
                 {message.model && (
-                    <div className="mt-1 flex items-center gap-2 text-[10px] text-slate-400/80 pl-1 font-mono">
+                    <div className="mt-1 flex items-center gap-2 text-xs text-slate-400/80 pl-1 font-mono">
                         {message.model}
                     </div>
                 )}

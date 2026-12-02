@@ -97,7 +97,7 @@ export default function RuntimeTable({
                             <button
                                 type="button"
                                 onClick={() => onUpdate?.(updateAvailable, item.version)}
-                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-500 border border-amber-500/20 hover:bg-amber-500/20 transition-colors"
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs leading-tight whitespace-nowrap font-bold uppercase tracking-wider bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-500 border border-amber-500/20 hover:bg-amber-500/20 transition-colors"
                                 title={t('ui.update.update_to_target', { version: updateAvailable })}
                                 aria-label={t('ui.update.update_to_target', { version: updateAvailable })}
                             >

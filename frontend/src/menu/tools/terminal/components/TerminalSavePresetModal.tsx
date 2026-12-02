@@ -185,7 +185,7 @@ export default function TerminalSavePresetModal({
                                         {effectiveDetectedCwd}
                                     </span>
                                 </div>
-                                <span className="text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-sans font-semibold shrink-0 flex items-center gap-1">
+                                <span className="text-xs leading-tight whitespace-nowrap px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-sans font-semibold shrink-0 flex items-center gap-1">
                                     <span aria-hidden="true" className="material-symbols-outlined text-[12px]">my_location</span>
                                     {t("tools.terminal.detected_path_badge")}
                                 </span>
@@ -211,7 +211,7 @@ export default function TerminalSavePresetModal({
                                     </button>
                                 </div>
                                 {isHistoryPreviewOpen && (
-                                    <pre className="max-h-36 overflow-y-auto p-2.5 rounded-lg bg-black/85 text-emerald-400 font-mono text-[11px] whitespace-pre-wrap select-all leading-relaxed border border-slate-800">
+                                    <pre className="max-h-36 overflow-y-auto p-2.5 rounded-lg bg-black/85 text-emerald-400 font-mono text-xs whitespace-pre-wrap select-all leading-relaxed border border-slate-800">
                                         {activeHistoryBuffer}
                                     </pre>
                                 )}
@@ -307,17 +307,17 @@ export default function TerminalSavePresetModal({
                                             <span className="font-medium text-slate-800 dark:text-slate-200 truncate">
                                                 {idx + 1}. {tab.title}
                                             </span>
-                                            <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-500 font-mono uppercase font-semibold">
+                                            <span className="text-xs leading-tight whitespace-nowrap px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700 text-slate-500 font-mono uppercase font-semibold">
                                                 {tab.shell_id}
                                             </span>
                                         </div>
                                         <div className="flex items-center gap-2 shrink-0">
                                             {allTabsHistory?.[tab.id] ? (
-                                                <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-mono">
+                                                <span className="text-xs leading-tight whitespace-nowrap px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-mono">
                                                     log OK
                                                 </span>
                                             ) : null}
-                                            <span className="text-[10px] text-slate-400 font-mono truncate max-w-[120px]">
+                                            <span className="text-xs text-slate-400 font-mono truncate max-w-[120px]">
                                                 {tab.lastCwd || tab.cwd || "~"}
                                             </span>
                                         </div>

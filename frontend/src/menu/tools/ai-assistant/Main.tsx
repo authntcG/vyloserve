@@ -247,7 +247,7 @@ export default function AiAssistantMain({ isActive = true }: AiAssistantMainProp
 
                                 {/* QUICK PROMPT SUGGESTIONS */}
                                 <div className="w-full flex flex-col gap-2.5 pt-2">
-                                    <div className="text-[11px] font-semibold uppercase tracking-wider text-slate-400 text-left px-0.5">
+                                    <div className="text-xs font-semibold uppercase tracking-wider text-slate-400 text-left px-0.5">
                                         {t('ai.quick_prompts', 'Quick Questions')}
                                     </div>
                                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 w-full">

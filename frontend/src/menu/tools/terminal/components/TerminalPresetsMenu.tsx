@@ -125,17 +125,17 @@ export default function TerminalPresetsMenu({
                 >
                     {/* Header */}
                     <div className="px-3 pb-2 border-b border-slate-200 dark:border-slate-700/80 flex items-center justify-between">
-                        <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider">
+                        <span className="text-xs font-bold text-slate-700 dark:text-slate-200 uppercase tracking-wider">
                             {t("tools.terminal.saved_sessions_btn")}
                         </span>
-                        <span className="text-[10px] text-slate-400 font-mono">
+                        <span className="text-xs text-slate-400 font-mono">
                             {presets.length} P · {workspaces.length} W
                         </span>
                     </div>
 
                     {/* Section 1: Saved Tabs */}
                     <div className="py-1">
-                        <div className="px-3 py-1 text-[10px] font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                        <div className="px-3 py-1 text-xs font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1">
                             <span className="material-symbols-outlined text-[13px]">terminal</span>
                             {t("tools.terminal.saved_tabs_title")}
                         </div>
@@ -169,7 +169,7 @@ export default function TerminalPresetsMenu({
                                                 <div className="font-medium text-slate-800 dark:text-slate-200 truncate">
                                                     {preset.name}
                                                 </div>
-                                                <div className="text-[10px] text-slate-400 font-mono truncate">
+                                                <div className="text-xs text-slate-400 font-mono truncate">
                                                     {preset.lastCwd || preset.cwd || "~"}
                                                 </div>
                                             </div>
@@ -207,7 +207,7 @@ export default function TerminalPresetsMenu({
 
                     {/* Section 2: Tab Groups */}
                     <div className="py-1 border-t border-slate-200 dark:border-slate-700/80">
-                        <div className="px-3 py-1 text-[10px] font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                        <div className="px-3 py-1 text-xs font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1">
                             <span className="material-symbols-outlined text-[13px]">view_quilt</span>
                             {t("tools.terminal.tab_groups_title")}
                         </div>
@@ -239,7 +239,7 @@ export default function TerminalPresetsMenu({
                                                 <div className="font-medium text-slate-800 dark:text-slate-200 truncate">
                                                     {ws.name}
                                                 </div>
-                                                <div className="text-[10px] text-slate-400 font-mono">
+                                                <div className="text-xs text-slate-400 font-mono">
                                                     {ws.tabs.length} tabs
                                                 </div>
                                             </div>

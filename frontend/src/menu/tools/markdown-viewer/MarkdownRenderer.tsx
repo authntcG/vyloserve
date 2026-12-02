@@ -483,7 +483,7 @@ const MarkdownPre = memo(function MarkdownPre({ children, ...props }: MarkdownPr
                 }`}
             >
                 <div className={`flex items-center justify-between ${isCompact ? 'px-2.5 py-1' : 'px-3.5 py-1.5'} border-b border-slate-800 bg-slate-950/70 text-xs text-slate-400 select-none`}>
-                    <span className="font-mono uppercase font-semibold text-[10px] tracking-wider text-slate-300">
+                    <span className="font-mono uppercase font-semibold text-xs tracking-wider text-slate-300">
                         {lang || 'code'}
                     </span>
                     <button
@@ -496,13 +496,13 @@ const MarkdownPre = memo(function MarkdownPre({ children, ...props }: MarkdownPr
                         <span className="material-symbols-outlined text-[14px]">
                             {copied ? 'check' : 'content_copy'}
                         </span>
-                        <span className="text-[10px] font-medium">
+                        <span className="text-xs font-medium">
                             {copied ? t('tools.docs_reader.copied') : t('tools.docs_reader.copy_code')}
                         </span>
                     </button>
                 </div>
                 <pre
-                    className={`!m-0 ${isCompact ? 'p-2.5 text-[11px]' : 'p-4 text-xs'} overflow-x-auto font-mono text-slate-100 leading-relaxed bg-transparent`}
+                    className={`!m-0 ${isCompact ? 'p-2.5' : 'p-4'} text-xs overflow-x-auto font-mono text-slate-100 leading-relaxed bg-transparent`}
                     {...props}
                 >
                     {children}

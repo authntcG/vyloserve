@@ -162,7 +162,7 @@ export default function PortManagerMain() {
             :{item.port}
           </span>
           <span
-            className={`text-[10px] font-semibold px-1.5 py-0.5 rounded border ${
+            className={`text-xs leading-tight whitespace-nowrap font-semibold px-1.5 py-0.5 rounded border ${
               item.protocol === 'TCP'
                 ? 'bg-primary/10 dark:bg-primary/20 text-primary border-primary/20'
                 : 'bg-purple-500/10 dark:bg-purple-500/20 text-purple-600 dark:text-purple-400 border-purple-500/20'
@@ -190,7 +190,7 @@ export default function PortManagerMain() {
           </div>
           {item.exe_path && (
             <span
-              className="text-[11px] text-slate-400 dark:text-slate-500 truncate max-w-md font-mono"
+              className="text-xs text-slate-400 dark:text-slate-500 truncate max-w-md font-mono"
               title={item.exe_path}
             >
               {item.exe_path}
@@ -209,14 +209,14 @@ export default function PortManagerMain() {
         }
         if (item.is_protected) {
           return (
-            <span className="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-medium">
+            <span className="inline-flex items-center gap-1 text-xs leading-tight whitespace-nowrap px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 font-medium">
               <span className="material-symbols-outlined text-[13px]">shield</span>
               {t('tools.port_manager.badge_system', 'System')}
             </span>
           );
         }
         return (
-          <span className="inline-flex items-center text-[11px] px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400">
+          <span className="inline-flex items-center text-xs leading-tight whitespace-nowrap px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400">
             {t('tools.port_manager.badge_user_process', 'User Process')}
           </span>
         );
@@ -385,7 +385,7 @@ export default function PortManagerMain() {
               {killTarget.exe_path && (
                 <div className="flex flex-col gap-0.5 mt-1 pt-1 border-t border-slate-200/60 dark:border-slate-700/60">
                   <span className="text-slate-500">{t('tools.port_manager.label_path', 'Path')}:</span>
-                  <span className="font-mono text-[11px] text-slate-600 dark:text-slate-400 break-all">
+                  <span className="font-mono text-xs text-slate-600 dark:text-slate-400 break-all">
                     {killTarget.exe_path}
                   </span>
                 </div>

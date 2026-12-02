@@ -30,7 +30,7 @@ export default function DocTocPanel({
                 <span className="text-xs font-semibold text-primary uppercase tracking-wider flex items-center gap-1.5">
                     <span className="material-symbols-outlined text-[15px]">toc</span>
                     {t('tools.docs_reader.table_of_contents')}
-                    <span className="px-1.5 py-0.5 rounded-full text-[10px] font-mono bg-primary/15 text-primary">
+                    <span className="px-1.5 py-0.5 rounded-full text-xs leading-tight whitespace-nowrap font-mono bg-primary/15 text-primary">
                         {filteredHeadings.length === totalHeadings ? totalHeadings : `${filteredHeadings.length}/${totalHeadings}`}
                     </span>
                 </span>
@@ -91,7 +91,7 @@ export default function DocTocPanel({
                             style={{ paddingLeft: `${(h.level - 1) * 14 + 8}px` }}
                         >
                             <span className="truncate">{h.text}</span>
-                            <span className={`text-[10px] font-mono px-1.5 py-0.5 rounded group-hover:text-primary shrink-0 ml-2 ${
+                            <span className={`text-xs leading-tight whitespace-nowrap font-mono px-1.5 py-0.5 rounded group-hover:text-primary shrink-0 ml-2 ${
                                 isReaderDark ? 'bg-slate-800 text-slate-400' : 'bg-slate-200/50 text-slate-400'
                             }`}>
                                 H{h.level}

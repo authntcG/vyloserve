@@ -181,7 +181,7 @@ function PrivacyGuardScreen({ onOpenPrivacyModal }: PrivacyGuardScreenProps) {
                 <span className="font-semibold text-xs text-slate-800 dark:text-slate-200">
                     {t('tools.docs_reader.privacy_status_off')}
                 </span>
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                     {t('tools.docs_reader.privacy_warning')}
                 </p>
             </div>
@@ -264,7 +264,7 @@ function DocSummaryTabView({
             {!summary && isSummaryLoading && (
                 <div className="flex flex-col gap-2.5">
                     <div className="flex items-center justify-between pb-1 border-b border-slate-100 dark:border-slate-800">
-                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">
+                        <span className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">
                             {t('tools.docs_reader.summary_generating')}
                         </span>
                         <Button
@@ -292,7 +292,7 @@ function DocSummaryTabView({
             {Boolean(summary) && (
                 <div className="flex flex-col gap-2.5">
                     <div className="flex items-center justify-between pb-1 border-b border-slate-100 dark:border-slate-800">
-                        <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">
+                        <span className="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">
                             {isSummaryLoading
                                 ? t('tools.docs_reader.summary_generating')
                                 : t('tools.docs_reader.tab_summary')}
@@ -430,7 +430,7 @@ function DocQaTabView({
                                         <div className="relative px-3 py-2.5 rounded-2xl rounded-tl-xs bg-white dark:bg-slate-800/95 border border-slate-200 dark:border-slate-700/70 text-slate-800 dark:text-slate-100 text-xs shadow-xs leading-relaxed min-w-0 max-w-full overflow-hidden break-words">
                                             <MarkdownRenderer isCompact content={cleanContent} rootPath={docPath || ''} readerTheme={readerTheme} />
                                             {references.length > 0 && (
-                                                <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-700/60 flex flex-wrap items-center gap-1.5 text-[11px]">
+                                                <div className="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-700/60 flex flex-wrap items-center gap-1.5 text-xs">
                                                     <div className="flex items-center gap-1 text-slate-400 font-medium">
                                                         <span className="material-symbols-outlined text-[13px] text-primary">menu_book</span>
                                                         <span>{t('tools.docs_reader.references')}:</span>
@@ -442,7 +442,7 @@ function DocQaTabView({
                                                                 key={ref}
                                                                 type="button"
                                                                 onClick={() => onOpenFile?.(resolvedPath)}
-                                                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700/70 hover:bg-primary/10 hover:text-primary dark:hover:bg-primary/20 text-slate-700 dark:text-slate-200 font-mono text-[10px] transition-colors cursor-pointer"
+                                                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-700/70 hover:bg-primary/10 hover:text-primary dark:hover:bg-primary/20 text-slate-700 dark:text-slate-200 font-mono text-xs leading-tight transition-colors cursor-pointer"
                                                                 title={t('tools.docs_reader.cited_file', { file: ref })}
                                                                 aria-label={t('tools.docs_reader.cited_file', { file: ref })}
                                                             >
@@ -788,12 +788,12 @@ const DocAiDrawer = memo(function DocAiDrawer({
                         {t('tools.docs_reader.ai_copilot')}
                     </span>
                     {isLocal ? (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400 border border-emerald-500/20 dark:border-emerald-500/30 shrink-0">
+                        <span className="inline-flex items-center gap-1 text-xs leading-tight whitespace-nowrap font-medium px-1.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400 border border-emerald-500/20 dark:border-emerald-500/30 shrink-0">
                             <span className="material-symbols-outlined text-[11px]">verified_user</span>
                             <span>{t('tools.docs_reader.privacy_local_badge')}</span>
                         </span>
                     ) : (
-                        <span className="inline-flex items-center gap-1 text-[10px] font-medium px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-500 border border-amber-500/20 dark:border-amber-500/30 shrink-0">
+                        <span className="inline-flex items-center gap-1 text-xs leading-tight whitespace-nowrap font-medium px-1.5 py-0.5 rounded-full bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-500 border border-amber-500/20 dark:border-amber-500/30 shrink-0">
                             <span className="material-symbols-outlined text-[11px]">cloud</span>
                             <span>{effectiveProvider ? effectiveProvider.toUpperCase() : t('tools.docs_reader.provider_cloud', 'Cloud')}</span>
                         </span>
@@ -866,7 +866,7 @@ const DocAiDrawer = memo(function DocAiDrawer({
                             <button
                                 type="button"
                                 onClick={() => setActiveTab('summary')}
-                                className={`px-2 py-1 rounded-md text-[11px] sm:text-xs font-medium transition-all flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer ${
+                                className={`px-2 py-1 rounded-md text-xs font-medium transition-all flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer ${
                                     activeTab === 'summary'
                                         ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs'
                                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -878,7 +878,7 @@ const DocAiDrawer = memo(function DocAiDrawer({
                             <button
                                 type="button"
                                 onClick={() => setActiveTab('qa')}
-                                className={`px-2 py-1 rounded-md text-[11px] sm:text-xs font-medium transition-all flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer ${
+                                className={`px-2 py-1 rounded-md text-xs font-medium transition-all flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer ${
                                     activeTab === 'qa'
                                         ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-xs'
                                         : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
@@ -899,7 +899,7 @@ const DocAiDrawer = memo(function DocAiDrawer({
                                             onClick={handleStopGeneration}
                                             title={t('tools.docs_reader.stop_generating')}
                                             aria-label={t('tools.docs_reader.stop_generating')}
-                                            className="text-[11px] text-red-500 hover:text-red-600 dark:text-red-400 flex items-center gap-1 font-medium px-2 py-0.5 rounded hover:bg-red-50 dark:hover:bg-red-950/40 whitespace-nowrap transition-colors cursor-pointer"
+                                            className="text-xs text-red-500 hover:text-red-600 dark:text-red-400 flex items-center gap-1 font-medium px-2 py-0.5 rounded hover:bg-red-50 dark:hover:bg-red-950/40 whitespace-nowrap transition-colors cursor-pointer"
                                         >
                                             <span aria-hidden="true" className="material-symbols-outlined text-[13px]">stop_circle</span>
                                             <span>{t('tools.docs_reader.stop_generating')}</span>
@@ -911,7 +911,7 @@ const DocAiDrawer = memo(function DocAiDrawer({
                                                 onClick={handleClearChat}
                                                 title={t('tools.docs_reader.clear_chat')}
                                                 aria-label={t('tools.docs_reader.clear_chat')}
-                                                className="text-[11px] text-slate-400 hover:text-red-500 dark:hover:text-red-400 flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap transition-colors cursor-pointer"
+                                                className="text-xs text-slate-400 hover:text-red-500 dark:hover:text-red-400 flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap transition-colors cursor-pointer"
                                             >
                                                 <span aria-hidden="true" className="material-symbols-outlined text-[13px]">delete_sweep</span>
                                                 <span>{t('tools.docs_reader.clear_chat')}</span>

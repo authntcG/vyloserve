@@ -64,7 +64,7 @@ const PrivacyConsentModal = memo(function PrivacyConsentModal({
                     <div className="flex items-center gap-2 p-2.5 rounded-lg glass-card text-xs">
                         <span className="material-symbols-outlined text-[18px] text-primary shrink-0">folder</span>
                         <div className="flex flex-col min-w-0">
-                            <span className="text-[10px] text-slate-500 font-medium">
+                            <span className="text-xs text-slate-500 font-medium">
                                 {t('tools.docs_reader.privacy_folder_target', { path: '' }).split(':')[0]}:
                             </span>
                             <span className="font-mono text-slate-700 dark:text-slate-300 truncate">

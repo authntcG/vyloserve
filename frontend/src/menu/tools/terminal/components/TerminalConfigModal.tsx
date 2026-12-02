@@ -363,7 +363,7 @@ export default function TerminalConfigModal({
 
                         {/* 2. Quick Presets */}
                         <div className="flex items-center gap-2 pb-1 border-b border-slate-200 dark:border-slate-800">
-                            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                            <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                                 Presets:
                             </span>
                             <button
@@ -419,7 +419,7 @@ export default function TerminalConfigModal({
                                                     <span className="font-semibold text-slate-800 dark:text-slate-200 text-xs">
                                                         {item.name}
                                                     </span>
-                                                    <span className="text-[10px] text-slate-400 font-mono truncate max-w-[150px]">
+                                                    <span className="text-xs text-slate-400 font-mono truncate max-w-[150px]">
                                                         {selectedValue === "os" ? item.os_path || "OS Default" : "VyloServe Managed"}
                                                     </span>
                                                 </div>
@@ -459,7 +459,7 @@ export default function TerminalConfigModal({
                                                 </select>
 
                                                 {isCustomValue && (
-                                                    <span className="px-1.5 py-0.5 text-[9px] font-bold rounded bg-amber-500/20 text-amber-500 dark:text-amber-400 shrink-0">
+                                                    <span className="px-1.5 py-0.5 text-xs leading-tight whitespace-nowrap font-bold rounded bg-amber-500/20 text-amber-500 dark:text-amber-400 shrink-0">
                                                         MOD
                                                     </span>
                                                 )}

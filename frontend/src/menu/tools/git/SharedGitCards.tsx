@@ -116,7 +116,7 @@ function ProjectVisibilityBadge({ visibility }: { readonly visibility: SharedGit
     const { t } = useTranslation();
     if (visibility === 'private') {
         return (
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20 flex items-center gap-1">
+            <span className="px-2 py-0.5 rounded-full text-xs leading-tight whitespace-nowrap font-semibold bg-red-500/10 text-red-600 dark:text-red-400 border border-red-500/20 flex items-center gap-1">
                 <span className="material-symbols-outlined text-[12px]">lock</span>
                 {t('tools.git.visibility_private')}
             </span>
@@ -124,14 +124,14 @@ function ProjectVisibilityBadge({ visibility }: { readonly visibility: SharedGit
     }
     if (visibility === 'public') {
         return (
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
+            <span className="px-2 py-0.5 rounded-full text-xs leading-tight whitespace-nowrap font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 flex items-center gap-1">
                 <span className="material-symbols-outlined text-[12px]">public</span>
                 {t('tools.git.visibility_public')}
             </span>
         );
     }
     return (
-        <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 flex items-center gap-1">
+        <span className="px-2 py-0.5 rounded-full text-xs leading-tight whitespace-nowrap font-semibold bg-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/20 flex items-center gap-1">
             <span className="material-symbols-outlined text-[12px]">shield</span>
             {t('tools.git.visibility_internal')}
         </span>
@@ -215,18 +215,18 @@ export function SharedAccountsCard({
                                                 <span className="text-xs text-slate-500 truncate">{acc.secondaryTitle}</span>
                                             )}
                                             {acc.isDefault && (
-                                                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                                                <span className="px-2 py-0.5 rounded-full text-xs leading-tight whitespace-nowrap font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                                                     {defaultBadgeLabel}
                                                 </span>
                                             )}
                                             {acc.isPushActive && (
-                                                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-primary/10 text-primary dark:bg-primary/20 border border-primary/20">
+                                                <span className="px-2 py-0.5 rounded-full text-xs leading-tight whitespace-nowrap font-semibold bg-primary/10 text-primary dark:bg-primary/20 border border-primary/20">
                                                     {activePushBadgeLabel}
                                                 </span>
                                             )}
                                             {acc.requiresVpn && (
                                                 <span
-                                                    className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border flex items-center gap-1 ${
+                                                    className={`px-2 py-0.5 rounded-full text-xs leading-tight whitespace-nowrap font-semibold border flex items-center gap-1 ${
                                                         acc.vpnReachable
                                                             ? 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20'
                                                             : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
@@ -246,10 +246,10 @@ export function SharedAccountsCard({
                                             ))}
                                         </div>
                                         <div className="flex items-center gap-2 mt-1.5">
-                                            <span className="px-1.5 py-0.5 rounded text-[10px] uppercase font-mono bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                                            <span className="px-1.5 py-0.5 rounded text-xs leading-tight whitespace-nowrap uppercase font-mono bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
                                                 {acc.protocolChip}
                                             </span>
-                                            <span className="px-1.5 py-0.5 rounded text-[10px] uppercase font-mono bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                                            <span className="px-1.5 py-0.5 rounded text-xs leading-tight whitespace-nowrap uppercase font-mono bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
                                                 {acc.authChip}
                                             </span>
                                         </div>
@@ -440,7 +440,7 @@ export function SharedAssignedProjectsCard({
                                             </span>
                                             <ProjectVisibilityBadge visibility={p.visibility} />
                                             {p.source === 'local' && (
-                                                <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-primary/10 text-primary dark:bg-primary/20 border border-primary/20">
+                                                <span className="px-1.5 py-0.5 rounded text-xs leading-tight whitespace-nowrap font-medium bg-primary/10 text-primary dark:bg-primary/20 border border-primary/20">
                                                     {t('tools.git.source_local', 'Local')}
                                                 </span>
                                             )}

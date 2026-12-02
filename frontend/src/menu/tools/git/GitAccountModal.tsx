@@ -294,7 +294,7 @@ export default function GitAccountModal({ isOpen, onClose, editingAccount }: Git
                                 <button
                                     type="button"
                                     onClick={handleOpenTokenUrl}
-                                    className="text-[11px] text-primary hover:underline flex items-center gap-1 font-medium"
+                                    className="text-xs text-primary hover:underline flex items-center gap-1 font-medium"
                                 >
                                     <span className="material-symbols-outlined text-[14px]">open_in_new</span>
                                     {endpoint.toLowerCase().includes('github.com')
@@ -324,7 +324,7 @@ export default function GitAccountModal({ isOpen, onClose, editingAccount }: Git
                             </button>
                         </div>
                         {editingAccount && (
-                            <span className="text-[11px] text-slate-500">
+                            <span className="text-xs text-slate-500">
                                 {t('tools.git.token_optional_hint')}
                             </span>
                         )}
@@ -392,7 +392,7 @@ export default function GitAccountModal({ isOpen, onClose, editingAccount }: Git
                             {t('tools.git.requires_vpn_label')}
                         </label>
                     </div>
-                    <span className="text-[11px] text-slate-500 pl-6">
+                    <span className="text-xs text-slate-500 pl-6">
                         {t('tools.git.requires_vpn_desc')}
                     </span>
                 </div>

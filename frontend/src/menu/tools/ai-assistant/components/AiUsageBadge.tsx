@@ -108,7 +108,7 @@ export default function AiUsageBadge({ compact = false, className = '' }: AiUsag
                             <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
                                 {t('ai.token_usage', 'Token Usage')}
                             </span>
-                            <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
+                            <span className="text-xs leading-tight whitespace-nowrap uppercase font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                                 {activeProvider}
                             </span>
                         </div>
@@ -148,7 +148,7 @@ export default function AiUsageBadge({ compact = false, className = '' }: AiUsag
                                     {todayTokens.toLocaleString()} {t('ai.tokens', 'Tokens')}
                                 </span>
                             </div>
-                            <div className="flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                            <div className="flex justify-between text-xs text-slate-500 dark:text-slate-400">
                                 <span>{t('ai.requests_count', { count: todayRequests })}</span>
                                 <span>
                                     {usageStats?.today?.prompt_tokens?.toLocaleString() || 0} in / {usageStats?.today?.completion_tokens?.toLocaleString() || 0} out
@@ -166,7 +166,7 @@ export default function AiUsageBadge({ compact = false, className = '' }: AiUsag
                                     {weekTokens.toLocaleString()} {t('ai.tokens', 'Tokens')}
                                 </span>
                             </div>
-                            <div className="flex justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                            <div className="flex justify-between text-xs text-slate-500 dark:text-slate-400">
                                 <span>{t('ai.requests_count', { count: weekRequests })}</span>
                                 <span>
                                     {usageStats?.week?.prompt_tokens?.toLocaleString() || 0} in / {usageStats?.week?.completion_tokens?.toLocaleString() || 0} out
@@ -176,8 +176,8 @@ export default function AiUsageBadge({ compact = false, className = '' }: AiUsag
 
                         {/* Provider Rate Limits (if present) */}
                         {rateLimits && Object.keys(rateLimits).length > 0 && (
-                            <div className="p-2 rounded-lg bg-slate-100/70 dark:bg-slate-800/70 text-[10px] font-mono text-slate-600 dark:text-slate-400 space-y-0.5">
-                                <div className="font-sans font-semibold text-[11px] text-slate-700 dark:text-slate-300 mb-1">
+                            <div className="p-2 rounded-lg bg-slate-100/70 dark:bg-slate-800/70 text-xs font-mono text-slate-600 dark:text-slate-400 space-y-0.5">
+                                <div className="font-sans font-semibold text-xs text-slate-700 dark:text-slate-300 mb-1">
                                     Provider Quota / Rate Limits
                                 </div>
                                 {Object.entries(rateLimits).slice(0, 3).map(([key, val]) => (

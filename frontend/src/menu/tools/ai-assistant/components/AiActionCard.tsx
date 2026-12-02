@@ -191,11 +191,11 @@ export default function AiActionCard({ action, actionKey, onExecuted }: AiAction
                     </div>
                 </div>
                 <div className="shrink-0 flex items-center gap-1.5">
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-medium uppercase tracking-wider bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-300/60 dark:border-slate-700">
+                    <span className="px-2 py-0.5 rounded-full text-xs leading-tight whitespace-nowrap font-medium uppercase tracking-wider bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-300/60 dark:border-slate-700">
                         {actionLabel}
                     </span>
                     {action.target && action.target !== 'all' && (
-                        <span className="px-1.5 py-0.5 rounded-md font-mono text-[10px] bg-primary/10 dark:bg-primary/20 text-primary border border-primary/20">
+                        <span className="px-1.5 py-0.5 rounded-md font-mono text-xs leading-tight whitespace-nowrap bg-primary/10 dark:bg-primary/20 text-primary border border-primary/20">
                             {action.target}
                         </span>
                     )}
@@ -204,14 +204,14 @@ export default function AiActionCard({ action, actionKey, onExecuted }: AiAction
 
             {/* Action State Feedback */}
             {status === 'success' && (
-                <div className="flex items-center gap-2 p-2 rounded-lg bg-emerald-500/10 dark:bg-emerald-500/20 border border-emerald-500/20 dark:border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-[11px] font-medium">
+                <div className="flex items-center gap-2 p-2 rounded-lg bg-emerald-500/10 dark:bg-emerald-500/20 border border-emerald-500/20 dark:border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs font-medium">
                     <span className="material-symbols-outlined text-[16px]">check_circle</span>
                     <span>{feedbackMessage || t('ai.action_success', 'Action executed successfully.')}</span>
                 </div>
             )}
 
             {status === 'failed' && (
-                <div className="flex flex-col gap-1.5 p-2 rounded-lg bg-rose-500/10 dark:bg-rose-500/20 border border-rose-500/20 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-[11px]">
+                <div className="flex flex-col gap-1.5 p-2 rounded-lg bg-rose-500/10 dark:bg-rose-500/20 border border-rose-500/20 dark:border-rose-500/30 text-rose-700 dark:text-rose-300 text-xs">
                     <div className="flex items-start gap-1.5">
                         <span className="material-symbols-outlined text-[16px] text-rose-600 dark:text-rose-400 shrink-0 mt-0.5">error</span>
                         <span className="font-medium break-all">{feedbackMessage || t('ai.action_failed', 'Action execution failed.')}</span>
@@ -221,7 +221,7 @@ export default function AiActionCard({ action, actionKey, onExecuted }: AiAction
                             variant="danger"
                             size="sm"
                             onClick={handleExecute}
-                            className="px-2 py-1 text-[10.5px]"
+                            className="px-2 py-1 text-xs"
                         >
                             {t('settings.refresh', 'Coba Lagi')}
                         </Button>
@@ -230,7 +230,7 @@ export default function AiActionCard({ action, actionKey, onExecuted }: AiAction
             )}
 
             {status === 'cancelled' && (
-                <div className="flex items-center gap-1.5 p-1.5 rounded-lg bg-slate-100/80 dark:bg-white/[0.04] text-slate-500 dark:text-slate-400 text-[11px]">
+                <div className="flex items-center gap-1.5 p-1.5 rounded-lg bg-slate-100/80 dark:bg-white/[0.04] text-slate-500 dark:text-slate-400 text-xs">
                     <span className="material-symbols-outlined text-[15px]">block</span>
                     <span>{t('ai.action_cancelled', 'Action cancelled.')}</span>
                 </div>
@@ -239,7 +239,7 @@ export default function AiActionCard({ action, actionKey, onExecuted }: AiAction
             {/* Confirmation Buttons (Proposed / Executing) */}
             {(status === 'proposed' || status === 'executing') && (
                 <div className="flex items-center justify-between gap-2 pt-0.5">
-                    <span className="text-[11px] text-slate-500 dark:text-slate-400 flex items-center gap-1">
+                    <span className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
                         <span className="material-symbols-outlined text-[13px] text-primary">touch_app</span>
                         <span>{t('ai.action_proposed_title', 'Proposed System Action')}</span>
                     </span>
@@ -249,7 +249,7 @@ export default function AiActionCard({ action, actionKey, onExecuted }: AiAction
                             size="sm"
                             onClick={handleCancel}
                             disabled={status === 'executing'}
-                            className="px-2.5 py-1 text-[11px]"
+                            className="px-2.5 py-1 text-xs"
                         >
                             {t('ai.action_cancel', 'Cancel')}
                         </Button>
@@ -260,7 +260,7 @@ export default function AiActionCard({ action, actionKey, onExecuted }: AiAction
                             loading={status === 'executing'}
                             disabled={status === 'executing'}
                             onClick={handleExecute}
-                            className="px-3 py-1 text-[11px]"
+                            className="px-3 py-1 text-xs"
                         >
                             {status === 'executing'
                                 ? t('ai.action_executing', 'Executing...')

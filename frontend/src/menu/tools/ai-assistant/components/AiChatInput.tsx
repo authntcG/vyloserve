@@ -62,7 +62,7 @@ function AiChatContextBar({
         return (
             <div className="flex flex-wrap items-center justify-between gap-2 px-1">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-200/60 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono text-[11px] border border-slate-200/80 dark:border-slate-700/60 shadow-2xs">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-slate-200/60 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-mono text-xs leading-tight border border-slate-200/80 dark:border-slate-700/60 shadow-2xs">
                         <span className="material-symbols-outlined text-[13px] text-emerald-500">check_circle</span>
                         {t('ai.context_include_status', 'Server Status Attached')}
                     </span>
@@ -70,7 +70,7 @@ function AiChatContextBar({
                     <button
                         type="button"
                         onClick={() => onToggleContext('includeLogs')}
-                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-[11px] font-medium transition-colors cursor-pointer shadow-2xs ${
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-md border text-xs leading-tight font-medium transition-colors cursor-pointer shadow-2xs ${
                             attachedContext.includeLogs
                                 ? 'bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30'
                                 : 'bg-transparent text-slate-400 border-dashed border-slate-300 dark:border-slate-700 hover:text-slate-600 dark:hover:text-slate-300'
@@ -84,7 +84,7 @@ function AiChatContextBar({
                 </div>
 
                 {activeProvider && activeModel && (
-                    <div className="text-[11px] text-slate-400 font-mono flex items-center gap-1">
+                    <div className="text-xs text-slate-400 font-mono flex items-center gap-1">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                         <span>{activeProvider} &bull; {activeModel}</span>
                     </div>
@@ -94,11 +94,11 @@ function AiChatContextBar({
     }
 
     return (
-        <div className="px-0.5 py-0.5 flex items-center gap-1.5 overflow-x-auto text-[11px]">
+        <div className="px-0.5 py-0.5 flex items-center gap-1.5 overflow-x-auto text-xs">
             <button
                 type="button"
                 onClick={() => onToggleContext('includeScreen')}
-                className={`px-2 py-0.5 rounded-md border text-[10px] flex items-center gap-1 shrink-0 transition-colors shadow-2xs cursor-pointer ${
+                className={`px-2 py-0.5 rounded-md border text-xs leading-tight flex items-center gap-1 shrink-0 transition-colors shadow-2xs cursor-pointer ${
                     attachedContext.includeScreen
                         ? 'bg-primary/10 border-primary/30 text-primary font-medium'
                         : 'border-slate-300 dark:border-slate-700/70 text-slate-500 bg-transparent'
@@ -117,7 +117,7 @@ function AiChatContextBar({
             <button
                 type="button"
                 onClick={() => onToggleContext('includeLogs')}
-                className={`px-2 py-0.5 rounded-md border text-[10px] flex items-center gap-1 shrink-0 transition-colors shadow-2xs cursor-pointer ${
+                className={`px-2 py-0.5 rounded-md border text-xs leading-tight flex items-center gap-1 shrink-0 transition-colors shadow-2xs cursor-pointer ${
                     attachedContext.includeLogs
                         ? 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-400 font-medium'
                         : 'border-slate-300 dark:border-slate-700/70 text-slate-500 bg-transparent'

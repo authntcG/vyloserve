@@ -24,7 +24,7 @@ export default function AiSuggestionChips({
             className={`flex flex-col gap-1.5 animate-in fade-in duration-200 ${className}`}
             aria-label={t('ai.suggestions_label', 'Suggested follow-up questions')}
         >
-            <div className="flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400 px-1">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400 px-1">
                 <span className="material-symbols-outlined text-[14px] text-amber-500">lightbulb</span>
                 <span>{t('ai.suggested_questions', 'Suggested follow-ups:')}</span>
             </div>
@@ -37,7 +37,7 @@ export default function AiSuggestionChips({
                         onClick={() => onSelectSuggestion(suggestion)}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700/80 bg-white/90 dark:bg-slate-800/90 hover:bg-primary/5 hover:border-primary/40 dark:hover:bg-primary/10 dark:hover:border-primary/40 text-slate-700 dark:text-slate-200 text-xs font-normal transition-[transform,colors] text-left whitespace-nowrap cursor-pointer shadow-2xs group shrink-0 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
                     >
-                        <span className="text-primary group-hover:scale-110 transition-transform text-[13px]">
+                        <span className="text-primary group-hover:scale-110 transition-transform text-sm">
                             &rsaquo;
                         </span>
                         <span className="truncate max-w-[280px] md:max-w-[360px]">{suggestion}</span>

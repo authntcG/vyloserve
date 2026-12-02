@@ -146,7 +146,7 @@ export default function RuntimePathHub({
                         {ext.path && (
                             <div className="flex items-center gap-1.5 min-w-0">
                                 <span
-                                    className="font-mono text-[11px] text-slate-700 dark:text-slate-300 bg-white/60 dark:bg-white/[0.04] px-2 py-0.5 rounded border border-amber-500/20 truncate"
+                                    className="font-mono text-xs text-slate-700 dark:text-slate-300 bg-white/60 dark:bg-white/[0.04] px-2 py-0.5 rounded border border-amber-500/20 truncate"
                                     title={ext.path}
                                 >
                                     {ext.path}

@@ -481,7 +481,7 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
                                 </span>
                                 {/* Model Subtitle (Static label - users configure options via kebab menu) */}
                                 <span
-                                    className="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate max-w-[200px]"
+                                    className="text-xs font-medium text-slate-500 dark:text-slate-400 truncate max-w-[200px]"
                                     title={activeModelLabel}
                                 >
                                     {activeModelLabel}
@@ -517,7 +517,7 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
                                     <div className="absolute right-0 mt-1.5 w-64 glass-overlay rounded-lg shadow-xl py-1 z-30 animate-in fade-in zoom-in-95 duration-150">
                                         {/* Quick Model Switcher inside Menu */}
                                         <div className="px-3 py-2.5 border-b border-slate-100 dark:border-slate-800/80">
-                                            <label htmlFor="ai-floating-model-select" className="text-[10px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1.5">
+                                            <label htmlFor="ai-floating-model-select" className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider block mb-1.5">
                                                 {t('ai.model', 'Model')}
                                             </label>
                                             <Select
@@ -566,10 +566,10 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
                                             <div className="flex items-center gap-1.5 min-w-0">
                                                 <span className="material-symbols-outlined text-[16px] text-primary shrink-0">data_usage</span>
                                                 <div className="flex flex-col min-w-0">
-                                                    <span className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 truncate">
+                                                    <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 truncate">
                                                         {t('ai.usage_status', 'Session Usage')}
                                                     </span>
-                                                    <span className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                                                    <span className="text-xs text-slate-500 dark:text-slate-400 truncate">
                                                         {t('ai.requests_count', '{{count}} requests', { count: todayRequests })}
                                                     </span>
                                                 </div>
@@ -647,18 +647,18 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
                                             <h4 className="font-semibold text-xs text-slate-800 dark:text-slate-100">
                                                 {t('ai.floating_title', 'VyloServe Copilot')}
                                             </h4>
-                                            <span className="px-1.5 py-0.5 text-[9px] font-semibold tracking-wider uppercase rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                                            <span className="px-1.5 py-0.5 text-xs leading-tight whitespace-nowrap font-semibold tracking-wider uppercase rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                                                 Ready
                                             </span>
                                         </div>
-                                        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                                        <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                                             {t('ai.subtitle', 'Your local server developer copilot')}
                                         </p>
                                     </div>
 
                                     {/* Quick Action Suggestions */}
                                     <div className="flex flex-col gap-1.5 w-full pt-1">
-                                        <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-400 text-left px-1">
+                                        <div className="text-xs font-semibold uppercase tracking-wider text-slate-400 text-left px-1">
                                             {t('ai.quick_prompts', 'Quick Questions')}
                                         </div>
                                         <button

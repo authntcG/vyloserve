@@ -140,7 +140,7 @@ export default function MailInboxList({
                         {msg.sender || 'unknown'}
                       </span>
                     </div>
-                    <span className="text-[10px] text-slate-600 dark:text-slate-400 whitespace-nowrap shrink-0">
+                    <span className="text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap shrink-0">
                       {formatDate(msg.timestamp)}
                     </span>
                   </div>
@@ -153,7 +153,7 @@ export default function MailInboxList({
                     {msg.snippet || '...'}
                   </div>
 
-                  <div className="flex items-center gap-2 mt-1 text-[11px] text-slate-600 dark:text-slate-400">
+                  <div className="flex items-center gap-2 mt-1 text-xs text-slate-600 dark:text-slate-400">
                     <span>{formatBytes(msg.size_bytes)}</span>
                     {msg.attachments_count > 0 && (
                       <span className="flex items-center gap-0.5 text-slate-500 font-medium">

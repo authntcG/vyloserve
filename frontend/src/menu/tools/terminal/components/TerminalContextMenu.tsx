@@ -71,7 +71,7 @@ export default function TerminalContextMenu({
             >
                 <span className="material-symbols-outlined text-[16px] text-slate-400 shrink-0">content_copy</span>
                 <span className="flex-1 truncate">{t("tools.terminal.context_copy")}</span>
-                <span className="text-[10px] text-slate-500 font-mono">Ctrl+C</span>
+                <span className="text-xs text-slate-500 font-mono">Ctrl+C</span>
             </button>
 
             <button
@@ -84,7 +84,7 @@ export default function TerminalContextMenu({
             >
                 <span className="material-symbols-outlined text-[16px] text-primary shrink-0">content_paste</span>
                 <span className="flex-1 truncate">{t("tools.terminal.context_paste")}</span>
-                <span className="text-[10px] text-slate-500 font-mono">Ctrl+V</span>
+                <span className="text-xs text-slate-500 font-mono">Ctrl+V</span>
             </button>
 
             <div className="border-t border-slate-800 my-1"></div>
@@ -99,7 +99,7 @@ export default function TerminalContextMenu({
             >
                 <span className="material-symbols-outlined text-[16px] text-slate-400 shrink-0">select_all</span>
                 <span className="flex-1 truncate">{t("tools.terminal.context_select_all")}</span>
-                <span className="text-[10px] text-slate-500 font-mono">Ctrl+A</span>
+                <span className="text-xs text-slate-500 font-mono">Ctrl+A</span>
             </button>
 
             <button
@@ -112,7 +112,7 @@ export default function TerminalContextMenu({
             >
                 <span className="material-symbols-outlined text-[16px] text-slate-400 shrink-0">clear_all</span>
                 <span className="flex-1 truncate">{t("tools.terminal.context_clear")}</span>
-                <span className="text-[10px] text-slate-500 font-mono">Ctrl+L</span>
+                <span className="text-xs text-slate-500 font-mono">Ctrl+L</span>
             </button>
 
             {onRestart && (

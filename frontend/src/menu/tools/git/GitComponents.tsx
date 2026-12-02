@@ -99,7 +99,7 @@ export function ExternalCard({ gitData, t }: any) {
                             <div className="flex flex-col gap-1.5 min-w-0">
                                 {gitData.external.path && (
                                     <span
-                                        className="font-mono text-[11px] text-slate-700 dark:text-slate-300 bg-white/70 dark:bg-slate-950/50 px-2 py-0.5 rounded border border-amber-500/20 truncate"
+                                        className="font-mono text-xs text-slate-700 dark:text-slate-300 bg-white/70 dark:bg-slate-950/50 px-2 py-0.5 rounded border border-amber-500/20 truncate"
                                         title={gitData.external.path}
                                     >
                                         {gitData.external.path}
@@ -206,7 +206,7 @@ export function GitCoreSystemCard() {
                         <div className="flex flex-col gap-1.5 min-w-0">
                             {gitData.external.path && (
                                 <span
-                                    className="font-mono text-[11px] text-slate-700 dark:text-slate-300 bg-white/70 dark:bg-slate-950/50 px-2 py-0.5 rounded border border-amber-500/20 truncate"
+                                    className="font-mono text-xs text-slate-700 dark:text-slate-300 bg-white/70 dark:bg-slate-950/50 px-2 py-0.5 rounded border border-amber-500/20 truncate"
                                     title={gitData.external.path}
                                 >
                                     {gitData.external.path}
@@ -233,7 +233,7 @@ export function GitGlobalConfigCard() {
                 <div className="flex flex-col gap-1 min-w-0">
                     <FieldLabel htmlFor="git_global_user_name_input" size="xs" tone="subtle">
                         {t('tools.git.global_user_name')} (
-                        <code className="text-[10px] bg-slate-100 dark:bg-slate-800 px-1 rounded">user.name</code>)
+                        <code className="text-xs bg-slate-100 dark:bg-slate-800 px-1 rounded">user.name</code>)
                     </FieldLabel>
                     <input
                         id="git_global_user_name_input"
@@ -248,7 +248,7 @@ export function GitGlobalConfigCard() {
                 <div className="flex flex-col gap-1 min-w-0">
                     <FieldLabel htmlFor="git_global_user_email_input" size="xs" tone="subtle">
                         {t('tools.git.global_email')} (
-                        <code className="text-[10px] bg-slate-100 dark:bg-slate-800 px-1 rounded">user.email</code>)
+                        <code className="text-xs bg-slate-100 dark:bg-slate-800 px-1 rounded">user.email</code>)
                     </FieldLabel>
                     <input
                         id="git_global_user_email_input"

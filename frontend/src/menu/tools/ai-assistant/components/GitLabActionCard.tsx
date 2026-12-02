@@ -101,7 +101,7 @@ export default function GitLabActionCard({ action, actionKey, onExecuted }: GitL
                             {isMR ? `MR !${targetId}` : `Issue #${targetId}`}
                         </span>
                         {repo && (
-                            <span className="text-[11px] text-slate-500 dark:text-slate-400 truncate max-w-[180px]">
+                            <span className="text-xs text-slate-500 dark:text-slate-400 truncate max-w-[180px]">
                                 ({repo})
                             </span>
                         )}
@@ -111,30 +111,30 @@ export default function GitLabActionCard({ action, actionKey, onExecuted }: GitL
                 {/* Status Badge */}
                 <div>
                     {status === 'proposed' && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400 border border-amber-500/20">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs leading-tight whitespace-nowrap font-medium bg-amber-500/10 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400 border border-amber-500/20">
                             {t('tools.gitlab.review_required', 'Action Proposal')}
                         </span>
                     )}
                     {status === 'executing' && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-primary/10 text-primary dark:bg-primary/20 border border-primary/20">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs leading-tight whitespace-nowrap font-medium bg-primary/10 text-primary dark:bg-primary/20 border border-primary/20">
                             <span className="material-symbols-outlined text-[12px] animate-spin">progress_activity</span>
                             {t('tools.gitlab.sending', 'Sending...')}
                         </span>
                     )}
                     {status === 'success' && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400 border border-emerald-500/20 dark:border-emerald-500/30">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs leading-tight whitespace-nowrap font-medium bg-emerald-500/10 text-emerald-600 dark:bg-emerald-500/20 dark:text-emerald-400 border border-emerald-500/20 dark:border-emerald-500/30">
                             <span className="material-symbols-outlined text-[12px]">check</span>
                             {t('tools.gitlab.comment_sent', 'Posted to GitLab')}
                         </span>
                     )}
                     {status === 'failed' && (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium bg-rose-500/10 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400 border border-rose-500/20">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs leading-tight whitespace-nowrap font-medium bg-rose-500/10 text-rose-600 dark:bg-rose-500/20 dark:text-rose-400 border border-rose-500/20">
                             <span className="material-symbols-outlined text-[12px]">error</span>
                             {t('backend.common.failed', 'Failed')}
                         </span>
                     )}
                     {status === 'cancelled' && (
-                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-medium bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20">
+                        <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs leading-tight whitespace-nowrap font-medium bg-slate-500/10 text-slate-600 dark:text-slate-400 border border-slate-500/20">
                             {t('tools.gitlab.discarded', 'Discarded')}
                         </span>
                     )}
@@ -146,7 +146,7 @@ export default function GitLabActionCard({ action, actionKey, onExecuted }: GitL
                 {status === 'proposed' && (
                     <div>
                         <div className="flex items-center justify-between mb-1.5">
-                            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                            <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
                                 {t('tools.gitlab.comment_preview', 'Comment Preview')}
                             </span>
                             <Button
@@ -154,7 +154,7 @@ export default function GitLabActionCard({ action, actionKey, onExecuted }: GitL
                                 size="sm"
                                 icon={isEditing ? 'visibility' : 'edit'}
                                 onClick={() => setIsEditing(!isEditing)}
-                                className="px-2 py-0.5 text-[11px] text-primary hover:underline"
+                                className="px-2 py-0.5 text-xs text-primary hover:underline"
                             >
                                 {isEditing ? t('tools.gitlab.preview', 'Preview') : t('tools.gitlab.edit_comment', 'Edit')}
                             </Button>

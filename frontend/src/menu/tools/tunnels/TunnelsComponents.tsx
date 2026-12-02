@@ -253,7 +253,7 @@ export function ZrokEnabledInfo({ envStatus }: { readonly envStatus?: string }) 
                 <span className="text-sm font-medium">{t('tools.zrok.account_enabled')}</span>
             </div>
             {envStatus && (
-                <pre className="text-[11px] text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50 p-3 rounded-lg overflow-x-auto whitespace-pre-wrap border border-slate-100 dark:border-slate-800">
+                <pre className="text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-800/50 p-3 rounded-lg overflow-x-auto whitespace-pre-wrap border border-slate-100 dark:border-slate-800">
                     {envStatus}
                 </pre>
             )}

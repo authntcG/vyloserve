@@ -78,7 +78,7 @@ function DocMetaInfo({
             <span className={`font-medium truncate max-w-[200px] md:max-w-[320px] ${isReaderDark ? 'text-slate-200' : 'text-slate-700'}`}>
                 {fileName}
             </span>
-            <span className={`px-2 py-0.5 rounded-full text-[11px] font-mono border ${isReaderDark ? 'bg-slate-900 text-slate-300 border-slate-800' : 'bg-slate-200/60 text-slate-600 border-slate-200'}`}>
+            <span className={`px-2 py-0.5 rounded-full text-xs leading-tight whitespace-nowrap font-mono border ${isReaderDark ? 'bg-slate-900 text-slate-300 border-slate-800' : 'bg-slate-200/60 text-slate-600 border-slate-200'}`}>
                 {t('tools.docs_reader.words_count', { count: wordCount })} · {t('tools.docs_reader.reading_time', { min: readingTimeMin })}
             </span>
         </div>

@@ -231,7 +231,7 @@ export default function GitLabAccountModal({ isOpen, onClose, editingAccount }: 
                                 <button
                                     type="button"
                                     onClick={handleOpenTokenUrl}
-                                    className="text-[11px] text-primary hover:underline flex items-center gap-1 font-medium"
+                                    className="text-xs text-primary hover:underline flex items-center gap-1 font-medium"
                                 >
                                     <span className="material-symbols-outlined text-[14px]">open_in_new</span>
                                     {t('tools.gitlab.open_token_page')}
@@ -347,7 +347,7 @@ export default function GitLabAccountModal({ isOpen, onClose, editingAccount }: 
                             {t('tools.git.requires_vpn_label')}
                         </label>
                     </div>
-                    <span className="text-[11px] text-slate-500 pl-6">
+                    <span className="text-xs text-slate-500 pl-6">
                         {t('tools.git.requires_vpn_desc')}
                     </span>
                 </div>

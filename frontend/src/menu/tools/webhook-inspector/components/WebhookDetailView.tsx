@@ -149,7 +149,7 @@ export default function WebhookDetailView({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono text-[11px]">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono text-xs">
               {Object.entries(selectedWebhook.headers || {}).map(([k, v]) => (
                 <tr key={k} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                   <td className="py-1.5 px-3 font-medium text-primary break-all">{k}</td>
@@ -179,7 +179,7 @@ export default function WebhookDetailView({
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono text-[11px]">
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono text-xs">
                 {Object.entries(selectedWebhook.query_params).map(([k, v]) => (
                   <tr key={k} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                     <td className="py-1.5 px-3 font-medium text-primary break-all">{k}</td>

@@ -175,7 +175,7 @@ export default function TerminalEnvModal({
 
                 {/* 2. Preset quick buttons */}
                 <div className="flex items-center gap-2 pb-2 border-b border-slate-200 dark:border-slate-800">
-                    <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
                         Presets:
                     </span>
                     <button
@@ -234,14 +234,14 @@ export default function TerminalEnvModal({
                                                 {item.name}
                                             </label>
                                             {item.has_vyloserve && (
-                                                <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-mono font-medium shrink-0">
+                                                <span className="px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-xs leading-tight whitespace-nowrap font-mono font-medium shrink-0">
                                                     {item.versions && item.versions.length > 1
                                                         ? `VyloServe (${item.versions.length} ver)`
                                                         : "VyloServe"}
                                                 </span>
                                             )}
                                             {item.has_os && (
-                                                <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary dark:bg-primary/20 text-[10px] font-mono font-medium shrink-0">
+                                                <span className="px-2 py-0.5 rounded-full bg-primary/10 text-primary dark:bg-primary/20 text-xs leading-tight whitespace-nowrap font-mono font-medium shrink-0">
                                                     OS
                                                 </span>
                                             )}
@@ -290,7 +290,7 @@ export default function TerminalEnvModal({
 
                                     {/* Path preview */}
                                     <div
-                                        className="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate px-0.5"
+                                        className="text-xs text-slate-500 dark:text-slate-400 font-mono truncate px-0.5"
                                         title={activePathPreview}
                                     >
                                         {activePathPreview}

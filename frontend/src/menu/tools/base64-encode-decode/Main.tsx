@@ -424,7 +424,7 @@ export default function Base64Main() {
                                         <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">{t('tools.base64.file_metadata')}</span>
                                         <div className="flex items-center justify-between mt-1 w-full min-w-0">
                                             <span className="font-mono text-sm text-slate-900 dark:text-slate-200 truncate pr-2">{fileMeta.name}</span>
-                                            <span className="px-2 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 rounded text-[10px] font-bold shrink-0">
+                                            <span className="px-2 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 rounded text-xs leading-tight whitespace-nowrap font-bold shrink-0">
                                                 {fileMeta.type || t('tools.base64.unknown_type')}
                                             </span>
                                         </div>
@@ -435,13 +435,13 @@ export default function Base64Main() {
                                     <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">{t('tools.base64.size_estimation')}</span>
                                     <div className="grid grid-cols-2 gap-4 mt-2">
                                         <div className="flex flex-col gap-1">
-                                            <span className="text-[11px] text-slate-500">{t('tools.base64.raw_size')}</span>
+                                            <span className="text-xs text-slate-500">{t('tools.base64.raw_size')}</span>
                                             <span className="font-mono text-sm font-semibold text-slate-900 dark:text-slate-200">
                                                 {rawSizeLabel}
                                             </span>
                                         </div>
                                         <div className="flex flex-col gap-1 border-l border-slate-200 dark:border-slate-700 pl-4">
-                                            <span className="text-[11px] text-slate-500">{t('tools.base64.base64_size')}</span>
+                                            <span className="text-xs text-slate-500">{t('tools.base64.base64_size')}</span>
                                             <span className="font-mono text-sm font-semibold text-primary">
                                                 {base64SizeLabel}
                                             </span>

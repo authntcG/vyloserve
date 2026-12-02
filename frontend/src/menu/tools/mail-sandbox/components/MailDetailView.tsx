@@ -202,7 +202,7 @@ export default function MailDetailView({
                         <span className="text-xs font-medium text-slate-800 dark:text-slate-200 truncate">
                           {att.filename}
                         </span>
-                        <span className="text-[11px] text-slate-600 dark:text-slate-400">
+                        <span className="text-xs text-slate-600 dark:text-slate-400">
                           {att.content_type} • {formatBytes(att.size_bytes)}
                         </span>
                       </div>
@@ -235,7 +235,7 @@ export default function MailDetailView({
                     </th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono text-[11px]">
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-mono text-xs">
                   {Object.entries(selectedEmail.headers || {}).map(([k, v]) => (
                     <tr key={k} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
                       <td className="py-1.5 px-3 font-medium text-primary break-all">{k}</td>

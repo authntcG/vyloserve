@@ -142,13 +142,13 @@ export default function WebhookHistoryList({
               >
                 <div className="flex items-center justify-between gap-2 w-full">
                   <span
-                    className={`px-2 py-0.5 text-[11px] font-bold rounded border ${getMethodBadgeClass(
+                    className={`px-2 py-0.5 text-xs leading-tight whitespace-nowrap font-bold rounded border ${getMethodBadgeClass(
                       item.method
                     )}`}
                   >
                     {item.method}
                   </span>
-                  <span className="text-[10px] text-slate-600 dark:text-slate-400 whitespace-nowrap">
+                  <span className="text-xs text-slate-600 dark:text-slate-400 whitespace-nowrap">
                     {formatDate(item.timestamp)}
                   </span>
                 </div>
