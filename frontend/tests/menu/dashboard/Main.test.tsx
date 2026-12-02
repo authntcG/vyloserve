@@ -21,28 +21,80 @@ function dashboardApi(overrides: Record<string, ReturnType<typeof vi.fn>> = {}) 
 }
 
 describe('DashboardMain', () => {
-    it('shows the stopped-services suggestion when everything is off', async () => {
-        mockPywebviewApi(dashboardApi());
-        renderWithToast(<DashboardMain />);
-
-        expect(await screen.findByText('dashboard.suggestion_stopped')).toBeInTheDocument();
-    });
-
-    it('shows the no-project suggestion once projects have loaded empty', async () => {
-        mockPywebviewApi(dashboardApi({ get_all_services_status: vi.fn().mockResolvedValue({ apache: true, php: false, database: false, cpu_load: 5, ram_usage: 5 }) }));
-        renderWithToast(<DashboardMain />);
-
-        expect(await screen.findByText('dashboard.suggestion_no_project')).toBeInTheDocument();
-    });
-
-    it('shows the optimal suggestion when a service is running and projects exist', async () => {
+    it('renders EnvironmentSummaryStrip in DashboardMain with telemetry cards', async () => {
         mockPywebviewApi(dashboardApi({
-            get_all_services_status: vi.fn().mockResolvedValue({ apache: true, php: false, database: false, cpu_load: 5, ram_usage: 5 }),
-            get_projects: vi.fn().mockResolvedValue({ status: 'success', data: [project] }),
+            get_dashboard_summary: vi.fn().mockResolvedValue({
+                status: 'success',
+                data: {
+                    ports: { total_listening: 4, conflicts: [] },
+                    ssl: { ca_installed: true },
+                    projects_count: 2,
+                    tunnels: { active_count: 0 },
+                    mail: { unread_count: 0 },
+                    webhooks: { event_count: 0 },
+                },
+            }),
         }));
         renderWithToast(<DashboardMain />);
 
-        expect(await screen.findByText('dashboard.suggestion_optimal')).toBeInTheDocument();
+        expect(await screen.findByText('dashboard.strip_services_title')).toBeInTheDocument();
+        expect(screen.getByText('dashboard.strip_ports_title')).toBeInTheDocument();
+        expect(screen.getByText('dashboard.strip_projects_title')).toBeInTheDocument();
+        expect(screen.getByText('dashboard.strip_tunnels_title')).toBeInTheDocument();
+        expect(screen.getByText('dashboard.strip_ssl_trusted')).toBeInTheDocument();
+    });
+
+    it('shows the + New Project slot filler card when projects.length is 1..3 and navigates to projects on click', async () => {
+        const user = userEvent.setup();
+        const navEvents: unknown[] = [];
+        const navListener = (e: Event) => navEvents.push((e as CustomEvent).detail);
+        window.addEventListener('vylo_navigate_menu', navListener);
+
+        try {
+            const threeProjects = Array.from({ length: 3 }, (_, i) => ({
+                id: `p${i}`,
+                name: `Site ${i}`,
+                domain: `site${i}.local`,
+                path: `C:/www/site${i}`,
+            }));
+            mockPywebviewApi(dashboardApi({
+                get_projects: vi.fn().mockResolvedValue({ status: 'success', data: threeProjects }),
+            }));
+            renderWithToast(<DashboardMain />);
+
+            const newProjectBtn = await screen.findByRole('button', { name: /dashboard\.new_project/ });
+            expect(newProjectBtn).toBeInTheDocument();
+
+            await user.click(newProjectBtn);
+            expect(navEvents).toContainEqual({ menu: 'projects' });
+        } finally {
+            window.removeEventListener('vylo_navigate_menu', navListener);
+        }
+    });
+
+    it('does not show the + New Project slot filler card when projects.length is 4 or 0 (EmptyState when 0)', async () => {
+        const fourProjects = Array.from({ length: 4 }, (_, i) => ({
+            id: `p${i}`,
+            name: `Site ${i}`,
+            domain: `site${i}.local`,
+            path: `C:/www/site${i}`,
+        }));
+        mockPywebviewApi(dashboardApi({
+            get_projects: vi.fn().mockResolvedValue({ status: 'success', data: fourProjects }),
+        }));
+        const { unmount } = renderWithToast(<DashboardMain />);
+
+        await screen.findByText('Site 3');
+        expect(screen.queryByRole('button', { name: /dashboard\.new_project/ })).not.toBeInTheDocument();
+        unmount();
+
+        mockPywebviewApi(dashboardApi({
+            get_projects: vi.fn().mockResolvedValue({ status: 'success', data: [] }),
+        }));
+        renderWithToast(<DashboardMain />);
+
+        expect(await screen.findByText('dashboard.no_projects_found')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: /dashboard\.new_project/ })).not.toBeInTheDocument();
     });
 
     it('shows CPU/RAM usage once loaded', async () => {

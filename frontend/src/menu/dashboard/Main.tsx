@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import PageHeader from '../../components/PageHeader';
 import { DashboardProvider } from '../../context/DashboardContext';
-import DashboardSuggestions from './components/DashboardSuggestions';
+import EnvironmentSummaryStrip from './components/EnvironmentSummaryStrip';
 import GlobalControlPanel from './components/GlobalControlPanel';
 import SystemResourcesCard from './components/SystemResourcesCard';
 import RecentProjectsSection from './components/RecentProjectsSection';
@@ -10,16 +10,16 @@ export function DashboardMainView() {
     const { t } = useTranslation();
 
     return (
-        <div className="flex flex-col w-full gap-6 pb-10 animate-in fade-in duration-300">
+        <div className="w-full max-w-[1800px] mx-auto flex flex-col gap-5 lg:gap-6 pb-10 animate-in fade-in duration-300">
             <PageHeader
                 icon="space_dashboard"
                 title={t('dashboard.title')}
                 subtitle={t('dashboard.subtitle')}
             />
 
-            <DashboardSuggestions />
+            <EnvironmentSummaryStrip />
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:h-[300px]">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-stretch">
                 <GlobalControlPanel />
                 <SystemResourcesCard />
             </div>

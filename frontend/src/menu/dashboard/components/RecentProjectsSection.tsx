@@ -3,6 +3,7 @@ import { useDashboard, type ProjectData } from '../../../context/DashboardContex
 import Button from '../../../components/Button';
 import SkeletonCard from '../../../components/skeleton/SkeletonCard';
 import EmptyState from '../../../components/EmptyState';
+import { navigateToMenu } from './EnvironmentSummaryStrip';
 
 export interface RecentProjectsSectionProps {
     readonly isLoading?: boolean;
@@ -86,6 +87,27 @@ export default function RecentProjectsSection(props: RecentProjectsSectionProps)
                     </div>
                 </div>
             ))}
+            {projects.length > 0 && projects.length % 4 !== 0 && (
+                <button
+                    type="button"
+                    onClick={() => navigateToMenu('projects')}
+                    aria-label={t('dashboard.new_project')}
+                    className="rounded-lg p-4 border border-dashed border-primary/40 bg-primary/[0.03] hover:bg-primary/[0.08] hover:border-primary/70 transition-colors flex flex-col items-center justify-center gap-2 text-center min-h-[124px] cursor-pointer group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50"
+                >
+                    <span
+                        aria-hidden="true"
+                        className="material-symbols-outlined text-[28px] text-primary transition-transform group-hover:scale-110"
+                    >
+                        add_circle
+                    </span>
+                    <span className="text-sm font-semibold text-primary">
+                        {t('dashboard.new_project')}
+                    </span>
+                    <span className="text-xs text-slate-500 dark:text-slate-400">
+                        {t('dashboard.new_project_desc')}
+                    </span>
+                </button>
+            )}
         </div>
     );
 }
