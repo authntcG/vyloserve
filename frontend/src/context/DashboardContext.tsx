@@ -17,6 +17,20 @@ export interface ServiceStatus {
     database: boolean;
     cpu_load: number;
     ram_usage?: number;
+    ram_used_gb?: number;
+    ram_total_gb?: number;
+    disk_usage?: number;
+    disk_free_gb?: number;
+    disk_total_gb?: number;
+}
+
+export interface DashboardSummary {
+    ports: { total_listening: number; conflicts: Array<{ port: number; process_name: string }> };
+    ssl: { ca_installed: boolean };
+    projects_count: number;
+    tunnels: { active_count: number };
+    mail: { unread_count: number };
+    webhooks: { event_count: number };
 }
 
 export interface IncludedServices {
@@ -50,10 +64,36 @@ export async function refreshOverallStatus(
         php: resStatus.php,
         database: resStatus.database,
         cpu_load: resStatus.cpu_load || 0,
-        ram_usage: resStatus.ram_usage || 0
+        ram_usage: resStatus.ram_usage || 0,
+        ram_used_gb: resStatus.ram_used_gb,
+        ram_total_gb: resStatus.ram_total_gb,
+        disk_usage: resStatus.disk_usage,
+        disk_free_gb: resStatus.disk_free_gb,
+        disk_total_gb: resStatus.disk_total_gb,
     });
     appendCpuHistory(resStatus.cpu_load || 0);
     appendRamHistory(resStatus.ram_usage || 0);
+}
+
+export async function refreshDashboardSummary(
+    api: any,
+    setSummary: (s: DashboardSummary | null) => void,
+    setIsLoadingSummary: (loading: boolean) => void
+) {
+    if (!api || typeof api.get_dashboard_summary !== 'function') {
+        setIsLoadingSummary(false);
+        return;
+    }
+    try {
+        const res = await api.get_dashboard_summary();
+        if (res?.status === 'success' && res.data) {
+            setSummary(res.data);
+        }
+    } catch (error) {
+        console.error(error);
+    } finally {
+        setIsLoadingSummary(false);
+    }
 }
 
 export async function refreshApacheStatus(
@@ -177,6 +217,7 @@ export function computeCanStartStop(
 interface DashboardContextType {
     projects: ProjectData[];
     status: ServiceStatus;
+    summary: DashboardSummary | null;
     cpuHistory: number[];
     ramHistory: number[];
     apacheVersions: string[];
@@ -188,6 +229,7 @@ interface DashboardContextType {
     includedServices: IncludedServices;
     isGlobalLoading: boolean;
     isLoadingProjects: boolean;
+    isLoadingSummary: boolean;
     isTogglingAll: 'start' | 'stop' | null;
     canStart: boolean;
     canStop: boolean;
@@ -202,6 +244,7 @@ interface DashboardContextType {
     handleOpenDir: (path: string) => void;
     fetchServicesStatus: (silent?: boolean) => Promise<void>;
     fetchRecentProjects: (silent?: boolean) => Promise<void>;
+    refreshSummary: () => Promise<void>;
 }
 
 const DashboardContext = createContext<DashboardContextType | undefined>(undefined);
@@ -212,6 +255,7 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
 
     const [projects, setProjects] = useState<ProjectData[]>([]);
     const [status, setStatus] = useState<ServiceStatus>({ apache: false, php: false, database: false, cpu_load: 0, ram_usage: 0 });
+    const [summary, setSummary] = useState<DashboardSummary | null>(null);
 
     const [cpuHistory, setCpuHistory] = useState<number[]>(new Array(20).fill(0));
     const [ramHistory, setRamHistory] = useState<number[]>(new Array(20).fill(0));
@@ -228,6 +272,7 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
 
     const [isGlobalLoading, setIsGlobalLoading] = useState(true);
     const [isLoadingProjects, setIsLoadingProjects] = useState(true);
+    const [isLoadingSummary, setIsLoadingSummary] = useState(true);
     const [isTogglingAll, setIsTogglingAll] = useState<'start' | 'stop' | null>(null);
 
     const isPhpInitialized = useRef(false);
@@ -332,11 +377,23 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
         }
     };
 
+    const refreshSummary = async () => {
+        const api = window.pywebview?.api;
+        await refreshDashboardSummary(
+            api,
+            (next) => { if (isMountedRef.current) setSummary(next); },
+            (loading) => { if (isMountedRef.current) setIsLoadingSummary(loading); }
+        );
+    };
+
     const fetchServicesStatusRef = useRef(fetchServicesStatus);
     fetchServicesStatusRef.current = fetchServicesStatus;
 
     const fetchRecentProjectsRef = useRef(fetchRecentProjects);
     fetchRecentProjectsRef.current = fetchRecentProjects;
+
+    const refreshSummaryRef = useRef(refreshSummary);
+    refreshSummaryRef.current = refreshSummary;
 
     useEffect(() => {
         isMountedRef.current = true;
@@ -345,12 +402,14 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
                 await Promise.allSettled([
                     loadDashboardConfig(),
                     fetchRecentProjectsRef.current(true),
-                    fetchServicesStatusRef.current(true)
+                    fetchServicesStatusRef.current(true),
+                    refreshSummaryRef.current()
                 ]);
             } finally {
                 if (isMountedRef.current) {
                     setIsGlobalLoading(false);
                     setIsLoadingProjects(false);
+                    setIsLoadingSummary(false);
                 }
             }
         };
@@ -358,18 +417,32 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
         initialBootstrap();
 
         let interval: ReturnType<typeof setInterval> | null = null;
+        let summaryInterval: ReturnType<typeof setInterval> | null = null;
         const startPolling = () => {
-            if (interval !== null || document.visibilityState !== 'visible') return;
-            interval = setInterval(() => {
-                if (document.visibilityState === 'visible') {
-                    fetchServicesStatusRef.current(true);
-                }
-            }, 3000);
+            if (document.visibilityState !== 'visible') return;
+            if (interval === null) {
+                interval = setInterval(() => {
+                    if (document.visibilityState === 'visible') {
+                        fetchServicesStatusRef.current(true);
+                    }
+                }, 3000);
+            }
+            if (summaryInterval === null) {
+                summaryInterval = setInterval(() => {
+                    if (document.visibilityState === 'visible') {
+                        refreshSummaryRef.current();
+                    }
+                }, 15000);
+            }
         };
         const stopPolling = () => {
             if (interval !== null) {
                 clearInterval(interval);
                 interval = null;
+            }
+            if (summaryInterval !== null) {
+                clearInterval(summaryInterval);
+                summaryInterval = null;
             }
         };
         const handleVisibilityChange = () => {
@@ -423,6 +496,7 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
             }
 
             fetchServicesStatus();
+            refreshSummary();
             window.dispatchEvent(new CustomEvent('service_status_changed', { detail: { service: 'all' } }));
         } catch (error) {
             console.error("Dashboard Toggle Error:", error);
@@ -502,6 +576,7 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
     const value = useMemo<DashboardContextType>(() => ({
         projects,
         status,
+        summary,
         cpuHistory,
         ramHistory,
         apacheVersions,
@@ -513,6 +588,7 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
         includedServices,
         isGlobalLoading,
         isLoadingProjects,
+        isLoadingSummary,
         isTogglingAll,
         canStart,
         canStop,
@@ -526,10 +602,12 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
         handleOpenBrowser,
         handleOpenDir,
         fetchServicesStatus,
-        fetchRecentProjects
+        fetchRecentProjects,
+        refreshSummary
     }), [
         projects,
         status,
+        summary,
         cpuHistory,
         ramHistory,
         apacheVersions,
@@ -541,6 +619,7 @@ export function DashboardProvider({ children }: { readonly children: ReactNode }
         includedServices,
         isGlobalLoading,
         isLoadingProjects,
+        isLoadingSummary,
         isTogglingAll,
         canStart,
         canStop

@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { act, screen, waitFor } from '../../test-utils';
 import { mockPywebviewApi, renderWithToast } from '../../test-utils';
 import DashboardMain from '../../../src/menu/dashboard/Main';
+import { DashboardProvider, useDashboard } from '../../../src/context/DashboardContext';
 
 const allStopped = { apache: false, php: false, database: false, cpu_load: 12, ram_usage: 34 };
 const project = { id: 'p1', name: 'My Site', domain: 'my-site.local', path: 'C:/www/my-site', framework: 'laravel' };
@@ -404,6 +405,147 @@ describe('DashboardMain', () => {
             } else {
                 delete (document as unknown as { visibilityState?: DocumentVisibilityState }).visibilityState;
             }
+        }
+    });
+
+    it('fetches dashboard summary on mount and exposes summary, extended status, and refreshSummary to consumers', async () => {
+        const summaryPayload = {
+            ports: { total_listening: 4, conflicts: [{ port: 80, process_name: 'nginx' }] },
+            ssl: { ca_installed: true },
+            projects_count: 3,
+            tunnels: { active_count: 1 },
+            mail: { unread_count: 2 },
+            webhooks: { event_count: 5 },
+        };
+        const getSummary = vi.fn().mockResolvedValue({ status: 'success', data: summaryPayload });
+        mockPywebviewApi(dashboardApi({
+            get_all_services_status: vi.fn().mockResolvedValue({
+                ...allStopped,
+                ram_used_gb: 8.2,
+                ram_total_gb: 16.0,
+                disk_usage: 65.5,
+                disk_free_gb: 120.4,
+                disk_total_gb: 350.0,
+            }),
+            get_dashboard_summary: getSummary,
+        }));
+
+        function SummaryConsumer() {
+            const { summary, isLoadingSummary, status, refreshSummary } = useDashboard();
+            return (
+                <div>
+                    <span data-testid="summary-loading">{String(isLoadingSummary)}</span>
+                    <span data-testid="summary-ports">{summary?.ports.total_listening ?? 'none'}</span>
+                    <span data-testid="summary-conflict">{summary?.ports.conflicts[0]?.process_name ?? 'none'}</span>
+                    <span data-testid="summary-ca">{summary ? String(summary.ssl.ca_installed) : 'none'}</span>
+                    <span data-testid="summary-projects">{summary?.projects_count ?? 'none'}</span>
+                    <span data-testid="summary-tunnels">{summary?.tunnels.active_count ?? 'none'}</span>
+                    <span data-testid="summary-mail">{summary?.mail.unread_count ?? 'none'}</span>
+                    <span data-testid="summary-webhooks">{summary?.webhooks.event_count ?? 'none'}</span>
+                    <span data-testid="status-ram-gb">{`${status.ram_used_gb ?? 'none'}/${status.ram_total_gb ?? 'none'}`}</span>
+                    <span data-testid="status-disk-gb">{`${status.disk_usage ?? 'none'}|${status.disk_free_gb ?? 'none'}/${status.disk_total_gb ?? 'none'}`}</span>
+                    <button type="button" onClick={() => { void refreshSummary(); }}>refresh</button>
+                </div>
+            );
+        }
+
+        const user = userEvent.setup();
+        renderWithToast(
+            <DashboardProvider>
+                <SummaryConsumer />
+            </DashboardProvider>
+        );
+
+        await waitFor(() => expect(getSummary).toHaveBeenCalledTimes(1));
+        await waitFor(() => expect(screen.getByTestId('summary-loading')).toHaveTextContent('false'));
+        expect(screen.getByTestId('summary-ports')).toHaveTextContent('4');
+        expect(screen.getByTestId('summary-conflict')).toHaveTextContent('nginx');
+        expect(screen.getByTestId('summary-ca')).toHaveTextContent('true');
+        expect(screen.getByTestId('summary-projects')).toHaveTextContent('3');
+        expect(screen.getByTestId('summary-tunnels')).toHaveTextContent('1');
+        expect(screen.getByTestId('summary-mail')).toHaveTextContent('2');
+        expect(screen.getByTestId('summary-webhooks')).toHaveTextContent('5');
+        expect(screen.getByTestId('status-ram-gb')).toHaveTextContent('8.2/16');
+        expect(screen.getByTestId('status-disk-gb')).toHaveTextContent('65.5|120.4/350');
+
+        await user.click(screen.getByRole('button', { name: 'refresh' }));
+        await waitFor(() => expect(getSummary).toHaveBeenCalledTimes(2));
+    });
+
+    it('remains safe when get_dashboard_summary is undefined in older mocks', async () => {
+        mockPywebviewApi(dashboardApi());
+
+        function SafeConsumer() {
+            const { summary, isLoadingSummary } = useDashboard();
+            return (
+                <div>
+                    <span data-testid="safe-loading">{String(isLoadingSummary)}</span>
+                    <span data-testid="safe-summary">{summary === null ? 'null' : 'set'}</span>
+                </div>
+            );
+        }
+
+        renderWithToast(
+            <DashboardProvider>
+                <SafeConsumer />
+            </DashboardProvider>
+        );
+
+        await waitFor(() => expect(screen.getByTestId('safe-loading')).toHaveTextContent('false'));
+        expect(screen.getByTestId('safe-summary')).toHaveTextContent('null');
+    });
+
+    it('polls get_dashboard_summary every 15000ms and refreshes after handleToggleAll', async () => {
+        const summaryData = {
+            ports: { total_listening: 1, conflicts: [] },
+            ssl: { ca_installed: false },
+            projects_count: 1,
+            tunnels: { active_count: 0 },
+            mail: { unread_count: 0 },
+            webhooks: { event_count: 0 },
+        };
+        const getSummary = vi.fn().mockResolvedValue({ status: 'success', data: summaryData });
+        const setApacheVersion = vi.fn().mockResolvedValue({ status: 'success' });
+        const startApache = vi.fn().mockResolvedValue({ status: 'success' });
+        mockPywebviewApi(dashboardApi({
+            get_dashboard_summary: getSummary,
+            set_apache_active_version: setApacheVersion,
+            start_apache_server: startApache,
+        }));
+
+        const summaryCallbacks: Array<() => void> = [];
+        const summaryIntervals: ReturnType<typeof setInterval>[] = [];
+        const origSetInterval = globalThis.setInterval;
+        const setIntervalSpy = vi.spyOn(globalThis, 'setInterval').mockImplementation(((fn: TimerHandler, delay?: number, ...args: unknown[]) => {
+            const handle = origSetInterval(fn, delay, ...args);
+            if (delay === 15000) {
+                summaryIntervals.push(handle);
+                if (typeof fn === 'function') summaryCallbacks.push(fn as () => void);
+            }
+            return handle;
+        }) as typeof setInterval);
+        const clearIntervalSpy = vi.spyOn(globalThis, 'clearInterval');
+
+        const user = userEvent.setup();
+        try {
+            const { unmount } = renderWithToast(<DashboardMain />);
+            await waitFor(() => expect(getSummary).toHaveBeenCalledTimes(1));
+            expect(summaryIntervals).toHaveLength(1);
+
+            await act(async () => {
+                summaryCallbacks[0]();
+            });
+            await waitFor(() => expect(getSummary).toHaveBeenCalledTimes(2));
+
+            await waitFor(() => expect(screen.getByText('dashboard.start_selected').closest('button')).not.toBeDisabled());
+            await user.click(screen.getByText('dashboard.start_selected'));
+            await waitFor(() => expect(getSummary).toHaveBeenCalledTimes(3));
+
+            unmount();
+            expect(clearIntervalSpy).toHaveBeenCalledWith(summaryIntervals[0]);
+        } finally {
+            setIntervalSpy.mockRestore();
+            clearIntervalSpy.mockRestore();
         }
     });
 });
