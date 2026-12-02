@@ -599,6 +599,22 @@ describe('SettingsModals', () => {
         });
     });
 
+    it('falls back to Normal when get_app_settings returns non-string sidebar_density', async () => {
+        mockPywebviewApi({
+            get_app_settings: vi.fn().mockResolvedValue({
+                status: 'success',
+                data: { language: 'en', theme: 'vyloserve-dark', sidebar_density: 123 }
+            })
+        });
+
+        render(<SettingsModals activeModal="settings" onClose={vi.fn()} />);
+
+        await waitFor(() => {
+            const trigger = screen.getByLabelText(/sidebar menu size/i);
+            expect(trigger).toHaveTextContent(/normal/i);
+        });
+    });
+
     it('saves sidebar_density and dispatches vylo_sidebar_density_changed when changed', async () => {
         const user = userEvent.setup();
         const saveSettings = vi.fn().mockResolvedValue({ status: 'success' });

@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import HeaderMobile from './components/HeaderMobile';
-import Sidebar, { normalizeSidebarDensity, type SidebarDensity } from './components/Sidebar';
+import Sidebar from './components/Sidebar';
+import { normalizeSidebarDensity, type SidebarDensity } from './utils/sidebar';
 import ApacheMain from './menu/apache/Main';
 import PhpMain from './menu/php/Main';
 import LogsPanel from './components/LogsPanel';

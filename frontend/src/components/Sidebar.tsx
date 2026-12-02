@@ -5,16 +5,11 @@ import ToggleSwitch from './ToggleSwitch';
 import NotificationBell from './NotificationBell';
 import SettingsModals from '../menu/tools/settings/SettingsModals';
 import type { SettingsModalType } from '../menu/tools/settings/SettingsModals';
+import { normalizeSidebarDensity, type SidebarDensity } from '../utils/sidebar';
 
 // Import Aset Logo (Light & Dark)
 import brandNavLight from '../assets/brand-nav.png';
 import brandNavDark from '../assets/brand-nav-dark.png';
-
-export type SidebarDensity = 'normal' | 'compact';
-
-export function normalizeSidebarDensity(value: unknown): SidebarDensity {
-    return value === 'compact' ? 'compact' : 'normal';
-}
 
 interface SidebarProps {
     readonly isMobileOpen: boolean;
@@ -322,6 +317,7 @@ function PlainNavItem({ item, isSelected, isDesktopCollapsed, isCompact, onSelec
 
 interface SidebarFooterProps {
     readonly isDesktopCollapsed: boolean;
+    readonly isCompact: boolean;
     readonly systemLoad: number;
     readonly systemLoadColorClass: string;
     readonly isSettingsOpen: boolean;
@@ -331,9 +327,9 @@ interface SidebarFooterProps {
     readonly t: any;
 }
 
-function SidebarFooter({ isDesktopCollapsed, systemLoad, systemLoadColorClass, isSettingsOpen, onToggleSettings, onOpenModal, settingsRef, t }: SidebarFooterProps) {
+function SidebarFooter({ isDesktopCollapsed, isCompact, systemLoad, systemLoadColorClass, isSettingsOpen, onToggleSettings, onOpenModal, settingsRef, t }: SidebarFooterProps) {
     return (
-        <div className="p-3 sm:p-4 border-t border-slate-200/80 dark:border-white/[0.08] mt-auto shrink-0 flex items-center relative z-10" ref={settingsRef}>
+        <div className={`${isCompact ? 'px-2.5 py-2.5' : 'p-3 sm:p-4'} border-t border-slate-200/80 dark:border-white/[0.08] mt-auto shrink-0 flex items-center relative z-10`} ref={settingsRef}>
             {isDesktopCollapsed ? (
                 // Mode collapsed: bell di ATAS ikon system-load, satu kolom vertikal (tanpa
                 // tombol Settings -- popovernya butuh ruang horizontal yang tidak ada di rail
@@ -346,12 +342,13 @@ function SidebarFooter({ isDesktopCollapsed, systemLoad, systemLoadColorClass, i
                     </div>
                 </div>
             ) : (
-                <div className="flex items-center justify-between w-full min-w-0">
-                    <div className="flex items-center gap-2 text-slate-500 dark:text-slate-400 min-w-0 overflow-hidden">
-                        <span className={`material-symbols-outlined text-[20px] shrink-0 ${systemLoadColorClass}`}>memory</span>
-                        <span className="text-xs font-medium uppercase tracking-wider transition-[max-width,opacity] duration-300 overflow-hidden whitespace-nowrap truncate max-w-[150px] opacity-100">
-                            {t('sidebar.system_load')} <span className={systemLoad > 80 ? 'text-red-500 font-bold' : ''}>{systemLoad}%</span>
+                <div className="flex items-center justify-between w-full min-w-0 gap-1">
+                    <div className={`flex items-center ${isCompact ? 'gap-1.5' : 'gap-2'} text-slate-500 dark:text-slate-400 min-w-0 overflow-hidden`}>
+                        <span className={`material-symbols-outlined ${isCompact ? 'text-[18px]' : 'text-[20px]'} shrink-0 ${systemLoadColorClass}`}>memory</span>
+                        <span className="text-xs font-medium uppercase tracking-wider truncate">
+                            {t('sidebar.system_load')}
                         </span>
+                        <span className={`text-xs font-medium shrink-0 ${systemLoad > 80 ? 'text-red-500 font-bold' : ''}`}>{systemLoad}%</span>
                     </div>
 
                     {/* Bell bersampingan dengan Settings -- satu grup "status & aksi ambient" di kanan. */}
@@ -758,6 +755,7 @@ export default function Sidebar({
 
                 <SidebarFooter
                     isDesktopCollapsed={isDesktopCollapsed}
+                    isCompact={isCompact}
                     systemLoad={systemLoad}
                     systemLoadColorClass={getSystemLoadColor()}
                     isSettingsOpen={isSettingsOpen}

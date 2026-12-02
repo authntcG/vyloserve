@@ -556,4 +556,30 @@ describe('Sidebar', () => {
         expect(nav).toHaveClass('w-20');
         expect(nav).not.toHaveClass('w-[220px]');
     });
+
+    it('keeps systemLoad percentage in a shrink-0 element outside truncated label in compact mode', async () => {
+        mockPywebviewApi({
+            get_all_services_status: vi.fn().mockResolvedValue({
+                apache: false,
+                php: false,
+                database: false,
+                cpu_load: 42,
+            }),
+        });
+        renderSidebar({ sidebarDensity: 'compact', isDesktopCollapsed: false });
+
+        const percentEl = await screen.findByText('42%');
+        expect(percentEl).toHaveClass('shrink-0');
+        expect(percentEl.parentElement).not.toHaveClass('truncate');
+    });
+
+    it('falls back to normal density for invalid or non-string sidebarDensity values', () => {
+        mockPywebviewApi();
+        const { container } = renderSidebar({ sidebarDensity: 123 as any, isDesktopCollapsed: false });
+
+        const nav = container.querySelector('nav');
+        expect(nav).toHaveClass('w-sidebar-width');
+        expect(nav).not.toHaveClass('w-[220px]');
+        expect(screen.getByText('Dashboard')).toHaveClass('text-sm');
+    });
 });

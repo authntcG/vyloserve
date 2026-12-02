@@ -10,6 +10,7 @@ import { useNetworkStatus, isOfflineResponse } from '../../../context/NetworkCon
 import { useAlert } from '../../../context/AlertContext';
 import appIcon from '../../../assets/icons-nobg.png';
 import { applyTheme, getCachedTheme } from '../../../utils/theme';
+import { normalizeSidebarDensity, type SidebarDensity } from '../../../utils/sidebar';
 
 
 export type SettingsModalType = 'settings' | 'quit' | null;
@@ -370,7 +371,7 @@ export default function SettingsModals({ activeModal, defaultTab = 'general', on
     // General Settings
     const [selectedLang, setSelectedLang] = useState(i18n.language);
     const [selectedTheme, setSelectedTheme] = useState(() => getCachedTheme());
-    const [sidebarDensity, setSidebarDensity] = useState<'normal' | 'compact'>('normal');
+    const [sidebarDensity, setSidebarDensity] = useState<SidebarDensity>('normal');
     const [enableDesktopNotifications, setEnableDesktopNotifications] = useState(true);
     const [enableFloatingAi, setEnableFloatingAi] = useState(true);
     
@@ -394,7 +395,7 @@ export default function SettingsModals({ activeModal, defaultTab = 'general', on
         runGuardedCall<any>(api.get_app_settings, isCancelled, (res) => {
             if (res?.status === 'success') {
                 setSelectedTheme(res.data?.theme || getCachedTheme());
-                setSidebarDensity(res.data?.sidebar_density === 'compact' ? 'compact' : 'normal');
+                setSidebarDensity(normalizeSidebarDensity(res.data?.sidebar_density));
                 setEnableDesktopNotifications(res.data?.enable_desktop_notifications ?? true);
                 setEnableFloatingAi(res.data?.enable_floating_ai ?? true);
                 setLogLevels(res.data?.system_log_levels ?? ALL_LOG_LEVEL_KEYS);
@@ -429,7 +430,7 @@ export default function SettingsModals({ activeModal, defaultTab = 'general', on
     };
 
     const handleSidebarDensityChange = (density: string) => {
-        const next: 'normal' | 'compact' = density === 'compact' ? 'compact' : 'normal';
+        const next = normalizeSidebarDensity(density);
         setSidebarDensity(next);
         saveSettingsInstantly({ sidebar_density: next });
         window.dispatchEvent(new CustomEvent('vylo_sidebar_density_changed', { detail: { density: next } }));

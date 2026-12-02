@@ -132,6 +132,12 @@ def test_get_settings_includes_default_sidebar_density(mock_read_json, settings_
     assert res_invalid['status'] == 'success'
     assert res_invalid['data']['sidebar_density'] == 'normal'
 
+    for corrupt in (123, None, True, ["compact"]):
+        mock_read_json.return_value = {"sidebar_density": corrupt}
+        res_corrupt = settings_manager.get_settings()
+        assert res_corrupt['status'] == 'success'
+        assert res_corrupt['data']['sidebar_density'] == 'normal'
+
 
 @patch('core.services.settings.write_json', return_value=True)
 @patch('core.services.settings.read_json', return_value={})
@@ -140,6 +146,7 @@ def test_save_settings_normalizes_sidebar_density(mock_read_json, mock_write_jso
     assert res_compact['status'] == 'success'
     assert mock_write_json.call_args[0][1]['sidebar_density'] == 'compact'
 
-    res_invalid = settings_manager.save_settings({"sidebar_density": "invalid"})
-    assert res_invalid['status'] == 'success'
-    assert mock_write_json.call_args[0][1]['sidebar_density'] == 'normal'
+    for invalid in ("invalid", "huge", 123, None, True):
+        res_invalid = settings_manager.save_settings({"sidebar_density": invalid})
+        assert res_invalid['status'] == 'success'
+        assert mock_write_json.call_args[0][1]['sidebar_density'] == 'normal'
