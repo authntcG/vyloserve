@@ -60,3 +60,197 @@ def test_get_dashboard_exception(mock_read_json, dashboard_manager, mock_api):
     assert res['args'] == {"e": "Disk failure"}
 
     mock_api.emit_log.assert_called_once_with("backend.dashboard.read_failed", "error", {"e": "Disk failure"})
+
+
+def test_get_summary_happy_path(dashboard_manager, mock_api):
+    """Test get_summary aggregates all subsystems and detects non-VyloServe vital port conflicts."""
+    mock_api.port_manager.get_listening_ports.return_value = {
+        "status": "success",
+        "data": [
+            {"port": 80, "protocol": "TCP", "process_name": "nginx.exe", "is_vylo_managed": False},
+            {"port": 443, "protocol": "TCP", "process_name": "httpd.exe", "is_vylo_managed": True},
+            {"port": 3306, "protocol": "TCP", "process_name": "mysqld.exe", "is_vylo_managed": False},
+            {"port": 8080, "protocol": "TCP", "process_name": "node.exe", "is_vylo_managed": False},
+        ],
+    }
+    mock_api.ssl.is_ca_installed.return_value = False
+    mock_api.project.get_projects.return_value = {
+        "status": "success",
+        "data": [{"id": "1"}, {"id": "2"}, {"id": "3"}],
+    }
+    mock_api.tunnels.get_zrok_status.return_value = {
+        "installed": True,
+        "active_shares": [{"id": "z1"}],
+    }
+    mock_api.tunnels.get_cloudflare_status.return_value = {
+        "installed": True,
+        "active_shares": [{"id": "c1"}, {"id": "c2"}],
+    }
+    mock_api.mail_sandbox.get_status.return_value = {
+        "status": "success",
+        "unread_count": 5,
+    }
+    mock_api.webhook_inspector.get_status.return_value = {
+        "status": "success",
+        "total_captured": 12,
+    }
+
+    res = dashboard_manager.get_summary()
+
+    assert res == {
+        "status": "success",
+        "data": {
+            "ports": {
+                "total_listening": 4,
+                "conflicts": [
+                    {"port": 80, "protocol": "TCP", "process_name": "nginx.exe", "is_vylo_managed": False},
+                    {"port": 3306, "protocol": "TCP", "process_name": "mysqld.exe", "is_vylo_managed": False},
+                ],
+            },
+            "ssl": {"ca_installed": False},
+            "projects_count": 3,
+            "tunnels": {"active_count": 3},
+            "mail": {"unread_count": 5},
+            "webhooks": {"event_count": 12},
+        },
+    }
+
+
+def test_get_summary_partial_subsystem_failure(dashboard_manager, mock_api):
+    """Test get_summary degrades gracefully when port_manager fails while other subsystems succeed."""
+    mock_api.port_manager.get_listening_ports.side_effect = RuntimeError("port scan failed")
+    mock_api.ssl.is_ca_installed.return_value = True
+    mock_api.project.get_projects.return_value = {"status": "success", "data": [{"id": "p1"}]}
+    mock_api.tunnels.get_zrok_status.side_effect = RuntimeError("zrok failed")
+    mock_api.tunnels.get_cloudflare_status.return_value = {"active_shares": [{"id": "c1"}]}
+    mock_api.mail_sandbox.get_status.return_value = {"status": "success", "unread_count": 2}
+    mock_api.webhook_inspector.get_status.return_value = {"status": "success", "total_captured": 4}
+
+    res = dashboard_manager.get_summary()
+
+    assert res == {
+        "status": "success",
+        "data": {
+            "ports": {"total_listening": 0, "conflicts": []},
+            "ssl": {"ca_installed": True},
+            "projects_count": 1,
+            "tunnels": {"active_count": 1},
+            "mail": {"unread_count": 2},
+            "webhooks": {"event_count": 4},
+        },
+    }
+
+
+def test_get_summary_all_subsystems_fail_returns_safe_defaults(dashboard_manager, mock_api):
+    """Test get_summary returns safe zero/empty defaults when every subsystem raises or returns errors."""
+    mock_api.port_manager.get_listening_ports.return_value = {"status": "error"}
+    mock_api.ssl.is_ca_installed.side_effect = OSError("certutil failed")
+    mock_api.project.get_projects.side_effect = ValueError("corrupt projects")
+    mock_api.tunnels.get_zrok_status.side_effect = RuntimeError("zrok down")
+    mock_api.tunnels.get_cloudflare_status.side_effect = RuntimeError("cf down")
+    mock_api.mail_sandbox.get_status.side_effect = RuntimeError("mail down")
+    mock_api.webhook_inspector.get_status.return_value = None
+
+    res = dashboard_manager.get_summary()
+
+    assert res == {
+        "status": "success",
+        "data": {
+            "ports": {"total_listening": 0, "conflicts": []},
+            "ssl": {"ca_installed": False},
+            "projects_count": 0,
+            "tunnels": {"active_count": 0},
+            "mail": {"unread_count": 0},
+            "webhooks": {"event_count": 0},
+        },
+    }
+
+
+@pytest.fixture
+def patched_api():
+    from core.api import Api
+    with patch('core.api.PhpManager'), \
+         patch('core.api.ApacheManager'), \
+         patch('core.api.ProjectManager'), \
+         patch('core.api.SslManager'), \
+         patch('core.api.DashboardManager'), \
+         patch('core.api.DatabaseManager'), \
+         patch('core.api.RuntimesManager'), \
+         patch('core.api.GitManager'), \
+         patch('core.api.GitLabManager'), \
+         patch('core.api.SettingsManager'), \
+         patch('core.api.HealthManager'):
+        yield Api()
+
+
+def test_api_get_dashboard_summary_delegates(patched_api):
+    """Test Api.get_dashboard_summary delegates to DashboardManager.get_summary."""
+    expected = {"status": "success", "data": {"projects_count": 2}}
+    patched_api.dashboard.get_summary.return_value = expected
+
+    res = patched_api.get_dashboard_summary()
+
+    patched_api.dashboard.get_summary.assert_called_once_with()
+    assert res == expected
+
+
+@patch('core.api.get_project_root', return_value='/fake/root')
+@patch('core.api.psutil')
+def test_api_get_all_services_status_extended_hardware_metrics(mock_psutil, mock_root, patched_api):
+    """Test Api.get_all_services_status includes RAM GB and disk usage metrics."""
+    gb = 1024 ** 3
+    mock_psutil.cpu_percent.return_value = 33.6
+    mock_psutil.virtual_memory.return_value = MagicMock(
+        percent=50.0,
+        used=8 * gb,
+        total=16 * gb,
+    )
+    mock_psutil.disk_usage.return_value = MagicMock(
+        percent=62.5,
+        free=75 * gb,
+        total=200 * gb,
+    )
+    patched_api.apache.check_is_running.return_value = True
+    patched_api.php.check_is_running.return_value = False
+    patched_api.database.check_is_running.return_value = True
+
+    res = patched_api.get_all_services_status()
+
+    mock_psutil.disk_usage.assert_called_once_with('/fake/root')
+    assert res["apache"] is True
+    assert res["php"] is False
+    assert res["database"] is True
+    assert res["cpu_load"] == 34
+    assert res["ram_usage"] == 50.0
+    assert res["ram_used_gb"] == 8.0
+    assert res["ram_total_gb"] == 16.0
+    assert res["disk_usage"] == 62.5
+    assert res["disk_free_gb"] == 75.0
+    assert res["disk_total_gb"] == 200.0
+    assert isinstance(res["ram_used_gb"], float)
+    assert isinstance(res["disk_usage"], float)
+
+
+@patch('core.api.get_project_root', return_value='/fake/root')
+@patch('core.api.psutil')
+def test_api_get_all_services_status_disk_usage_failure_fallback(mock_psutil, mock_root, patched_api):
+    """Test Api.get_all_services_status falls back to 0.0 when psutil.disk_usage fails."""
+    gb = 1024 ** 3
+    mock_psutil.cpu_percent.return_value = 10.0
+    mock_psutil.virtual_memory.return_value = MagicMock(
+        percent=25.0,
+        used=4 * gb,
+        total=16 * gb,
+    )
+    mock_psutil.disk_usage.side_effect = OSError("disk unavailable")
+    patched_api.apache.check_is_running.return_value = False
+    patched_api.php.check_is_running.return_value = False
+    patched_api.database.check_is_running.return_value = False
+
+    res = patched_api.get_all_services_status()
+
+    assert res["ram_used_gb"] == 4.0
+    assert res["ram_total_gb"] == 16.0
+    assert res["disk_usage"] == 0.0
+    assert res["disk_free_gb"] == 0.0
+    assert res["disk_total_gb"] == 0.0

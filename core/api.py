@@ -29,7 +29,9 @@ from core.services.mail_sandbox import MailSandboxManager
 from core.services.webhook_inspector import WebhookInspectorManager
 from core.services.health_manager import HealthManager
 from core.utils.network_utils import check_internet_connection as _check_internet_connection
+from core.utils.system_utils import get_project_root
 
+BYTES_PER_GB = 1024 ** 3
 PROJECT_NOT_LOADED_MSG = "backend.error.project_module_not_loaded"
 UNEXPECTED_ERROR_MSG = "backend.error.unexpected"
 FILTER_ALL_FILES = 'All files (*.*)'
@@ -559,17 +561,43 @@ class Api:
             self.emit_service_status(service_id, False)
         return res
     
+    @staticmethod
+    def _bytes_to_gb(value: Any) -> float:
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            return round(value / BYTES_PER_GB, 1)
+        return 0.0
+
+    @staticmethod
+    def _collect_disk_metrics() -> tuple[float, float, float]:
+        try:
+            disk = psutil.disk_usage(get_project_root())
+            percent = getattr(disk, "percent", None)
+            disk_usage = float(percent) if isinstance(percent, (int, float)) and not isinstance(percent, bool) else 0.0
+            return (
+                disk_usage,
+                Api._bytes_to_gb(getattr(disk, "free", None)),
+                Api._bytes_to_gb(getattr(disk, "total", None)),
+            )
+        except Exception:
+            return 0.0, 0.0, 0.0
+
     def get_all_services_status(self) -> Dict[str, Any]:
         """ Mengambil metrik hardware dan status seluruh engine """
         cpu_usage = psutil.cpu_percent(interval=None)
-        ram_usage = psutil.virtual_memory().percent
+        vm = psutil.virtual_memory()
+        disk_usage, disk_free_gb, disk_total_gb = self._collect_disk_metrics()
 
         return {
             "apache": self.apache.check_is_running(),
             "php": self.php.check_is_running(),
             "database": self.database.check_is_running(),
             "cpu_load": round(cpu_usage),
-            "ram_usage": ram_usage
+            "ram_usage": vm.percent,
+            "ram_used_gb": self._bytes_to_gb(getattr(vm, "used", None)),
+            "ram_total_gb": self._bytes_to_gb(getattr(vm, "total", None)),
+            "disk_usage": disk_usage,
+            "disk_free_gb": disk_free_gb,
+            "disk_total_gb": disk_total_gb,
         }
 
     # ==========================================
@@ -931,6 +959,9 @@ class Api:
         
     def save_dashboard_config(self, data: dict):
         return self.dashboard.save_config(data)
+
+    def get_dashboard_summary(self) -> Dict[str, Any]:
+        return self.dashboard.get_summary()
 
     def get_app_settings(self):
         return self.settings.get_settings()
