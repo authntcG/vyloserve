@@ -23,8 +23,8 @@ function clampUnit(value: number): number {
 
 function resolveSafeViewport(vw?: number, vh?: number): { safeVw: number; safeVh: number } {
     const hasWindow = typeof window !== 'undefined';
-    const fallbackVw = hasWindow && window.innerWidth > 0 ? window.innerWidth : DEFAULT_VIEWPORT_WIDTH;
-    const fallbackVh = hasWindow && window.innerHeight > 0 ? window.innerHeight : DEFAULT_VIEWPORT_HEIGHT;
+    const fallbackVw = hasWindow && window.innerWidth >= MIN_VIEWPORT ? window.innerWidth : DEFAULT_VIEWPORT_WIDTH;
+    const fallbackVh = hasWindow && window.innerHeight >= MIN_VIEWPORT ? window.innerHeight : DEFAULT_VIEWPORT_HEIGHT;
 
     const resolvedVw = vw !== undefined && Number.isFinite(vw) ? vw : fallbackVw;
     const resolvedVh = vh !== undefined && Number.isFinite(vh) ? vh : fallbackVh;
@@ -99,6 +99,42 @@ export function ratioToPixels(
 }
 
 /**
+ * Baca posisi FAB dari localStorage sekaligus melaporkan apakah terjadi migrasi dari format lama { x, y }.
+ */
+export function parseStoredFloatingRatioWithMigration(
+    raw: string | null,
+    vw?: number,
+    vh?: number
+): { ratio: FloatingRatio; migrated: boolean } {
+    if (!raw) return { ratio: DEFAULT_FLOATING_RATIO, migrated: false };
+    try {
+        const parsed: unknown = JSON.parse(raw);
+        if (typeof parsed !== 'object' || parsed === null) {
+            return { ratio: DEFAULT_FLOATING_RATIO, migrated: false };
+        }
+        const record = parsed as Record<string, unknown>;
+        if (typeof record.rx === 'number' && Number.isFinite(record.rx) && typeof record.ry === 'number' && Number.isFinite(record.ry)) {
+            return {
+                ratio: {
+                    rx: clampUnit(record.rx),
+                    ry: clampUnit(record.ry),
+                },
+                migrated: false,
+            };
+        }
+        if (typeof record.x === 'number' && Number.isFinite(record.x) && typeof record.y === 'number' && Number.isFinite(record.y)) {
+            return {
+                ratio: pixelsToRatio({ x: record.x, y: record.y }, vw, vh),
+                migrated: true,
+            };
+        }
+    } catch {
+        // Ignore corrupted localStorage data and fallback to default ratio
+    }
+    return { ratio: DEFAULT_FLOATING_RATIO, migrated: false };
+}
+
+/**
  * Baca posisi FAB dari localStorage dengan dukungan migrasi otomatis format piksel lama { x, y }
  * ke rasio ternormalisasi { rx, ry }.
  */
@@ -107,24 +143,5 @@ export function parseStoredFloatingRatio(
     vw?: number,
     vh?: number
 ): FloatingRatio {
-    if (!raw) return DEFAULT_FLOATING_RATIO;
-    try {
-        const parsed: unknown = JSON.parse(raw);
-        if (typeof parsed !== 'object' || parsed === null) {
-            return DEFAULT_FLOATING_RATIO;
-        }
-        const record = parsed as Record<string, unknown>;
-        if (typeof record.rx === 'number' && Number.isFinite(record.rx) && typeof record.ry === 'number' && Number.isFinite(record.ry)) {
-            return {
-                rx: clampUnit(record.rx),
-                ry: clampUnit(record.ry),
-            };
-        }
-        if (typeof record.x === 'number' && Number.isFinite(record.x) && typeof record.y === 'number' && Number.isFinite(record.y)) {
-            return pixelsToRatio({ x: record.x, y: record.y }, vw, vh);
-        }
-    } catch {
-        // Ignore corrupted localStorage data and fallback to default ratio
-    }
-    return DEFAULT_FLOATING_RATIO;
+    return parseStoredFloatingRatioWithMigration(raw, vw, vh).ratio;
 }

@@ -574,13 +574,26 @@ describe('AiContext', () => {
             expect(JSON.parse(screen.getByTestId('floating-ratio').textContent || '{}')).toEqual({ rx: 1, ry: 1 });
         });
 
-        it('migrates legacy { x, y } pixel format in localStorage to normalized floatingRatio', () => {
+        it('migrates legacy { x, y } pixel format in localStorage to normalized floatingRatio and persists it once', async () => {
             Object.defineProperty(window, 'innerWidth', { value: 1000, configurable: true, writable: true });
             Object.defineProperty(window, 'innerHeight', { value: 700, configurable: true, writable: true });
             localStorage.setItem('vylo_ai_floating_pos', JSON.stringify({ x: 936, y: 636 }));
 
             renderWithProviders(<RatioConsumer />);
             expect(JSON.parse(screen.getByTestId('floating-ratio').textContent || '{}')).toEqual({ rx: 1, ry: 1 });
+            await waitFor(() => {
+                expect(JSON.parse(localStorage.getItem('vylo_ai_floating_pos') || '{}')).toEqual({ rx: 1, ry: 1 });
+            });
+        });
+
+        it('falls back to default 1280x800 viewport when migrating legacy { x, y } during transient < 300px bootstrap', () => {
+            Object.defineProperty(window, 'innerWidth', { value: 200, configurable: true, writable: true });
+            Object.defineProperty(window, 'innerHeight', { value: 200, configurable: true, writable: true });
+            // Exact center of 1280x800: x = 16 + (1280 - 48 - 32) / 2 = 616, y = 16 + (800 - 48 - 32) / 2 = 376
+            localStorage.setItem('vylo_ai_floating_pos', JSON.stringify({ x: 616, y: 376 }));
+
+            renderWithProviders(<RatioConsumer />);
+            expect(JSON.parse(screen.getByTestId('floating-ratio').textContent || '{}')).toEqual({ rx: 0.5, ry: 0.5 });
         });
 
         it('clamps and persists floatingRatio via setFloatingRatio', () => {

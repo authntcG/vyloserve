@@ -14,7 +14,8 @@ import {
 } from './AiStreamContext';
 import {
     type FloatingRatio,
-    parseStoredFloatingRatio,
+    MIN_VIEWPORT,
+    parseStoredFloatingRatioWithMigration,
 } from '../utils/floatingPosition';
 
 export type {
@@ -108,14 +109,14 @@ export type AiContextValue = AiConfigContextValue & AiStreamContextValue;
 
 const AiConfigContext = createContext<AiConfigContextValue | undefined>(undefined);
 
-function getInitialFloatingRatio(): FloatingRatio {
+function getInitialFloatingRatioState(): { ratio: FloatingRatio; migrated: boolean } {
     const hasWindow = typeof window !== 'undefined';
-    const vw = hasWindow && window.innerWidth > 0 ? window.innerWidth : undefined;
-    const vh = hasWindow && window.innerHeight > 0 ? window.innerHeight : undefined;
+    const vw = hasWindow && window.innerWidth >= MIN_VIEWPORT ? window.innerWidth : undefined;
+    const vh = hasWindow && window.innerHeight >= MIN_VIEWPORT ? window.innerHeight : undefined;
     try {
-        return parseStoredFloatingRatio(localStorage.getItem('vylo_ai_floating_pos'), vw, vh);
+        return parseStoredFloatingRatioWithMigration(localStorage.getItem('vylo_ai_floating_pos'), vw, vh);
     } catch {
-        return { rx: 1, ry: 1 };
+        return { ratio: { rx: 1, ry: 1 }, migrated: false };
     }
 }
 
@@ -128,7 +129,20 @@ export function AiProvider({ children }: { readonly children: React.ReactNode })
     const [isAiSettingsOpen, setIsAiSettingsOpen] = useState(false);
     const openAiSettings = useCallback(() => setIsAiSettingsOpen(true), []);
     const closeAiSettings = useCallback(() => setIsAiSettingsOpen(false), []);
-    const [floatingRatio, setFloatingRatio] = useState<FloatingRatio>(getInitialFloatingRatio);
+    const initialFloatingRef = useRef<{ ratio: FloatingRatio; migrated: boolean } | null>(null);
+    initialFloatingRef.current ??= getInitialFloatingRatioState();
+    const [floatingRatio, setFloatingRatio] = useState<FloatingRatio>(initialFloatingRef.current.ratio);
+
+    useEffect(() => {
+        if (initialFloatingRef.current?.migrated) {
+            initialFloatingRef.current.migrated = false;
+            try {
+                localStorage.setItem('vylo_ai_floating_pos', JSON.stringify(initialFloatingRef.current.ratio));
+            } catch {
+                // Ignore localStorage errors
+            }
+        }
+    }, []);
 
     const [enableAi, setEnableAi] = useState(true);
     const [enableFloating, setEnableFloating] = useState(true);

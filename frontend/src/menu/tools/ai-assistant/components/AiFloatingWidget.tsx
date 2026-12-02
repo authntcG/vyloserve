@@ -17,6 +17,7 @@ import {
     MIN_VIEWPORT,
     DEFAULT_VIEWPORT_WIDTH,
     DEFAULT_VIEWPORT_HEIGHT,
+    type FloatingPoint,
     clampFloatingPosition,
     pixelsToRatio,
     ratioToPixels,
@@ -151,8 +152,12 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
         const vh = hasWindow && window.innerHeight >= MIN_VIEWPORT ? window.innerHeight : DEFAULT_VIEWPORT_HEIGHT;
         return { vw, vh };
     });
-    const [localPos, setLocalPos] = useState(() => ratioToPixels(floatingRatio, viewportSize.vw, viewportSize.vh));
+    const [dragPos, setDragPos] = useState<FloatingPoint | null>(null);
     const [isDragging, setIsDragging] = useState(false);
+    const localPos = useMemo(
+        () => (isDragging && dragPos ? dragPos : ratioToPixels(floatingRatio, viewportSize.vw, viewportSize.vh)),
+        [isDragging, dragPos, floatingRatio, viewportSize.vw, viewportSize.vh]
+    );
     const dragStartRef = useRef<{ startX: number; startY: number; initialX: number; initialY: number; moved: boolean }>({
         startX: 0,
         startY: 0,
@@ -238,15 +243,6 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
         }
     }, []);
 
-    // Sync floatingRatio & viewportSize changes to local pixel position when not dragging
-    useEffect(() => {
-        if (!isDragging) {
-            const nextPos = ratioToPixels(floatingRatio, viewportSize.vw, viewportSize.vh);
-            setLocalPos(nextPos);
-            latestPosRef.current = nextPos;
-        }
-    }, [floatingRatio, viewportSize, isDragging]);
-
     // Update viewportSize on resize, ignoring transient < 300px viewports (e.g. minimize to tray 0x0)
     useEffect(() => {
         const handleResize = () => {
@@ -305,6 +301,8 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
             initialY: localPos.y,
             moved: false,
         };
+        latestPosRef.current = localPos;
+        setDragPos(localPos);
         setIsDragging(true);
     };
 
@@ -328,7 +326,7 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
         latestPosRef.current = clamped;
 
         rafIdRef.current ??= requestAnimationFrame(() => {
-            setLocalPos(latestPosRef.current);
+            setDragPos(latestPosRef.current);
             rafIdRef.current = null;
         });
     };
@@ -336,6 +334,7 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
     const handlePointerUp = (e: React.PointerEvent<HTMLButtonElement>) => {
         if (!isDragging) return;
         setIsDragging(false);
+        setDragPos(null);
 
         if (rafIdRef.current !== null) {
             cancelAnimationFrame(rafIdRef.current);
