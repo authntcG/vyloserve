@@ -117,7 +117,7 @@ describe('themeStyles (VyloVault UI Unification)', () => {
   it('keeps .glass-modal, .glass-card, .glass-strip, and .tactile-field-card flat without blur or inner bevel', () => {
     for (const cls of ['.glass-modal', '.glass-card', '.glass-strip', '.tactile-field-card']) {
       const escaped = cls.replace('.', '\\.');
-      const matches = [...indexCss.matchAll(new RegExp(`(?:^|\\n)(?:html:not\\(\\.dark\\)\\s+)?${escaped}\\s*\\{([^}]+)\\}`, 'g'))];
+      const matches = [...indexCss.matchAll(new RegExp(`(?:^|\\n)\\s*(?::where\\(html:not\\(\\.dark\\)\\)\\s+)?${escaped}\\s*\\{([^}]+)\\}`, 'g'))];
       expect(matches.length, `Missing rule for ${cls}`).toBeGreaterThanOrEqual(1);
       for (const m of matches) {
         expect(m[1], `${cls} must not contain backdrop-filter`).not.toContain('backdrop-filter');
@@ -125,14 +125,14 @@ describe('themeStyles (VyloVault UI Unification)', () => {
       }
     }
 
-    const modalMatch = indexCss.match(/(?:^|\n)\.glass-modal\s*\{([^}]+)\}/);
+    const modalMatch = indexCss.match(/(?:^|\n)\s*\.glass-modal\s*\{([^}]+)\}/);
     expect(modalMatch![1]).toContain('var(--theme-surface');
   });
 
   it('uses color-mix(--theme-surface) for .glass-panel and .glass-overlay without inner bevel or hardcoded slate rgba', () => {
     for (const cls of ['.glass-panel', '.glass-overlay']) {
       const escaped = cls.replace('.', '\\.');
-      const match = indexCss.match(new RegExp(`(?:^|\\n)${escaped}\\s*\\{([^}]+)\\}`));
+      const match = indexCss.match(new RegExp(`(?:^|\\n)\\s*${escaped}\\s*\\{([^}]+)\\}`));
       expect(match, `Missing rule for ${cls}`).not.toBeNull();
       const block = match![1];
       expect(block).toContain('color-mix(');
@@ -171,5 +171,21 @@ describe('themeStyles (VyloVault UI Unification)', () => {
     expect(zunePrimary).not.toBeNull();
     expect(lunaPrimary![1]).toContain('inset 0 1px 0');
     expect(zunePrimary![1]).toContain('inset 0 1px 0');
+  });
+
+  it('uses :where(html:not(.dark)) so theme and reduced-transparency overrides win on CSS specificity', () => {
+    expect(indexCss).not.toMatch(/(?<!:where\()html:not\(\.dark\)/);
+    expect(indexCss).toContain(':where(html:not(.dark)) .glass-canvas');
+    expect(indexCss).toContain(':where(html:not(.dark)) .glass-panel');
+    expect(indexCss).toContain(':where(html:not(.dark)) .glass-overlay');
+  });
+
+  it('places .glass-* surface rules inside @layer components so Tailwind @layer utilities border-* accents win', () => {
+    const layerComponentsMatch = indexCss.match(/@layer\s+components\s*\{([\s\S]*)\}\s*$/);
+    expect(layerComponentsMatch).not.toBeNull();
+    const layerBody = layerComponentsMatch![1];
+    for (const cls of ['.glass-canvas', '.glass-panel', '.glass-modal', '.glass-overlay', '.glass-backdrop']) {
+      expect(layerBody).toContain(cls);
+    }
   });
 });

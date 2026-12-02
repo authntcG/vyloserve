@@ -363,5 +363,13 @@ describe('AiFloatingWidget', () => {
         const menuPopover = screen.getByRole('button', { name: /open in full page/i }).closest('div.absolute') as HTMLElement;
         expect(menuPopover).toHaveClass('glass-overlay');
         expect(menuPopover).not.toHaveClass('glass-modal');
+
+        const inputContainer = screen.getByRole('textbox').closest('div.border-t') as HTMLElement;
+        expect(inputContainer).toHaveClass('bg-surface/80', 'dark:bg-slate-950/50');
+        expect(inputContainer).not.toHaveClass('bg-white', 'dark:bg-slate-900');
+
+        const usageBadgePill = screen.getByText(/0 Tokens/i);
+        expect(usageBadgePill).toHaveClass('bg-surface/90');
+        expect(usageBadgePill).not.toHaveClass('bg-white/90');
     });
 });

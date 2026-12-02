@@ -117,7 +117,7 @@ export default function TerminalTabBar({
                                 className={`group flex items-center gap-2 px-3 py-1.5 rounded-t-lg text-xs font-medium cursor-pointer transition-colors max-w-[180px] border-t border-x shrink-0 ${
                                     isActive
                                         ? isLightTheme
-                                            ? "bg-surface text-slate-900 border-slate-300 shadow-sm"
+                                            ? "bg-surface dark:bg-slate-50 text-slate-900 border-slate-300 shadow-sm"
                                             : "bg-slate-950 text-slate-100 border-slate-700 shadow-sm"
                                         : "bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 border-transparent hover:bg-slate-50 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-slate-200"
                                 }`}

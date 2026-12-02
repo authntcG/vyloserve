@@ -232,4 +232,14 @@ describe('NewDbInstance', () => {
         expect(screen.getByLabelText('database.tcp_port_bind')).toHaveAttribute('type', 'number');
         expect(screen.getByLabelText('database.root_password')).toHaveAttribute('type', 'password');
     });
+
+    it('uses bg-surface without backdrop-blur-sm on modal inputs', async () => {
+        mockPywebviewApi({ get_available_databases: vi.fn().mockResolvedValue({ status: 'success', data: mysqlVersions }) });
+        setup();
+        await screen.findByText('MySQL 8.0');
+
+        const portInput = screen.getByLabelText('database.tcp_port_bind');
+        expect(portInput).toHaveClass('bg-surface');
+        expect(portInput).not.toHaveClass('bg-white/70', 'backdrop-blur-sm');
+    });
 });

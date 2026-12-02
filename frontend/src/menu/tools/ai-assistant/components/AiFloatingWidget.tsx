@@ -574,7 +574,7 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
                                                 </div>
                                             </div>
                                             <span
-                                                className="font-mono text-xs font-bold text-primary bg-white/90 dark:bg-slate-900/90 px-2 py-0.5 rounded-md border border-slate-200/80 dark:border-slate-700/60 shadow-2xs shrink-0"
+                                                className="font-mono text-xs font-bold text-primary bg-surface/90 dark:bg-slate-900/90 px-2 py-0.5 rounded-md border border-slate-200/80 dark:border-slate-700/60 shadow-2xs shrink-0"
                                                 title={t('ai.usage_today', { tokens: todayTokens.toLocaleString() })}
                                             >
                                                 {formatTokens(todayTokens)} {t('ai.tokens', 'Tokens')}
@@ -757,7 +757,7 @@ function AiFloatingWidgetContent({ activeScreen, onOpenFullPage }: AiFloatingWid
                             setAttachedContext((prev) => ({ ...prev, [key]: !prev[key] }))
                         }
                         suggestions={dynamicSuggestions}
-                        className="p-2.5 border-t border-slate-200/80 dark:border-slate-800/80 bg-white dark:bg-slate-900"
+                        className="p-2.5 border-t border-slate-200/80 dark:border-slate-800/80 bg-surface/80 dark:bg-slate-950/50"
                     />
                 </div>
             )}

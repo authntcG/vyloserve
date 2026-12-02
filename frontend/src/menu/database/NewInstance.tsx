@@ -158,7 +158,7 @@ const NewDbInstance = forwardRef<NewDbInstanceRef, Props>(({
         }
     }));
 
-    const baseInputClass = "w-full h-[42px] px-3 bg-white/70 dark:bg-white/[0.04] backdrop-blur-sm text-slate-900 dark:text-slate-100 text-sm rounded-md outline-none transition-colors border";
+    const baseInputClass = "w-full h-[42px] px-3 bg-surface dark:bg-white/[0.04] text-slate-900 dark:text-slate-100 text-sm rounded-md outline-none transition-colors border";
     const normalInputClass = `${baseInputClass} border-slate-200/80 dark:border-white/[0.09] focus:border-primary focus:ring-1 focus:ring-primary`;
     const errorInputClass = `${baseInputClass} border-red-500 focus:border-red-500 focus:ring-1 focus:ring-red-500`;
     const warningInputClass = `${baseInputClass} border-amber-500/50 focus:ring-1 focus:ring-amber-500`;

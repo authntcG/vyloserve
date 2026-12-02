@@ -116,4 +116,11 @@ describe('DbSettings', () => {
         render(<DbSettings instance={{ ...baseInstance, engine: 'mysql' }} config={{}} onChange={vi.fn()} isLoading={false} />);
         expect(screen.getByText('database.save_restart_warning')).toBeInTheDocument();
     });
+
+    it('uses bg-surface without backdrop-blur-sm on settings inputs', () => {
+        render(<DbSettings instance={{ ...baseInstance, engine: 'mysql' }} config={{}} onChange={vi.fn()} isLoading={false} />);
+        const portInput = screen.getByLabelText('database.port');
+        expect(portInput).toHaveClass('bg-surface');
+        expect(portInput).not.toHaveClass('bg-white/70', 'backdrop-blur-sm');
+    });
 });

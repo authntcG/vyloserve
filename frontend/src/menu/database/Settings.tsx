@@ -43,7 +43,7 @@ interface Props {
     readonly isLoading: boolean;
 }
 
-const dbInputClass = 'w-full bg-white/70 dark:bg-white/[0.04] backdrop-blur-sm border border-slate-200/80 dark:border-white/[0.09] text-slate-900 dark:text-slate-100 text-sm rounded-md focus:ring-1 focus:ring-primary focus:border-primary block p-2.5 outline-none transition-colors font-mono';
+const dbInputClass = 'w-full bg-surface dark:bg-white/[0.04] border border-slate-200/80 dark:border-white/[0.09] text-slate-900 dark:text-slate-100 text-sm rounded-md focus:ring-1 focus:ring-primary focus:border-primary block p-2.5 outline-none transition-colors font-mono';
 
 export default function DbSettings({ instance, config, onChange, isLoading }: Props) {
     const { t } = useTranslation();

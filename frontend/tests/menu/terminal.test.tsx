@@ -658,7 +658,7 @@ describe("Terminal Components & Main View", () => {
         );
 
         const lightTab = screen.getByRole("tab", { selected: true });
-        expect(lightTab).toHaveClass("bg-surface", "text-slate-900");
+        expect(lightTab).toHaveClass("bg-surface", "dark:bg-slate-50", "text-slate-900");
 
         const { container: toolbarContainer } = render(
             <TerminalToolbar activeSession={sessions[0]} onClear={vi.fn()} />
@@ -667,7 +667,7 @@ describe("Terminal Components & Main View", () => {
         expect(toolbarContainer.firstElementChild).not.toHaveClass("dark:bg-[#090d16]");
     });
 
-    it("uses bg-slate-950 or bg-surface on TerminalMain container instead of bg-[#090d16] or bg-white", async () => {
+    it("uses bg-slate-950 or bg-surface dark:bg-slate-50 on TerminalMain container instead of bg-[#090d16] or bg-white", async () => {
         const { container } = render(<TerminalMain isActive={true} />);
         await waitFor(() => {
             expect((window as any).pywebview.api.create_terminal_session).toHaveBeenCalledTimes(1);
@@ -676,5 +676,29 @@ describe("Terminal Components & Main View", () => {
         expect(terminalBox).toBeInTheDocument();
         expect(terminalBox).toHaveClass("bg-slate-950");
         expect(terminalBox).not.toHaveClass("bg-[#090d16]");
+
+        // Light terminal theme keeps light surface even under dark app mode
+        (window as any).pywebview.api.get_terminal_config = vi.fn().mockResolvedValue({
+            status: "success",
+            config: { settings: { theme: "vyloserve-light" } },
+        });
+        const { container: lightContainer } = render(<TerminalMain isActive={true} />);
+        await waitFor(() => {
+            const box = lightContainer.querySelector(".rounded-lg.border.shadow-xl") as HTMLElement;
+            expect(box).toHaveClass("bg-surface", "dark:bg-slate-50");
+        });
+    });
+
+    it("uses glass-overlay on TerminalPresetsMenu portal dropdown", async () => {
+        render(<TerminalMain isActive={true} />);
+        await waitFor(() => {
+            expect((window as any).pywebview.api.create_terminal_session).toHaveBeenCalledTimes(1);
+        });
+        const presetsBtn = screen.getByRole("button", { name: /saved_sessions_btn/i });
+        fireEvent.click(presetsBtn);
+        const header = screen.getByText("tools.terminal.saved_sessions_btn");
+        const portalMenu = header.closest("div.w-72") as HTMLElement;
+        expect(portalMenu).toHaveClass("glass-overlay");
+        expect(portalMenu).not.toHaveClass("bg-white", "dark:bg-slate-800");
     });
 });

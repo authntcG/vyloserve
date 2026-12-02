@@ -105,4 +105,11 @@ describe('ChangePassword', () => {
 
         expect(screen.getByLabelText('database.username')).toHaveValue('custom_admin');
     });
+
+    it('uses bg-surface without backdrop-blur-sm on modal inputs', () => {
+        renderWithToast(<ChangePassword instance={runningInstance} ref={createRef<ChangePasswordRef>()} />);
+        const usernameInput = screen.getByLabelText('database.username');
+        expect(usernameInput).toHaveClass('bg-surface');
+        expect(usernameInput).not.toHaveClass('bg-white/70', 'backdrop-blur-sm');
+    });
 });

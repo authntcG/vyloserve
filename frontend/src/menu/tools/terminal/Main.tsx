@@ -563,7 +563,7 @@ export default function TerminalMain({ isActive = true }: TerminalMainProps) {
                 />
             </div>
 
-            <div className={`flex flex-col flex-1 min-h-0 w-full ${terminalSettings?.theme?.includes("light") ? "bg-surface" : "bg-slate-950"} rounded-lg border border-slate-300 dark:border-slate-800 shadow-xl overflow-hidden`}>
+            <div className={`flex flex-col flex-1 min-h-0 w-full ${terminalSettings?.theme?.includes("light") ? "bg-surface dark:bg-slate-50" : "bg-slate-950"} rounded-lg border border-slate-300 dark:border-slate-800 shadow-xl overflow-hidden`}>
                 <TerminalTabBar
                     sessions={sessions}
                     activeSessionId={activeSessionId}
