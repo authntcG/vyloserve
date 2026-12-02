@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const NON_STANDARD_PX_REGEX = /\btext-\[(?:9|10|11|12|13|14|15|17)px\]/g;
+const NON_STANDARD_PX_REGEX = /\btext-\[(?:(?:9|10|11|12|13|14|15|17)(?:\.\d+)?|16\.\d+)px\]/g;
 const TAILWIND_TEXT_SIZE_TOKEN_REGEX = /^text-(?:xs|sm|base|lg|xl|2xl)$/;
 const CLASS_NAME_ATTR_REGEX = /\bclassName\s*=\s*/g;
 const ICON_CLASS_NAME = 'material-symbols-outlined';
@@ -201,7 +201,7 @@ export function collectSourceFiles(dir: string): string[] {
 }
 
 /**
- * Mendeteksi kelas ukuran font pixel non-standar (`text-[9|10|11|12|13|14|15|17]px`)
+ * Mendeteksi kelas ukuran font pixel non-standar (`text-[9..17]px`, termasuk desimal kecuali `16px`)
  * di dalam atribut `className` di luar elemen ikon `material-symbols-outlined`.
  */
 export function findNonStandardTypographyViolations(filePath: string, content: string): string[] {
@@ -323,6 +323,27 @@ describe('typography guard helpers', () => {
         expect(violations).toHaveLength(2);
         expect(violations[0]).toContain('text-[11px]');
         expect(violations[1]).toContain('text-[10px]');
+    });
+
+    it('detects decimal non-standard px sizes such as text-[10.5px] and text-[16.5px]', () => {
+        const sample = `
+            export function DecimalSample() {
+                return (
+                    <div>
+                        <span className="text-[10.5px]">bad 10.5px</span>
+                        <span className="text-[9.5px]">bad 9.5px</span>
+                        <span className="text-[16.5px]">bad 16.5px</span>
+                        <span className="text-[16px]">ok 16px</span>
+                    </div>
+                );
+            }
+        `;
+
+        const violations = findNonStandardTypographyViolations('DecimalSample.tsx', sample);
+        expect(violations).toHaveLength(3);
+        expect(violations[0]).toContain('text-[10.5px]');
+        expect(violations[1]).toContain('text-[9.5px]');
+        expect(violations[2]).toContain('text-[16.5px]');
     });
 
     it('collectSourceFiles returns .ts and .tsx files from frontend/src', () => {

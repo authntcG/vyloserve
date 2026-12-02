@@ -242,7 +242,7 @@ function UpdatesTabContent() {
 
         return (
             <div className="flex flex-col gap-3">
-                <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 font-semibold">
+                <div className="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 text-sm font-semibold">
                     <span className="material-symbols-outlined text-[20px]">new_releases</span>
                     {t('ui.update.available', 'New Update Available!')} ({updateResult.version})
                 </div>

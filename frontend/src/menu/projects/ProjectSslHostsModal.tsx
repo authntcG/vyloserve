@@ -115,7 +115,7 @@ function SslHostsTableBody({
                                         </span>
                                     )}
                                     {entry.project_type && (
-                                        <span className="px-1.5 py-0.2 rounded text-xs leading-tight font-mono uppercase bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
+                                        <span className="px-1.5 py-0.5 rounded text-xs leading-tight font-mono uppercase bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700">
                                             {entry.project_type === 'php' && entry.php_version ? `PHP ${entry.php_version}` : entry.project_type}
                                             {entry.proxy_port ? ` :${entry.proxy_port}` : ''}
                                         </span>
@@ -129,7 +129,7 @@ function SslHostsTableBody({
                                     {entry.target_ip || '127.0.0.1'}
                                 </span>
                                 <span
-                                    className={`inline-flex items-center gap-1 px-1.5 py-0.2 rounded text-xs leading-tight whitespace-nowrap font-semibold w-fit border ${
+                                    className={`inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-xs leading-tight whitespace-nowrap font-semibold w-fit border ${
                                         entry.is_mapped
                                             ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
                                             : 'bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20'
