@@ -83,7 +83,7 @@ export function ApacheServiceCard({
 }: ApacheServiceCardProps) {
     return (
         <div
-            className={`flex flex-col justify-between gap-3 p-4 glass-card h-full ${
+            className={`flex flex-col gap-3 p-4 glass-card ${
                 included ? '!border-primary/30 shadow-sm' : 'opacity-60'
             } rounded-lg transition-[border-color,box-shadow,opacity] vylo-fade-in`}
         >
@@ -146,7 +146,7 @@ export function PhpServiceCard({
 }: PhpServiceCardProps) {
     return (
         <div
-            className={`flex flex-col justify-between gap-3 p-4 glass-card h-full ${
+            className={`flex flex-col gap-3 p-4 glass-card ${
                 included ? '!border-primary/30 shadow-sm' : 'opacity-60'
             } rounded-lg transition-[border-color,box-shadow,opacity] vylo-fade-in`}
         >
@@ -206,7 +206,7 @@ export function DatabaseServiceCard({
 }: DatabaseServiceCardProps) {
     return (
         <div
-            className={`flex flex-col justify-between gap-3 p-4 glass-card h-full ${
+            className={`flex flex-col gap-3 p-4 glass-card ${
                 included ? '!border-primary/30 shadow-sm' : 'opacity-60'
             } rounded-lg transition-[border-color,box-shadow,opacity] vylo-fade-in`}
         >
@@ -274,7 +274,7 @@ export default function GlobalControlPanel() {
     const activeEnginesCount = [status.apache, status.php, status.database].filter(Boolean).length;
 
     return (
-        <div id="global-control-panel" className="xl:col-span-2 glass-panel rounded-lg p-6 flex flex-col gap-5 relative overflow-hidden h-full">
+        <div id="global-control-panel" className="xl:col-span-2 glass-panel rounded-lg p-5 flex flex-col gap-4 relative overflow-hidden h-full">
             <div className="absolute -right-10 -top-10 w-40 h-40 bg-primary/5 rounded-full blur-3xl pointer-events-none"></div>
 
             <div className="flex flex-wrap justify-between items-start gap-4 z-10 shrink-0">
@@ -322,7 +322,7 @@ export default function GlobalControlPanel() {
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4 z-10 flex-1 items-stretch">
+            <div className="grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4 z-10 content-start">
                 {isGlobalLoading ? (
                     [1, 2, 3].map((item) => (
                         <div
@@ -380,7 +380,7 @@ export default function GlobalControlPanel() {
                 )}
             </div>
 
-            <div className="z-10 pt-3 border-t border-slate-200/70 dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400 shrink-0">
+            <div className="z-10 mt-auto pt-3 border-t border-slate-200/70 dark:border-white/[0.06] flex flex-wrap items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400 shrink-0">
                 <div className="flex items-center gap-2">
                     <span
                         aria-hidden="true"
