@@ -275,7 +275,7 @@ export function GitProvider({ children }: { readonly children: ReactNode }) {
     const refreshLocalRepos = useCallback(async () => {
         setIsLoadingRepos(true);
         try {
-            const api = (window as any).pywebview?.api;
+            const api = window.pywebview?.api;
             if (api?.list_local_git_repos) {
                 const res = await api.list_local_git_repos();
                 if (res?.status === 'success' && Array.isArray(res.repos)) {
@@ -489,6 +489,7 @@ export function GitProvider({ children }: { readonly children: ReactNode }) {
                 if (conf?.status === 'success') {
                     setConfigData({ userName: conf.data.name || '', userEmail: conf.data.email || '' });
                 }
+                await refreshLocalRepos();
                 return true;
             }
             showToast(t(res?.message || 'tools.git.sys_error', res?.args || {}) as string, 'error');
@@ -524,6 +525,7 @@ export function GitProvider({ children }: { readonly children: ReactNode }) {
                 if (conf?.status === 'success') {
                     setConfigData({ userName: conf.data.name || '', userEmail: conf.data.email || '' });
                 }
+                await refreshLocalRepos();
                 return true;
             }
             showToast(t(res?.message || 'tools.git.sys_error', res?.args || {}) as string, 'error');
@@ -550,6 +552,7 @@ export function GitProvider({ children }: { readonly children: ReactNode }) {
                 if (conf?.status === 'success') {
                     setConfigData({ userName: conf.data.name || '', userEmail: conf.data.email || '' });
                 }
+                await refreshLocalRepos();
                 return true;
             }
             showToast(t(res?.message || 'tools.git.sys_error', res?.args || {}) as string, 'error');

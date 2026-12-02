@@ -580,6 +580,12 @@ def test_git_endpoints(api_instance):
     api_instance.reset_repo_git_config("D:/www/app")
     api_instance.git_manager.reset_repo_git_config.assert_called_once_with("D:/www/app")
 
+    api_instance.add_custom_git_repo("D:/other/repo")
+    api_instance.git_manager.add_custom_git_repo.assert_called_once_with("D:/other/repo")
+
+    api_instance.remove_custom_git_repo("D:/other/repo")
+    api_instance.git_manager.remove_custom_git_repo.assert_called_once_with("D:/other/repo")
+
 
 # ==========================================
 # emit_window_state / show_native_notification -- fitur histori toast + notifikasi native Windows
@@ -1128,6 +1134,96 @@ def test_close_app_stops_mail_webhook_and_tunnels(api_instance):
     api_instance.webhook_inspector.stop_listener.assert_called_once()
     api_instance.tunnels.stop_zrok_share.assert_called_once_with("z1")
     api_instance.tunnels.stop_cloudflare_share.assert_called_once_with("c1")
+
+
+# ==========================================
+# VYLOSERVE_TEST_MODE=1 isolation
+# ==========================================
+
+def test_is_test_mode_disabled_when_frozen(monkeypatch):
+    """VYLOSERVE_TEST_MODE=1 harus ditolak (fail-closed) jika sys.frozen=True."""
+    from core.utils.system_utils import is_test_mode
+
+    monkeypatch.setenv("VYLOSERVE_TEST_MODE", "1")
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    assert is_test_mode() is False
+
+    monkeypatch.setattr(sys, "frozen", False, raising=False)
+    assert is_test_mode() is True
+
+
+def test_get_data_dir_uses_realpath_in_test_mode(monkeypatch, tmp_path):
+    """Saat VYLOSERVE_TEST_MODE=1, get_data_dir() menormalisasi VYLOSERVE_TEST_DATA_DIR via os.path.realpath()."""
+    import os
+    from core.utils.system_utils import get_data_dir
+
+    nested = tmp_path / "a" / ".." / "isolated_data"
+    monkeypatch.setenv("VYLOSERVE_TEST_MODE", "1")
+    monkeypatch.setenv("VYLOSERVE_TEST_DATA_DIR", str(nested))
+    monkeypatch.setattr(sys, "frozen", False, raising=False)
+
+    assert get_data_dir() == os.path.realpath(str(nested))
+
+
+def test_run_startup_health_check_bypassed_in_test_mode(monkeypatch, api_instance):
+    """Saat VYLOSERVE_TEST_MODE=1, run_startup_health_check() mengembalikan laporan no-op tanpa memanggil HealthManager."""
+    monkeypatch.setenv("VYLOSERVE_TEST_MODE", "1")
+    monkeypatch.setattr(sys, "frozen", False, raising=False)
+
+    res = api_instance.run_startup_health_check()
+
+    assert res == {"status": "success", "test_mode": True, "healed": [], "issues": []}
+    assert api_instance._startup_health_report == res
+    api_instance.health.run_startup_health_check.assert_not_called()
+
+
+def test_get_data_dir_fallback_to_temp_when_env_empty_in_test_mode(monkeypatch):
+    """Jika VYLOSERVE_TEST_MODE=1 namun VYLOSERVE_TEST_DATA_DIR kosong, fallback ke temp dir agar tidak menulis ke data/ repo."""
+    import os
+    import tempfile
+    from core.utils.system_utils import get_data_dir
+
+    monkeypatch.setenv("VYLOSERVE_TEST_MODE", "1")
+    monkeypatch.setenv("VYLOSERVE_TEST_DATA_DIR", "   ")
+    monkeypatch.setattr(sys, "frozen", False, raising=False)
+
+    expected = os.path.realpath(os.path.join(tempfile.gettempdir(), "vyloserve_test_data"))
+    assert get_data_dir() == expected
+
+
+def test_updater_check_for_updates_bypassed_in_test_mode(monkeypatch):
+    """Saat VYLOSERVE_TEST_MODE=1, UpdaterManager.check_for_updates() tidak melakukan request network."""
+    from core.services.updater import UpdaterManager
+
+    monkeypatch.setenv("VYLOSERVE_TEST_MODE", "1")
+    monkeypatch.setattr(sys, "frozen", False, raising=False)
+
+    mock_api = MagicMock()
+    updater = UpdaterManager(mock_api)
+    with patch.object(updater, "_fetch_releases") as mock_fetch:
+        res = updater.check_for_updates()
+
+    mock_fetch.assert_not_called()
+    assert res["status"] == "success"
+    assert res["is_update_available"] is False
+    assert res["test_mode"] is True
+
+
+def test_settings_manager_uses_isolated_data_dir_in_test_mode(monkeypatch, tmp_path):
+    """SettingsManager.__init__ harus mengarahkan data_dir dan config_path ke get_data_dir() saat test mode."""
+    import os
+    from core.services.settings import SettingsManager
+
+    isolated = tmp_path / "isolated_settings"
+    monkeypatch.setenv("VYLOSERVE_TEST_MODE", "1")
+    monkeypatch.setenv("VYLOSERVE_TEST_DATA_DIR", str(isolated))
+    monkeypatch.setattr(sys, "frozen", False, raising=False)
+
+    mgr = SettingsManager(MagicMock())
+    assert mgr.data_dir == os.path.realpath(str(isolated))
+    assert mgr.config_path == os.path.join(os.path.realpath(str(isolated)), "settings.json")
+
+
 
 
 

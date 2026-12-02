@@ -31,7 +31,7 @@ from core.services.mail_sandbox import MailSandboxManager
 from core.services.webhook_inspector import WebhookInspectorManager
 from core.services.health_manager import HealthManager
 from core.utils.network_utils import check_internet_connection as _check_internet_connection
-from core.utils.system_utils import get_project_root
+from core.utils.system_utils import get_project_root, is_test_mode
 
 BYTES_PER_GB = 1024 ** 3
 BYTES_PER_MB = 1024 ** 2
@@ -541,6 +541,10 @@ class Api:
         Menjalankan health check modul, auto-recovery konfigurasi/biner, dan safe cleansing
         saat aplikasi baru dibuka.
         """
+        if is_test_mode():
+            report = {"status": "success", "test_mode": True, "healed": [], "issues": []}
+            self._startup_health_report = report
+            return report
         report = self.health.run_startup_health_check()
         self._startup_health_report = report
         return report
@@ -1257,6 +1261,12 @@ class Api:
 
     def reset_repo_git_config(self, repo_path: str):
         return self.git_manager.reset_repo_git_config(repo_path)
+
+    def add_custom_git_repo(self, repo_path: str):
+        return self.git_manager.add_custom_git_repo(repo_path)
+
+    def remove_custom_git_repo(self, repo_path: str):
+        return self.git_manager.remove_custom_git_repo(repo_path)
 
     def get_git_accounts(self):
         return self.git_manager.get_git_accounts()

@@ -1170,6 +1170,18 @@ def test_set_repo_git_config_success_and_flag_terminator(git_manager, tmp_path):
     assert name_cmd == [git_manager._get_git_exe(), "-C", expected_path, "config", "--local", "--", "user.name", "--bad-name"]
     assert email_cmd == [git_manager._get_git_exe(), "-C", expected_path, "config", "--local", "--", "user.email", "--bad@email.com"]
 
+    # Partial update: clearing email unsets local user.email (ignoring exit code 5)
+    with patch("core.services.git_manager.subprocess.run") as mock_partial_run:
+        mock_partial_run.side_effect = [MagicMock(returncode=0), MagicMock(returncode=5)]
+        res_partial = git_manager.set_repo_git_config(str(repo_dir), "Solo Author", "")
+    assert res_partial["status"] == "success"
+    assert mock_partial_run.call_args_list[0].args[0] == [
+        git_manager._get_git_exe(), "-C", expected_path, "config", "--local", "--", "user.name", "Solo Author"
+    ]
+    assert mock_partial_run.call_args_list[1].args[0] == [
+        git_manager._get_git_exe(), "-C", expected_path, "config", "--local", "--unset", "user.email"
+    ]
+
 
 def test_set_repo_git_config_rejects_invalid_repo_path_and_empty_identity(git_manager, tmp_path):
     non_git_dir = tmp_path / "www" / "plain-folder"

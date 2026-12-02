@@ -28,12 +28,14 @@ import pystray
 import ctypes
 from core.utils.system_utils import (
     get_project_root,
+    get_data_dir,
     get_resource_path,
     get_theme_titlebar_palette,
     sync_theme_bootstrap_file,
     acquire_single_instance_lock,
     get_ipc_endpoint,
     kill_process_tree,
+    is_test_mode,
 )
 from core.utils.file_utils import read_json
 from PIL import Image
@@ -200,7 +202,7 @@ ERROR_ALREADY_EXISTS = 183
 # --- SINGLE INSTANCE & WINDOW MANAGEMENT ---
 
 def _read_saved_settings() -> dict:
-    settings_path = os.path.join(get_project_root(), 'data', 'settings.json')
+    settings_path = os.path.join(get_data_dir(get_project_root()), 'settings.json')
     return read_json(settings_path, dict)
 
 def get_saved_theme() -> str:
@@ -222,9 +224,13 @@ IS_PRODUCTION = getattr(sys, 'frozen', False) or False
 APP_VERSION = "0.0.8-alpha"
 
 def get_mutex_name(is_production: bool = IS_PRODUCTION) -> str:
+    if is_test_mode():
+        return "VyloServe_Test_App_Mutex_v1"
     return "VyloServe_App_Mutex_v1" if is_production else "VyloServe_Dev_App_Mutex_v1"
 
 def get_ipc_pipe_name(is_production: bool = IS_PRODUCTION) -> str:
+    if is_test_mode():
+        return r'\\.\pipe\VyloServe_Test_IPC_v1'
     return r'\\.\pipe\VyloServe_IPC_v1' if is_production else r'\\.\pipe\VyloServe_Dev_IPC_v1'
 
 def get_window_title(is_production: bool = IS_PRODUCTION) -> str:
@@ -310,7 +316,7 @@ DEV_SERVER_PORT = int(os.environ.get("VYLOSERVE_DEV_PORT", 55173))
 
 # --- FUNGSI ENTRYPOINT ---
 def get_entrypoint():
-    if IS_PRODUCTION:
+    if IS_PRODUCTION or is_test_mode():
         return resource_path(os.path.join('frontend', 'dist', 'index.html'))
     else:
         return f'http://localhost:{DEV_SERVER_PORT}'
@@ -723,7 +729,7 @@ def _create_main_window(api, lifecycle: AppLifecycle, notification_icon_path: st
 def _launch_webview(icon_path: str, is_production: bool):
     """Menyiapkan direktori storage persisten WebView lalu memulai event loop GUI."""
     print("[DEBUG] Menjalankan WebView (Aplikasi mulai render)...")
-    webview_storage_path = os.path.join(get_project_root(), 'data', 'webview')
+    webview_storage_path = os.path.join(get_data_dir(get_project_root()), 'webview')
     os.makedirs(webview_storage_path, exist_ok=True)
     gui_engine = 'edgechromium' if sys.platform == 'win32' else 'gtk'
     webview.start(
@@ -763,21 +769,26 @@ def main():
 
     lifecycle = None
     try:
+        test_mode = is_test_mode()
+        enable_tray = False if test_mode else ENABLE_TRAY
+
         print("[DEBUG] Membuat instance API...")
         from core.api import Api
         api = Api()
-        lifecycle = AppLifecycle(api, IS_PRODUCTION, enable_tray=ENABLE_TRAY)
+        lifecycle = AppLifecycle(api, IS_PRODUCTION, enable_tray=enable_tray)
 
-        _run_bootstrap_splash(api, APP_VERSION)
+        if not test_mode:
+            _run_bootstrap_splash(api, APP_VERSION)
         icon_path, notification_icon_path = _resolve_app_icons()
-        sync_theme_bootstrap_file(get_saved_theme())
+        if not test_mode:
+            sync_theme_bootstrap_file(get_saved_theme())
 
         window = _create_main_window(api, lifecycle, notification_icon_path, IS_PRODUCTION)
         start_ipc_server(lifecycle, IS_PRODUCTION)
         setup_signal_handlers(lifecycle)
         _bind_window_events(window, api, lifecycle)
 
-        if ENABLE_TRAY:
+        if enable_tray:
             setup_systray(lifecycle, icon_path)
         else:
             print("[DEBUG] System Tray dinonaktifkan (ENABLE_TRAY=False).")

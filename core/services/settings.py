@@ -1,7 +1,7 @@
 import os
 from typing import Dict, Any
 
-from core.utils.system_utils import get_project_root
+from core.utils.system_utils import get_project_root, get_data_dir
 from core.utils.file_utils import read_json, write_json
 
 MSG_UNEXPECTED_ERROR = "backend.error.unexpected"
@@ -15,7 +15,7 @@ class SettingsManager:
         self.api = api_ref
         
         self.root_dir = get_project_root()
-        self.data_dir = os.path.join(self.root_dir, 'data')
+        self.data_dir = get_data_dir(self.root_dir)
         self.config_path = os.path.join(self.data_dir, 'settings.json')
 
     @staticmethod

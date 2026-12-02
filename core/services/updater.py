@@ -15,7 +15,7 @@ from core.utils.file_utils import (
     validate_https_url,
     validate_safe_identifier,
 )
-from core.utils.system_utils import get_project_root, get_backup_dir
+from core.utils.system_utils import get_project_root, get_backup_dir, is_test_mode
 from core.utils.network_utils import is_network_error
 from core.utils.cancellation import InstallationManager, OperationCancelledError
 
@@ -149,6 +149,16 @@ class UpdaterManager(BaseService):
         return self._find_linux_asset(assets)
 
     def check_for_updates(self):
+        if is_test_mode():
+            res = {
+                "status": "success",
+                "is_update_available": False,
+                "message": "backend.updater.already_latest",
+                "test_mode": True,
+            }
+            self.state["result"] = res
+            return res
+
         from main import APP_VERSION
         current_version_tuple = self._parse_version(APP_VERSION)
         

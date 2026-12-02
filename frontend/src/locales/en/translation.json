@@ -1262,8 +1262,7 @@
                 "email_label": "Repository User Email",
                 "name_placeholder": "e.g. Jane Doe",
                 "email_placeholder": "e.g. jane@example.com",
-                "save_btn": "Save Identity",
-                "no_saved_accounts": "No saved accounts"
+                "save_btn": "Save Identity"
             }
         },
         "url": {

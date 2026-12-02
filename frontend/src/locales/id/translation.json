@@ -1262,8 +1262,7 @@
                 "email_label": "Email Pengguna Repositori",
                 "name_placeholder": "contoh: Budi Santoso",
                 "email_placeholder": "contoh: budi@example.com",
-                "save_btn": "Simpan Identitas",
-                "no_saved_accounts": "Belum ada akun tersimpan"
+                "save_btn": "Simpan Identitas"
             }
         },
         "url": {

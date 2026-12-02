@@ -28,6 +28,32 @@ def get_project_root():
         # Asumsi: file ini ada di core/utils/system_utils.py (mundur 3 level ke root)
         return os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+
+def is_test_mode() -> bool:
+    """
+    Mendeteksi mode test E2E terisolasi (VYLOSERVE_TEST_MODE=1).
+    Fail-closed: selalu False jika berjalan sebagai binary frozen (.exe).
+    """
+    if getattr(sys, 'frozen', False):
+        return False
+    return os.environ.get('VYLOSERVE_TEST_MODE') == '1'
+
+
+def get_data_dir(root_dir: Optional[str] = None) -> str:
+    """
+    Mengembalikan direktori data aplikasi.
+    Dalam mode test terisolasi, mengarahkan ke VYLOSERVE_TEST_DATA_DIR yang dinormalisasi
+    (atau direktori temp khusus test) agar tidak pernah menyentuh data/ repo.
+    """
+    if is_test_mode():
+        env_dir = os.environ.get('VYLOSERVE_TEST_DATA_DIR', '').strip()
+        if env_dir:
+            return os.path.realpath(env_dir)
+        import tempfile
+        return os.path.realpath(os.path.join(tempfile.gettempdir(), 'vyloserve_test_data'))
+    base_root = root_dir if root_dir is not None else get_project_root()
+    return os.path.join(base_root, 'data')
+
 def get_resource_path(relative_path: str) -> str:
     """
     Mendapatkan path absolut ke resource/aset internal aplikasi,
@@ -258,13 +284,19 @@ def get_ipc_endpoint(is_production: bool = False) -> Tuple[str, str]:
     Mendapatkan (address, family) untuk multiprocessing.connection Listener/Client lintas platform.
     Windows menggunakan Named Pipe ('AF_PIPE'), Linux/macOS menggunakan Unix Domain Socket ('AF_UNIX').
     """
+    test_mode = is_test_mode()
     if sys.platform == 'win32':
+        if test_mode:
+            return r'\\.\pipe\VyloServe_Test_IPC_v1', 'AF_PIPE'
         pipe_name = r'\\.\pipe\VyloServe_IPC_v1' if is_production else r'\\.\pipe\VyloServe_Dev_IPC_v1'
         return pipe_name, 'AF_PIPE'
     else:
         sock_dir = os.path.join(os.path.expanduser('~'), '.vyloserve')
         os.makedirs(sock_dir, exist_ok=True)
-        sock_name = 'vyloserve_ipc.sock' if is_production else 'vyloserve_dev_ipc.sock'
+        if test_mode:
+            sock_name = 'vyloserve_test_ipc.sock'
+        else:
+            sock_name = 'vyloserve_ipc.sock' if is_production else 'vyloserve_dev_ipc.sock'
         sock_path = os.path.join(sock_dir, sock_name)
         return sock_path, 'AF_UNIX'
 

@@ -716,13 +716,14 @@ class GitManager(BaseService):
         try:
             cflags = get_silent_flags()
             for key, value in (("user.name", clean_name), ("user.email", clean_email)):
-                if not value:
-                    continue
-                res = subprocess.run(
-                    [git_exe, "-C", norm_path, "config", "--local", "--", key, value],
-                    capture_output=True, text=True, creationflags=cflags, timeout=5
-                )
-                if isinstance(res.returncode, int) and res.returncode != 0:
+                if value:
+                    cmd = [git_exe, "-C", norm_path, "config", "--local", "--", key, value]
+                    allowed_codes = (0,)
+                else:
+                    cmd = [git_exe, "-C", norm_path, "config", "--local", "--unset", key]
+                    allowed_codes = (0, 5)
+                res = subprocess.run(cmd, capture_output=True, text=True, creationflags=cflags, timeout=5)
+                if isinstance(res.returncode, int) and res.returncode not in allowed_codes:
                     err_detail = (res.stderr or res.stdout or f"exit code {res.returncode}").strip()
                     return self._repo_config_error(err_detail)
             self._log(MSG_REPO_CONFIG_UPDATED, "success")

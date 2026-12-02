@@ -1093,6 +1093,58 @@ def test_get_saved_window_maximized_uses_read_json_and_handles_corrupt_or_non_di
         mock_read_json.assert_called_once_with(str(settings_file), dict)
 
 
+# ==========================================
+# VYLOSERVE_TEST_MODE=1 isolation
+# ==========================================
+
+@patch('main.os._exit')
+@patch('main.sync_theme_bootstrap_file')
+@patch('main._run_bootstrap_splash')
+@patch('main.setup_systray')
+@patch('main.start_ipc_server')
+@patch('main.check_single_instance', return_value=(True, None))
+@patch('main.webview')
+@patch('core.api.Api')
+def test_main_test_mode_skips_splash_tray_theme_sync_and_uses_dist(
+    mock_api_class,
+    mock_webview,
+    mock_check_single,
+    mock_start_ipc,
+    mock_setup_systray,
+    mock_splash,
+    mock_sync_theme,
+    mock_os_exit,
+    monkeypatch,
+    tmp_path,
+):
+    """Dalam VYLOSERVE_TEST_MODE=1 (non-frozen), main() harus memakai mutex/IPC test, menonaktifkan tray, skip splash & theme sync, dan mengarahkan WebView ke frontend/dist/index.html."""
+    monkeypatch.setenv("VYLOSERVE_TEST_MODE", "1")
+    monkeypatch.setenv("VYLOSERVE_TEST_DATA_DIR", str(tmp_path / "test_data"))
+    monkeypatch.setattr(sys, "frozen", False, raising=False)
+
+    mock_window = MagicMock()
+    mock_webview.create_window.return_value = mock_window
+
+    with patch('main.IS_PRODUCTION', False), patch('main.ENABLE_TRAY', True):
+        assert get_mutex_name() == "VyloServe_Test_App_Mutex_v1"
+        assert get_ipc_pipe_name() == r'\\.\pipe\VyloServe_Test_IPC_v1'
+        assert main_module.get_ipc_endpoint()[0].endswith("VyloServe_Test_IPC_v1" if sys.platform == "win32" else "vyloserve_test_ipc.sock")
+        assert get_entrypoint().endswith(os.path.join('frontend', 'dist', 'index.html'))
+
+        main_module.main()
+
+    mock_splash.assert_not_called()
+    mock_sync_theme.assert_not_called()
+    mock_setup_systray.assert_not_called()
+
+    create_kwargs = mock_webview.create_window.call_args[1]
+    assert create_kwargs["url"].endswith(os.path.join('frontend', 'dist', 'index.html'))
+
+    start_kwargs = mock_webview.start.call_args[1]
+    assert start_kwargs["storage_path"] == os.path.join(os.path.realpath(str(tmp_path / "test_data")), "webview")
+
+
+
 
 
 

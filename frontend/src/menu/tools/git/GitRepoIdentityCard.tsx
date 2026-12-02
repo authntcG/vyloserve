@@ -237,6 +237,7 @@ function RepoIdentityEditModal({ repo, isProcessing, onClose, onSave }: RepoIden
         >
             {repo && (
                 <RepoIdentityEditForm
+                    key={repo.path}
                     repo={repo}
                     name={name}
                     email={email}
@@ -330,7 +331,7 @@ export default function GitRepoIdentityCard() {
                         </Button>
                     </div>
 
-                    {isLoadingRepos && <SkeletonCard gridCols="grid-cols-1" />}
+                    {isLoadingRepos && localRepos.length === 0 && <SkeletonCard gridCols="grid-cols-1" />}
 
                     {!isLoadingRepos && localRepos.length === 0 && (
                         <EmptyState
@@ -343,7 +344,7 @@ export default function GitRepoIdentityCard() {
                         />
                     )}
 
-                    {!isLoadingRepos && localRepos.length > 0 && (
+                    {localRepos.length > 0 && (
                         <div className="divide-y divide-slate-100 dark:divide-slate-800">
                             {localRepos.map((repo) => (
                                 <RepoIdentityRow
@@ -364,7 +365,6 @@ export default function GitRepoIdentityCard() {
             </Card>
 
             <RepoIdentityEditModal
-                key={editingRepo?.path ?? 'empty'}
                 repo={editingRepo}
                 isProcessing={isProcessing}
                 onClose={() => setEditingRepo(null)}
