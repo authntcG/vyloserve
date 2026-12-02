@@ -164,6 +164,25 @@ Dipanggil dari 2 titik: bootstrap awal di `App.tsx` (baca `get_app_settings()` s
 - **Tipografi:** Menggunakan font *sans-serif* bawaan sistem OS (standar Tailwind) agar *render* UI terasa natif di Windows.
 - **Ikonografi:** Sepenuhnya ditenagai oleh **Material Symbols Outlined** yang dikendalikan proporsinya via utility class `text-[Npx]`.
 
+### 2.2 Standar Skala Tipografi Kanonik (Typography Scale)
+
+Seluruh teks UI non-ikon di `frontend/src/` **WAJIB** mengikuti skala tipografi Tailwind kanonik berikut (`text-xs` = 12px hingga `text-2xl` = 24px) agar hierarki visual seragam lintas modul dan terbaca nyaman di desktop:
+
+| Peran Tipografi | Kelas Tailwind Kanonik | Ukuran | Penggunaan Utama |
+|---|---|---|---|
+| **Page Title** | `text-2xl font-semibold` | 24px | Judul utama halaman di `PageHeader` (`h1` / `h2`). |
+| **Hero / Empty State Heading** | `text-xl` / `text-2xl` | 20px / 24px | Judul hero, metrik besar dashboard, atau heading `EmptyState`. |
+| **Modal Title & Settings `h3`** | `text-lg font-semibold` | 18px | Judul dialog `<Modal>` dan heading seksi `h3` di halaman Settings. |
+| **Card Title / Sub-section `h4`** | `text-base font-semibold` atau `text-sm font-semibold` | 16px / 14px | Judul `<Card>` dan sub-seksi internal `h4`. |
+| **Body / Input / Primary Button** | `text-sm` | 14px | Teks paragraf utama, input form standar, dan tombol ukuran `md` (`Button`). |
+| **Label / Helper / Table Header / Badge / Compact Button** | `text-xs` | 12px | Label form (`FieldLabel`), helper text, header & sel tabel padat, badge/chip status, serta tombol `sm`. |
+
+**Aturan Ketat & Guard Otomatis:**
+- **Larangan Ukuran Arbitrer Non-Ikon:** Penggunaan kelas piksel arbitrer `text-[9px]`–`text-[17px]` (termasuk nilai desimal seperti `text-[10.5px]`) **DILARANG** pada elemen teks non-ikon (label, badge, metadata, sel tabel, tooltip, dsb.). Gunakan skala standar Tailwind (`text-xs`, `text-sm`, `text-base`, `text-lg`, `text-xl`, `text-2xl`).
+- **Pengecualian Ikon Material Symbols:** Elemen ikon `<span className="material-symbols-outlined ...">` **dikecualikan** dan tetap memakai ukuran piksel presisi `text-[Npx]` (mis. `text-[14px]`, `text-[16px]`, `text-[20px]`) agar proporsi glif ikon sejajar presisi dengan baris teks atau hit target tombol.
+- **Tanpa Konflik Kelas Ukuran Teks:** Satu atribut `className` statis tidak boleh mencampur dua kelas skala ukuran teks tanpa prefix varian (mis. `text-sm ... text-xs`).
+- **Verifikasi Otomatis:** Kepatuhan aturan ini dijaga oleh guard test [`frontend/tests/typography.test.ts`](../frontend/tests/typography.test.ts) yang memindai seluruh file `.ts`/`.tsx` di `frontend/src/`.
+
 ---
 
 ## 3. Struktur Komponen Berbasis *Atomic Design*

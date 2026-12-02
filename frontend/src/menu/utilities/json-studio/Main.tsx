@@ -251,7 +251,7 @@ export default function JsonStudioMain() {
                     </span>
                     <span>{validationError.message}</span>
                     {validationError.line !== undefined && (
-                      <span className="font-mono text-[11px] mt-1">
+                      <span className="font-mono text-xs mt-1">
                         Line: {validationError.line}, Column: {validationError.column}
                       </span>
                     )}
@@ -564,13 +564,13 @@ export default function JsonStudioMain() {
                       <table className="w-full border-collapse font-mono text-xs">
                         <thead>
                           <tr className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700 select-none">
-                            <th className="w-12 py-1.5 px-2 text-right text-[11px] font-semibold text-slate-500 dark:text-slate-400 border-r border-slate-200 dark:border-slate-700">
+                            <th className="w-12 py-1.5 px-2 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 border-r border-slate-200 dark:border-slate-700">
                               #
                             </th>
                             <th className="w-[calc(50%-3rem)] py-1.5 px-3 text-left text-xs font-semibold border-r border-slate-200 dark:border-slate-700">
                               {t('utilities.json_studio.diff_line_a', 'Original (A)')}
                             </th>
-                            <th className="w-12 py-1.5 px-2 text-right text-[11px] font-semibold text-slate-500 dark:text-slate-400 border-r border-slate-200 dark:border-slate-700">
+                            <th className="w-12 py-1.5 px-2 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 border-r border-slate-200 dark:border-slate-700">
                               #
                             </th>
                             <th className="w-[calc(50%-3rem)] py-1.5 px-3 text-left text-xs font-semibold">
@@ -600,13 +600,13 @@ export default function JsonStudioMain() {
 
                             return (
                               <tr key={`split-${row.lineA ?? 'x'}-${row.lineB ?? 'y'}-${idx}`} className="border-b border-slate-100/60 dark:border-slate-800/60 leading-5">
-                                <td className="w-12 py-0.5 px-2 text-right text-[11px] font-mono text-slate-400 select-none bg-slate-50/60 dark:bg-slate-900/60 border-r border-slate-200 dark:border-slate-800">
+                                <td className="w-12 py-0.5 px-2 text-right text-xs font-mono text-slate-400 select-none bg-slate-50/60 dark:bg-slate-900/60 border-r border-slate-200 dark:border-slate-800">
                                   {row.lineA ?? ''}
                                 </td>
                                 <td className={`py-0.5 px-3 whitespace-pre overflow-x-hidden border-r border-slate-200 dark:border-slate-800 ${bgA}`}>
                                   {row.textA ?? ''}
                                 </td>
-                                <td className="w-12 py-0.5 px-2 text-right text-[11px] font-mono text-slate-400 select-none bg-slate-50/60 dark:bg-slate-900/60 border-r border-slate-200 dark:border-slate-800">
+                                <td className="w-12 py-0.5 px-2 text-right text-xs font-mono text-slate-400 select-none bg-slate-50/60 dark:bg-slate-900/60 border-r border-slate-200 dark:border-slate-800">
                                   {row.lineB ?? ''}
                                 </td>
                                 <td className={`py-0.5 px-3 whitespace-pre overflow-x-hidden ${bgB}`}>
@@ -622,10 +622,10 @@ export default function JsonStudioMain() {
                       <table className="w-full border-collapse font-mono text-xs">
                         <thead>
                           <tr className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-b border-slate-200 dark:border-slate-700 select-none">
-                            <th className="w-12 py-1.5 px-2 text-right text-[11px] font-semibold text-slate-500 dark:text-slate-400 border-r border-slate-200 dark:border-slate-700">
+                            <th className="w-12 py-1.5 px-2 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 border-r border-slate-200 dark:border-slate-700">
                               A
                             </th>
-                            <th className="w-12 py-1.5 px-2 text-right text-[11px] font-semibold text-slate-500 dark:text-slate-400 border-r border-slate-200 dark:border-slate-700">
+                            <th className="w-12 py-1.5 px-2 text-right text-xs font-semibold text-slate-500 dark:text-slate-400 border-r border-slate-200 dark:border-slate-700">
                               B
                             </th>
                             <th className="w-8 py-1.5 px-2 text-center text-xs font-semibold border-r border-slate-200 dark:border-slate-700">
@@ -648,10 +648,10 @@ export default function JsonStudioMain() {
 
                             return (
                               <tr key={`unified-${line.lineA ?? 'x'}-${line.lineB ?? 'y'}-${idx}`} className={`border-b border-slate-100/60 dark:border-slate-800/60 leading-5 ${lineBg}`}>
-                                <td className="w-12 py-0.5 px-2 text-right text-[11px] font-mono text-slate-400 select-none bg-slate-50/60 dark:bg-slate-900/60 border-r border-slate-200 dark:border-slate-800">
+                                <td className="w-12 py-0.5 px-2 text-right text-xs font-mono text-slate-400 select-none bg-slate-50/60 dark:bg-slate-900/60 border-r border-slate-200 dark:border-slate-800">
                                   {line.lineA ?? ''}
                                 </td>
-                                <td className="w-12 py-0.5 px-2 text-right text-[11px] font-mono text-slate-400 select-none bg-slate-50/60 dark:bg-slate-900/60 border-r border-slate-200 dark:border-slate-800">
+                                <td className="w-12 py-0.5 px-2 text-right text-xs font-mono text-slate-400 select-none bg-slate-50/60 dark:bg-slate-900/60 border-r border-slate-200 dark:border-slate-800">
                                   {line.lineB ?? ''}
                                 </td>
                                 <td className="w-8 py-0.5 px-2 text-center font-bold select-none border-r border-slate-200 dark:border-slate-800">
@@ -699,7 +699,7 @@ export default function JsonStudioMain() {
                                       {entry.path}
                                     </td>
                                     <td className="py-2 px-3">
-                                      <span className={`px-2 py-0.5 rounded text-[11px] font-bold ${badgeClass}`}>
+                                      <span className={`px-2 py-0.5 rounded text-xs font-bold whitespace-nowrap ${badgeClass}`}>
                                         {entry.type.toUpperCase()}
                                       </span>
                                     </td>
@@ -779,7 +779,7 @@ function JsonTreeNode({ name, value, searchFilter, path, onCopyPath }: JsonTreeN
         </span>
 
         {isComplex ? (
-          <span className="text-slate-400 text-[11px]">
+          <span className="text-slate-400 text-xs">
             {isArray ? `Array(${(value as any[]).length})` : 'Object'}
           </span>
         ) : (

@@ -224,7 +224,7 @@ export default function UrlMain() {
                         <div className="w-full min-w-0 flex flex-col">
                             {/* Input Toolbar */}
                             <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100 dark:border-slate-800">
-                                <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                                <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
                                     {mode === 'encode' ? t('tools.url.mode_raw') : t('tools.url.mode_encoded')}
                                 </span>
                                 <div className="flex items-center gap-1.5">
@@ -279,7 +279,7 @@ export default function UrlMain() {
                         <div className="relative w-full min-w-0 flex flex-col">
                             {/* Output Toolbar */}
                             <div className="flex items-center justify-between pb-2 mb-2 border-b border-slate-100 dark:border-slate-800">
-                                <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
+                                <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider">
                                     {mode === 'encode' ? t('tools.url.mode_encoded') : t('tools.url.mode_decoded')}
                                 </span>
                                 <div className="flex items-center gap-2">
@@ -360,7 +360,7 @@ export default function UrlMain() {
                                     <div className="flex items-center justify-between">
                                         <div className="flex items-center gap-2">
                                             <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">{t('tools.url.params_edit')}</span>
-                                            <span className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 rounded text-[10px] font-mono">
+                                            <span className="px-1.5 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 rounded text-xs font-mono leading-tight">
                                                 {Array.from(parsedUrl.searchParams.keys()).length}
                                             </span>
                                         </div>

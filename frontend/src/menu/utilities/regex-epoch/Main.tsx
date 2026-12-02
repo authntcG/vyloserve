@@ -578,7 +578,7 @@ export default function RegexEpochMain() {
                                   {item.groups.map((g, gIdx) => (
                                     <span
                                       key={`group-${item.index}-${gIdx}-${g}`}
-                                      className="px-1.5 py-0.5 rounded text-[11px] bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                                      className="px-1.5 py-0.5 rounded text-xs bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
                                     >
                                       ${gIdx + 1}: <strong className="font-semibold">{g}</strong>
                                     </span>

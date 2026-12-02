@@ -277,7 +277,7 @@ export default function JwtDebuggerMain() {
                         <span className="text-xs font-mono text-slate-800 dark:text-slate-200 font-semibold">
                           {decoded.timestamps.exp.formatted}
                         </span>
-                        <span className="text-[11px] text-slate-500">
+                        <span className="text-xs text-slate-500">
                           {decoded.timestamps.exp.diffText} ({decoded.timestamps.exp.timestamp})
                         </span>
                       </div>
@@ -297,7 +297,7 @@ export default function JwtDebuggerMain() {
                         <span className="text-xs font-mono text-slate-800 dark:text-slate-200 font-semibold">
                           {decoded.timestamps.iat.formatted}
                         </span>
-                        <span className="text-[11px] text-slate-500">
+                        <span className="text-xs text-slate-500">
                           {decoded.timestamps.iat.diffText} ({decoded.timestamps.iat.timestamp})
                         </span>
                       </div>
