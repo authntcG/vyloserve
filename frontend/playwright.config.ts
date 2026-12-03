@@ -63,7 +63,7 @@ export default defineConfig({
   ],
   webServer: enableWebServer
     ? {
-        command: `npm run dev -- --port ${UI_MATRIX_PORT} --strictPort`,
+        command: `npm run dev -- --host 127.0.0.1 --port ${UI_MATRIX_PORT} --strictPort`,
         url: UI_MATRIX_BASE_URL,
         reuseExistingServer: !process.env.CI,
       }
